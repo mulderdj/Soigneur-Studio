@@ -1250,6 +1250,33 @@ uplot-card, .uc-card { position: relative; overflow: visible; }
         grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
         align-items: stretch;
     }
+    /* room to read the latest note on a wide feed */
+    .af-latest {
+        display: -webkit-box;
+    }
+}
+
+/* the zones under both the text and the figure */
+.af-item > .af-zones {
+    grid-column: 1 / -1;
+    margin-top: 0;
+}
+
+.af-latest {
+    display: none;
+    margin-top: var(--space-2);
+    color: var(--muted);
+    font-size: var(--text-s);
+    line-height: 1.4;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.af-latest__who {
+    color: var(--ink);
+    font-weight: var(--weight-bold);
 }
 
 .af-main {
@@ -1271,8 +1298,6 @@ uplot-card, .uc-card { position: relative; overflow: visible; }
     align-items: center;
     gap: var(--space-2);
     min-width: 0;
-    /* room for the comments badge in the corner */
-    padding-right: 3.5rem;
 }
 
 .af-avatar {
@@ -1363,18 +1388,10 @@ uplot-card, .uc-card { position: relative; overflow: visible; }
 }
 
 .af-notes {
-    position: absolute;
-    top: var(--space-2);
-    right: var(--space-2);
-    min-height: 32px;
-    padding: 0 var(--space-2);
-    border: 0;
-    border-radius: var(--radius-pill);
-    background: var(--surface-2);
+    margin-left: auto;
+    flex: none;
     color: var(--accent);
-    font: inherit;
     font-size: var(--text-s);
-    cursor: pointer;
 }
 
 .af-zones {

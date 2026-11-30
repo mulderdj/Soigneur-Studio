@@ -505,7 +505,7 @@ class RiderMenu extends HTMLElement {
                 <span class="rm--svc rm--svc-ai" aria-hidden="true">AI</span>
                 <div class="rm--svc-body">
                     <b>${esc(t.name)}</b>
-                    <small>${t.scope === 'plan' ? 'Reads your training and changes your plan' : 'Reads your training'}. Created ${when(t.createdAt)}, ${t.lastUsedAt ? `last used ${when(t.lastUsedAt)}` : 'not used yet'}.</small>
+                    <small>${t.scope === 'plan' ? 'Reads your training, writes notes on rides and changes your plan' : 'Reads your training and writes notes on rides'}. Created ${when(t.createdAt)}, ${t.lastUsedAt ? `last used ${when(t.lastUsedAt)}` : 'not used yet'}.</small>
                 </div>
                 <div class="rm--svc-actions">
                     <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="revoke-ai" data-id="${esc(t.id)}">Remove</button>

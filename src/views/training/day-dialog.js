@@ -340,7 +340,7 @@ class DayDialog extends HTMLElement {
         return `<h3 class="dd-sub">Comments</h3>
             ${list.length ? `<ul class="dd-list dd-comments">${list.map(c => `
                 <li class="list-row dd-comment${c.mine ? ' is-mine' : ''}"><div class="list-row__main">
-                    <div class="list-row__meta"><b>${esc(c.author?.name ?? '')}</b> · ${esc(when(c.createdAt))}</div>
+                    <div class="list-row__meta"><b>${esc(c.author?.name ?? '')}</b>${c.role === 'ai' ? ' <span class="badge">AI</span>' : ''} · ${esc(when(c.createdAt))}${c.rideId ? ' · on a ride' : ''}</div>
                     <div class="dd-comment__text">${esc(c.text)}</div></div>
                     ${c.mine ? `<button type="button" class="btn btn--quiet" data-del-comment="${esc(c.id)}" aria-label="Delete comment">Delete</button>` : ''}
                 </li>`).join('')}</ul>` : ''}

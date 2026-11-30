@@ -2,8 +2,9 @@
 //
 // Comments on training days (sharing): one thread per day, on the rider's
 // own days or, under a share with the comment permission, an athlete's.
-//   list()            every comment on those days, oldest first
-//   add(day, text)    the new comment
+//   list()            every comment on those days, oldest first (a ride's
+//                     comments carry its rideId)
+//   add(day, text, rideId?)  the new comment (on the ride when given)
 //   remove(id)        your own comment
 // Notices: unread() lists new comments by others per athlete (your own id for
 // your days); markRead(athleteId) marks one athlete's (or your own) as read.
@@ -19,8 +20,8 @@ function createCommenter({api, athleteId = null}) {
         async list() {
             return (await api.get('/me/comments', as))?.comments ?? [];
         },
-        async add(day, text) {
-            return (await api.post('/me/comments', {day, text}, as))?.comment ?? null;
+        async add(day, text, rideId = null) {
+            return (await api.post('/me/comments', rideId ? {day, text, rideId} : {day, text}, as))?.comment ?? null;
         },
         async remove(id) {
             await api.delete(`/me/comments/${encodeURIComponent(id)}`, as);

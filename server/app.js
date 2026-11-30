@@ -38,6 +38,8 @@ const TOKEN_ROUTES = {
         'GET /api/me/hidden-rides', 'GET /api/me/thresholds',
     ]),
     plan: new Set(['PUT /api/me/plan/:id', 'DELETE /api/me/plan/:id', 'POST /api/me/plan/batch']),
+    // an AI access (either scope) reads the comments and writes its analysis of a ride
+    comment: new Set(['GET /api/me/comments', 'POST /api/me/comments']),
 };
 // sharing (coach, club, family): another account reads an athlete's training
 // through the same routes as AI access, sending the athlete's id in this
@@ -49,6 +51,7 @@ const HEALTH_ROUTES = new Set(['GET /api/me/wellness', 'GET /api/me/thresholds']
 // comment permission
 const COMMENT_ROUTES = new Set(['GET /api/me/comments', 'POST /api/me/comments', 'DELETE /api/me/comments/:id']);
 const MAX_COMMENT_LEN = 1000;
+const MAX_RIDE_COMMENT_LEN = 4000;
 const MAX_SHARES = 50;
 const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{1,31}$/i;
 // letters, digits, - and _; or a hex id in curly braces, as older apps made
@@ -315,6 +318,11 @@ function openDatabase(path) {
         CREATE INDEX IF NOT EXISTS idx_workouts_sync ON workouts(user_id, updated_at);
         CREATE INDEX IF NOT EXISTS idx_plan_sync ON plan(user_id, updated_at);
     `);
+    // comments on a ride (its analysis) besides its day; source 'ai' for an AI's
+    const commentCols = db.prepare('PRAGMA table_info(comments)').all().map(c => c.name);
+    if(!commentCols.includes('ride_id')) db.exec('ALTER TABLE comments ADD COLUMN ride_id TEXT');
+    if(!commentCols.includes('source')) db.exec('ALTER TABLE comments ADD COLUMN source TEXT');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_comments_ride ON comments(athlete_id, ride_id)');
     return db;
 }
 
@@ -399,13 +407,15 @@ function createApp(options = {}) {
         comments:      db.prepare(`SELECT c.*, u.display_name AS author_name FROM comments c JOIN users u ON u.id = c.author_id
                                    WHERE c.athlete_id = ? AND c.day >= ? AND c.day <= ? ORDER BY c.created_at`),
         comment:       db.prepare('SELECT * FROM comments WHERE id = ?'),
-        insertComment: db.prepare('INSERT INTO comments (id, athlete_id, day, author_id, text, created_at) VALUES (?, ?, ?, ?, ?, ?)'),
+        rideComments:  db.prepare(`SELECT c.*, u.display_name AS author_name FROM comments c JOIN users u ON u.id = c.author_id
+                                   WHERE c.athlete_id = ? AND c.ride_id = ? ORDER BY c.created_at`),
+        insertComment: db.prepare('INSERT INTO comments (id, athlete_id, day, author_id, text, created_at, ride_id, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
         deleteComment: db.prepare('DELETE FROM comments WHERE id = ?'),
         commentCount:  db.prepare('SELECT COUNT(*) AS n FROM comments WHERE athlete_id = ? AND day = ?'),
         unread:        db.prepare(`SELECT c.athlete_id, COUNT(*) AS n, GROUP_CONCAT(DISTINCT u.display_name) AS authors
                                    FROM comments c JOIN users u ON u.id = c.author_id
                                    LEFT JOIN comment_reads r ON r.user_id = ? AND r.athlete_id = c.athlete_id
-                                   WHERE c.author_id <> ? AND c.created_at > COALESCE(r.read_at, 0)
+                                   WHERE (c.author_id <> ? OR c.source = 'ai') AND c.created_at > COALESCE(r.read_at, 0)
                                      AND (c.athlete_id = ? OR c.athlete_id IN
                                           (SELECT athlete_id FROM shares WHERE coach_id = ? AND status = 'active' AND comment = 1))
                                    GROUP BY c.athlete_id`),
@@ -504,7 +514,7 @@ function createApp(options = {}) {
 
     // an access token reaches only TOKEN_ROUTES; 'plan' includes 'read'
     function allowToken(access, key) {
-        if(TOKEN_ROUTES.read.has(key)) return;
+        if(TOKEN_ROUTES.read.has(key) || TOKEN_ROUTES.comment.has(key)) return;
         if(access.scope === 'plan' && TOKEN_ROUTES.plan.has(key)) return;
         fail(403, access.scope === 'plan' || !TOKEN_ROUTES.plan.has(key)
             ? 'AI access can only read your training and change your plan.'
@@ -694,40 +704,51 @@ function createApp(options = {}) {
     }, {auth: true});
 
     // comments on the athlete's days (their own, or under a share with the
-    // comment permission); one thread per day
+    // comment permission); one thread per day, a ride's comments (its
+    // analysis, by the athlete, a coach or an AI) also carry the ride
     function publicComment(c, viewer) {
-        return {id: c.id, day: c.day, text: c.text, createdAt: c.created_at,
-                author: {id: c.author_id, name: c.author_name}, mine: c.author_id === viewer.id};
+        const role = c.source === 'ai' ? 'ai' : c.author_id === c.athlete_id ? 'athlete' : 'coach';
+        return {id: c.id, day: c.day, rideId: c.ride_id ?? null, text: c.text, createdAt: c.created_at,
+                author: {id: c.author_id, name: c.author_name}, role,
+                mine: c.author_id === viewer.id && (c.source === 'ai') === !!viewer.ai};
     }
 
+    const viewerOf = auth => (auth.access ? {...auth.user, ai: true} : (auth.coach ?? auth.user));
+
     route('GET', '/api/me/comments', ({auth, url}) => {
-        if(auth.access) fail(403, 'AI access can\'t read comments.');
+        const viewer = viewerOf(auth);
+        const ride = url.searchParams.get('ride');
+        if(ride !== null) return {comments: q.rideComments.all(auth.user.id, validId(ride)).map(c => publicComment(c, viewer))};
         const from = url.searchParams.get('from') ?? '0000-00-00';
         const to = url.searchParams.get('to') ?? '9999-99-99';
-        const viewer = auth.coach ?? auth.user;
         return {comments: q.comments.all(auth.user.id, from, to).map(c => publicComment(c, viewer))};
     }, {auth: true});
 
     route('POST', '/api/me/comments', ({auth, body}) => {
-        if(auth.access) fail(403, 'AI access can\'t comment.');
         if(!validPlanDay(body.day)) fail(400, 'Expected a YYYY-MM-DD day.');
+        const rideId = body.rideId === undefined || body.rideId === null ? null : validId(body.rideId);
+        if(auth.access && !rideId) fail(403, 'AI access writes its analysis on a ride: send rideId.');
+        // an analysis runs longer than a remark
+        const max = rideId ? MAX_RIDE_COMMENT_LEN : MAX_COMMENT_LEN;
         const text = typeof body.text === 'string' ? body.text.trim() : '';
-        if(!text || text.length > MAX_COMMENT_LEN) fail(400, `A comment is 1 to ${MAX_COMMENT_LEN} characters.`);
+        if(!text || text.length > max) fail(400, `A comment is 1 to ${max} characters.`);
         if(q.commentCount.get(auth.user.id, body.day).n >= 200) fail(400, 'Too many comments on that day.');
-        const author = auth.coach ?? auth.user;
+        const author = viewerOf(auth);
+        const source = auth.access ? 'ai' : null;
         const id = newId();
         const t = now();
-        q.insertComment.run(id, auth.user.id, body.day, author.id, text, t);
-        // writing in a thread means you've read it
-        q.markRead.run(author.id, auth.user.id, t);
-        return {status: 201, body: {comment: publicComment({id, day: body.day, text, created_at: t, author_id: author.id,
-                                                            author_name: author.display_name}, author)}};
+        q.insertComment.run(id, auth.user.id, body.day, author.id, text, t, rideId, source);
+        // writing in a thread means you've read it (an AI's note is news to its rider)
+        if(!source) q.markRead.run(author.id, auth.user.id, t);
+        return {status: 201, body: {comment: publicComment({id, athlete_id: auth.user.id, day: body.day, ride_id: rideId, source, text,
+                                                            created_at: t, author_id: author.id, author_name: author.display_name}, author)}};
     }, {auth: true});
 
     route('DELETE', '/api/me/comments/:id', ({auth, params}) => {
         if(auth.access) fail(403, 'AI access can\'t delete comments.');
         const c = q.comment.get(validId(params.id));
         const viewer = auth.coach ?? auth.user;
+        // your own comments (an AI's notes on your rides are written as you)
         if(!c || c.athlete_id !== auth.user.id || c.author_id !== viewer.id) fail(404, 'Not found.');
         q.deleteComment.run(c.id);
         return {ok: true};

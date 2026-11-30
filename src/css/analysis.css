@@ -475,3 +475,41 @@ ride-cards {
 .rc-table td { font-family: var(--font-num); }
 .rc-table small { color: var(--muted); }
 }
+
+/* notes & analysis: the athlete's, coaches' and an AI's, with the day's below */
+.rp-notes[hidden] { display: none; }
+.rn-list {
+    list-style: none;
+    margin: 0 0 var(--space-3);
+    padding: 0;
+    display: grid;
+    gap: var(--space-3);
+}
+.rn-note {
+    display: grid;
+    gap: var(--space-1);
+    padding-left: var(--space-3);
+    border-left: 3px solid var(--line);
+}
+.rn-note--coach { border-left-color: var(--accent); }
+.rn-note--ai { border-left-color: var(--good); }
+.rn-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    color: var(--muted);
+    font-size: var(--text-s);
+}
+.rn-meta b { color: var(--ink); }
+.rn-del { margin-left: auto; }
+.rn-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.45;
+}
+.rn-form {
+    display: grid;
+    gap: var(--space-2);
+}
+.rn-form .btn { justify-self: end; }

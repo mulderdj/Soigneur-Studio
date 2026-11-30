@@ -77,6 +77,23 @@ function registerTools(server, data) {
         annotations: READ,
     }, run(a => data.rideAnalysis(a.ride_id)));
 
+    server.registerTool('list_ride_comments', {
+        title: 'Ride comments',
+        description: 'The comments on one ride, oldest first: the rider\'s own notes, their coaches\' and earlier AI analyses (role athlete, coach or ai), with author and time. Read them before writing an analysis, so it answers what the rider noticed. ride_id: an id from list_rides, or "latest".',
+        inputSchema: {ride_id: z.string().min(1).describe('a ride id from list_rides, or "latest"')},
+        annotations: READ,
+    }, run(a => data.rideComments(a.ride_id)));
+
+    server.registerTool('add_ride_comment', {
+        title: 'Write an analysis on a ride',
+        description: 'Store a written analysis on a ride, in the ride\'s comment thread. The rider and their coaches see it on the ride page and in the feed, marked AI, and the rider gets a notice. Plain text, up to 4000 characters: what went well, what to watch, what it means for the next sessions. Base it on get_ride_analysis (and list_ride_comments); write numbers with their units.',
+        inputSchema: {
+            ride_id: z.string().min(1).describe('a ride id from list_rides, or "latest"'),
+            text: z.string().min(1).max(4000).describe('the analysis, plain text'),
+        },
+        annotations: WRITE,
+    }, run(a => data.addRideComment(a.ride_id, a.text)));
+
     server.registerTool('get_form', {
         title: 'Fitness, fatigue and form',
         description: `Per day: TSS, fitness (CTL, 42-day load), fatigue (ATL, 7-day load) and form (TSB) with its label (Very fresh, Fresh, Neutral, Building, Overreaching); a forecast from the planned workouts; and race_forecast when an A or B goal event is within 90 days (projected race-day form, taper effect and taper guidance). Default range: the last 42 days, forecast 14 days. ${UNITS}`,
@@ -212,7 +229,7 @@ function registerPrompts(server) {
     }, ({ride}) => ({messages: [{role: 'user', content: {type: 'text', text:
 `Debrief my ride (${ride?.trim() || 'latest'}) as my cycling coach.
 
-Use the Soigneur tools: get_ride_analysis for the ride; get_athlete for my FTP, rider model and readiness; get_form for my fitness and fatigue; get_plan for the next days; list_rides for the rides before it when a comparison helps.
+Use the Soigneur tools: get_ride_analysis for the ride; list_ride_comments for what I and my coach noted on it; get_athlete for my FTP, rider model and readiness; get_form for my fitness and fatigue; get_plan for the next days; list_rides for the rides before it when a comparison helps.
 
 Cover, in this order:
 1. In one or two sentences: what kind of ride it was and how it went.
@@ -220,6 +237,8 @@ Cover, in this order:
 3. Heart rate: drift within the efforts, recovery after them, decoupling; what that says about fatigue or fitness.
 4. Anything that stands out: records, W′ matches, durability, the ride against my last 90 days.
 5. What it means for the next 2–3 days, against my plan and form.
+
+Then offer to save the debrief on the ride with add_ride_comment, so my coach and I find it on the ride page; save it only when I say yes.
 
 Rules:
 ${GUARDRAILS}`}}]}));

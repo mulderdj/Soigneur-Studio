@@ -18,6 +18,7 @@ import '../charts/route-map.js';
 import './ride-insights.js';
 import './interval-table.js';
 import './ride-cards.js';
+import './ride-notes.js';
 
 const SOURCES = {garmin: 'Garmin', intervals: 'intervals.icu', fit: 'Imported .fit'};
 const sourceOf = s => SOURCES[s?.source] ?? (String(s?.id ?? '').startsWith('garmin-') ? 'Garmin' : String(s?.id ?? '').startsWith('icu-') ? 'intervals.icu' : 'Soigneur');
@@ -202,6 +203,7 @@ class RidePage extends HTMLElement {
             ${workout}
             <section class="card rp-chart"><ride-chart></ride-chart></section>
             ${hasRoute ? '<section class="card rp-route"><div class="card__head"><h2 class="card__title">Route</h2></div><route-map class="rp-map"></route-map></section>' : ''}
+            <ride-notes class="card rp-notes" hidden></ride-notes>
             <section class="rp-intervals"></section>
             <ride-insights class="rp-insights"></ride-insights>
             <section class="rp-cards"></section>`;
@@ -216,6 +218,7 @@ class RidePage extends HTMLElement {
                 this.$map.setCursor(s && Number.isFinite(s.lat) && Number.isFinite(s.lon) ? {lat: s.lat, lon: s.lon} : null);
             });
         }
+        /** @type {any} */ (this.querySelector('ride-notes')).data = {rideId: this.rideId, day: this.summary.day};
         const table = document.createElement('interval-table');
         this.querySelector('.rp-intervals').append(table);
         table.data = {analysis: a, ftp: this.context.ftp};

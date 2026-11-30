@@ -128,12 +128,13 @@ after(() => app.close());
 test('the tools and prompts, all read-only, described with units', async () => {
     const {tools} = await client.listTools();
     assert.deepEqual(tools.map(t => t.name).sort(),
-        ['apply_plan', 'get_athlete', 'get_form', 'get_health', 'get_plan', 'get_progress', 'get_ride_analysis', 'list_rides',
-         'list_workouts', 'move_planned', 'plan_workout', 'propose_plan', 'remove_goal_event', 'remove_planned', 'set_goal_event']);
-    const writes = ['apply_plan', 'move_planned', 'plan_workout', 'remove_goal_event', 'remove_planned', 'set_goal_event'];
+        ['add_ride_comment', 'apply_plan', 'get_athlete', 'get_form', 'get_health', 'get_plan', 'get_progress', 'get_ride_analysis',
+         'list_ride_comments', 'list_rides', 'list_workouts', 'move_planned', 'plan_workout', 'propose_plan', 'remove_goal_event',
+         'remove_planned', 'set_goal_event']);
+    const writes = ['add_ride_comment', 'apply_plan', 'move_planned', 'plan_workout', 'remove_goal_event', 'remove_planned', 'set_goal_event'];
     for(const t of tools) {
         assert.equal(t.annotations.readOnlyHint, !writes.includes(t.name), t.name);
-        if(!['remove_planned', 'remove_goal_event', 'apply_plan'].includes(t.name)) assert.match(t.description, /_w watts/, t.name);
+        if(!['remove_planned', 'remove_goal_event', 'apply_plan', 'list_ride_comments', 'add_ride_comment'].includes(t.name)) assert.match(t.description, /_w watts/, t.name);
     }
     const {prompts} = await client.listPrompts();
     assert.deepEqual(prompts.map(p => p.name).sort(), ['ride_debrief', 'training_plan', 'weekly_review']);
@@ -193,6 +194,15 @@ test('ride analysis: the workout, reps planned against done, recovery, W′bal, 
     assert.ok(json.ride_vs_last_90_days.find(x => x.seconds === 240).pct_of_best > 0);
     // no per-second data
     assert.ok(JSON.stringify(json).length < 20000);
+});
+
+test('ride comments: an AI reads the thread and writes its analysis on the ride, marked ai', async () => {
+    const out = await tool('add_ride_comment', {ride_id: 'r-vo2', text: 'Even reps; HR recovery 30 bpm after rep 4.'});
+    assert.equal(out.error, false, out.text);
+    assert.equal(out.json.day, RIDE_DAY);
+    const list = await tool('list_ride_comments', {ride_id: 'r-vo2'});
+    assert.deepEqual(list.json.comments.map(c => [c.role, c.text]), [['ai', 'Even reps; HR recovery 30 bpm after rep 4.']]);
+    assert.equal((await tool('add_ride_comment', {ride_id: 'nope', text: 'x'})).error, true);
 });
 
 test('an unknown ride says where ids come from', async () => {
@@ -262,7 +272,7 @@ test('over stdio, as an AI app starts it: only the protocol on stdout', async ()
     const c = new Client({name: 'stdio-test', version: '1'});
     await c.connect(transport);
     const {tools} = await c.listTools();
-    assert.equal(tools.length, 15);
+    assert.equal(tools.length, 17);
     const r = await tool('get_athlete', {}, c);
     assert.equal(r.json.ftp_w, FTP);
     await c.close();

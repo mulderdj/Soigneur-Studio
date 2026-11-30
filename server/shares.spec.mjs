@@ -167,3 +167,33 @@ test('comments: one thread per day, with the comment permission; unread notices 
     assert.equal((await call('DELETE', `/api/me/comments/${c1.json.comment.id}`, as)).status, 200);
     assert.equal((await call('GET', '/api/me/comments', {token: athlete.token})).json.comments.length, 1);
 });
+
+test('comments on a ride: athlete, coach and AI write its analysis; the AI\'s notes are news to the rider', async t => {
+    const {call, athlete, coach} = await start(t);
+    const {json} = await call('POST', '/api/me/shares', {token: athlete.token, body: {username: 'anna'}});
+    await call('POST', `/api/me/shares/${json.share.id}/accept`, {token: coach.token, body: {}});
+    await call('PATCH', `/api/me/shares/${json.share.id}`, {token: athlete.token, body: {comment: true}});
+    const as = {token: coach.token, athlete: athlete.id};
+    const ai = (await call('POST', '/api/me/tokens', {token: athlete.token, body: {name: 'Claude', scope: 'read'}})).json.token;
+
+    await call('POST', '/api/me/comments', {token: athlete.token, body: {day: '2026-12-01', rideId: 'r1', text: 'Legs heavy in rep 3.'}});
+    await call('POST', '/api/me/comments', {...as, body: {day: '2026-12-01', rideId: 'r1', text: 'Fine: the fourth was your best.'}});
+    const note = await call('POST', '/api/me/comments', {token: ai, body: {day: '2026-12-01', rideId: 'r1', text: 'A'.repeat(3000)}});
+    assert.equal(note.status, 201);
+    assert.equal(note.json.comment.role, 'ai');
+    // an AI writes on a ride only; a day remark stays short
+    assert.equal((await call('POST', '/api/me/comments', {token: ai, body: {day: '2026-12-01', text: 'Hi'}})).status, 403);
+    assert.equal((await call('POST', '/api/me/comments', {token: athlete.token, body: {day: '2026-12-01', text: 'A'.repeat(3000)}})).status, 400);
+
+    const thread = (await call('GET', '/api/me/comments?ride=r1', as)).json.comments;
+    assert.deepEqual(thread.map(c => [c.role, c.rideId]), [['athlete', 'r1'], ['coach', 'r1'], ['ai', 'r1']]);
+    // the rider reads the AI's note as news, besides the coach's
+    const un = (await call('GET', '/api/me/comments/unread', {token: athlete.token})).json.unread;
+    assert.equal(un[0].count, 2);
+    await call('POST', '/api/me/comments', {token: athlete.token, body: {day: '2026-12-01', rideId: 'r2', text: 'Other ride.'}});
+    // the AI reads the thread; the rider may remove the AI's note
+    assert.equal((await call('GET', '/api/me/comments?ride=r1', {token: ai})).json.comments.length, 3);
+    // the day's thread holds every ride's comments of that day
+    assert.equal((await call('GET', '/api/me/comments?from=2026-12-01&to=2026-12-01', {token: athlete.token})).json.comments.length, 4);
+    assert.equal((await call('DELETE', `/api/me/comments/${note.json.comment.id}`, {token: athlete.token})).status, 200);
+});

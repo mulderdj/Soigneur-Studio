@@ -20,6 +20,7 @@ import { currentModel, powerProfile, meanMaximal } from '../../src/training/ride
 import { hrvRangeOn, hrvState, restingTrend, sortedDays } from '../../src/training/wellness.js';
 import { localDay, today as localToday, addDays, daysBetween, weekStart } from '../../src/training/dates.js';
 import { analyseRide } from '../../src/analysis/ride.js';
+import { rideWorkout } from '../../src/analysis/ride-workout.js';
 import { reps, hrRecovery, rideCurve, efficiency, decouplingTrend, durabilityTrend, polarised } from '../../src/analysis/insights.js';
 import { workouts as builtinZwo } from '../../src/workouts/workouts.js';
 import { protocols } from '../../src/tests/protocols.js';
@@ -323,12 +324,12 @@ function createSoigneur({api, today = localToday, cacheMs = CACHE_MS, now = () =
         const ride = readRide(view);
         if(!ride.samples.length) return {ride: rideRow(summary), problem: 'The ride\'s file holds no samples.'};
 
-        // as the ride page: the plan entry the ride is linked to, else the workout by id or name
+        // as the ride page: the workout written in the ride's file, else the
+        // plan's when that's the one ridden, else the library's by id or name
         const workoutPlan = plan.filter(e => !isGoalEvent(e));
-        const entry = workoutPlan.find(e => e.rideId === id) ??
-                      workoutPlan.find(e => summary.workoutId && e.day === summary.day && e.workout?.id === summary.workoutId);
-        const workout = entry?.workout ?? lib.find(w => summary.workoutId && w.id === summary.workoutId) ??
-                        (summary.workoutId ? lib.find(w => w.meta?.name === summary.name) : null) ?? null;
+        const workout = ride.workout ?? rideWorkout(summary, workoutPlan, lib);
+        // the plan entry the ride counts for (as list_rides says)
+        const linked = workoutPlan.find(e => e.rideId === id);
         const ftp = summary.ftp > 0 ? summary.ftp : (p.ftp > 0 ? p.ftp : 250);
         const model = currentModel({summaries: countable(all), today: today(), ftp: p.ftp > 0 ? p.ftp : 250,
                                     typedWprime: p.wprime > 0 ? p.wprime : null, settings: MODEL_SETTINGS});
@@ -351,7 +352,7 @@ function createSoigneur({api, today = localToday, cacheMs = CACHE_MS, now = () =
 
         const pausedS = (ride.pauses ?? []).reduce((acc, x) => acc + (x.end - x.start), 0);
         return {
-            ride: rideRow(summary, entry?.workout?.meta?.name ?? entry?.name ?? null),
+            ride: rideRow(summary, linked?.workout?.meta?.name ?? linked?.name ?? null),
             ftp_used_w: r0(ftp), threshold_hr_used_bpm: lthr,
             planned_workout: workout ? {name: workout.meta?.name ?? null, duration_s: workoutDuration(workout), steps: stepsOf(workout)} : null,
             moving_s: a.activeSeconds, paused_s: pausedS, laps: (ride.laps ?? []).length,
@@ -731,7 +732,27 @@ function createSoigneur({api, today = localToday, cacheMs = CACHE_MS, now = () =
                 note: 'The workouts show in the app\'s plan at the next sync, and go to intervals.icu when that is connected.'};
     }
 
-    return {athlete, listRides, rideAnalysis, latestRideId, formRows, progress, health, plan, workouts, forget,
+    // the ride's comments: the rider's notes, a coach's and earlier AI analyses
+    async function rideComments(id) {
+        if(id === 'latest') id = await latestRideId();
+        const summary = (await summaries()).find(s => s.id === id);
+        if(!summary) throw new SoigneurError(`No ride with id ${id}. list_rides gives the ids.`);
+        const {comments = []} = await api.get(`/me/comments?ride=${encodeURIComponent(id)}`);
+        return {ride_id: id, day: summary.day, name: summary.name ?? null,
+                comments: comments.map(c => ({author: c.author?.name ?? null, role: c.role, at: new Date(c.createdAt).toISOString(), text: c.text}))};
+    }
+
+    // an analysis written on the ride, shown to the rider (and their coaches) marked AI
+    async function addRideComment(id, text) {
+        if(id === 'latest') id = await latestRideId();
+        const summary = (await summaries()).find(s => s.id === id);
+        if(!summary) throw new SoigneurError(`No ride with id ${id}. list_rides gives the ids.`);
+        if(typeof api.post !== 'function') throw new SoigneurError('This server can\'t write comments.');
+        const {comment} = await api.post('/me/comments', {day: summary.day, rideId: id, text});
+        return {stored: true, ride_id: id, day: summary.day, comment_id: comment?.id ?? null};
+    }
+
+    return {athlete, listRides, rideAnalysis, latestRideId, formRows, progress, health, plan, workouts, forget, rideComments, addRideComment,
             planWorkout, movePlanned, removePlanned, setGoalEvent, removeGoalEvent, proposePlan, applyPlan,
             // for the write tools
             summaries, planEntries, library, profile};
