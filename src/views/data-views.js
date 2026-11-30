@@ -7,6 +7,9 @@ import { ControlMode } from '../ble/enums.js';
 import { DialogMsg } from '../models/enums.js';
 import { formatReminderSetting, nextReminderSetting } from '../fuelling.js';
 import { formatSpinDownSetting, formatSpinDownStatus } from '../spin-down.js';
+import { CHATTINESS, cleanChattiness, chattinessLabel } from '../voice-coach/coach.js';
+import { TONES, cleanTone, toneLabel } from '../voice-coach/phrases.js';
+import { createBrowserSpeech } from '../voice-coach/speech.js';
 import { applyMaterialTheme, clearMaterialTheme, extractSeedFromFile, normalizeSeed } from '../theme-material.js';
 
 
@@ -2010,6 +2013,86 @@ class SpinDownPanel extends HTMLElement {
 }
 
 customElements.define('spin-down-panel', SpinDownPanel);
+
+// Settings → Ride & Trainer: voice coach chattiness, tone and voice.
+class VoiceCoachSettings extends HTMLElement {
+    connectedCallback() {
+        this.abortController = new AbortController();
+        const signal = {signal: this.abortController.signal};
+        this.speech = createBrowserSpeech();
+        this.sources = {};
+        this.render();
+        xf.sub('db:sources', s => { if(s) { this.sources = s; this.update(); } }, signal);
+        this.speech.onVoicesChanged(() => this.fillVoices());
+        this.addEventListener('click', e => {
+            const action = /** @type {HTMLElement} */ (e.target)?.closest?.('[data-action]')?.getAttribute('data-action');
+            if(action === 'chattiness') {
+                xf.dispatch('sources', {coachChattiness: (cleanChattiness(this.sources.coachChattiness ?? 0) + 1) % CHATTINESS.length});
+            }
+            if(action === 'tone') {
+                xf.dispatch('sources', {coachTone: (cleanTone(this.sources.coachTone ?? 3) % TONES.length) + 1});
+            }
+            if(action === 'preview') xf.dispatch('ui:coachPreview');
+        }, signal);
+        this.addEventListener('change', e => {
+            const select = /** @type {HTMLSelectElement} */ (e.target);
+            if(select?.matches?.('[data-action=voice]')) xf.dispatch('sources', {coachVoice: select.value});
+        }, signal);
+    }
+    disconnectedCallback() {
+        this.abortController?.abort();
+    }
+    render() {
+        const supported = this.speech.available();
+        this.innerHTML = `
+            <div class="list--row--outer">
+                <div class="list--row--inner option list-row">
+                    <div class="option--name">Voice coach</div>
+                    <button type="button" class="option--value btn btn--secondary" data-action="chattiness" ${supported ? '' : 'disabled'}>Off</button>
+                </div>
+            </div>
+            <div class="list--row--outer voice-coach--detail">
+                <div class="list--row--inner option list-row">
+                    <div class="option--name">Coach tone</div>
+                    <button type="button" class="option--value btn btn--secondary" data-action="tone">Coach</button>
+                </div>
+            </div>
+            <div class="list--row--outer voice-coach--detail">
+                <div class="list--row--inner option list-row">
+                    <div class="option--name">Coach voice</div>
+                    <div class="voice-coach__voice">
+                        <select class="input voice-coach__select" data-action="voice" aria-label="Coach voice"></select>
+                        <button type="button" class="btn btn--secondary" data-action="preview">Preview</button>
+                    </div>
+                </div>
+            </div>
+            ${supported ? '' : '<p class="card__note">This browser has no speech output, so the voice coach can\'t talk here.</p>'}`;
+        this.fillVoices();
+    }
+    fillVoices() {
+        const select = /** @type {HTMLSelectElement | null} */ (this.querySelector('[data-action=voice]'));
+        if(!select) return;
+        const voices = this.speech.voices();
+        select.innerHTML = `<option value="">Device default</option>${voices.map(v =>
+            `<option value="${esc(v.id)}">${esc(v.name)}${v.lang ? ` (${esc(v.lang)})` : ''}</option>`).join('')}`;
+        this.update();
+    }
+    update() {
+        const s = this.sources ?? {};
+        const chattiness = cleanChattiness(s.coachChattiness ?? 0);
+        const chat = this.querySelector('[data-action=chattiness]');
+        if(chat) chat.textContent = chattinessLabel(chattiness);
+        const tone = this.querySelector('[data-action=tone]');
+        if(tone) tone.textContent = toneLabel(s.coachTone ?? 3);
+        for(const row of this.querySelectorAll('.voice-coach--detail')) {
+            /** @type {HTMLElement} */ (row).hidden = chattiness === 0;
+        }
+        const select = /** @type {HTMLSelectElement | null} */ (this.querySelector('[data-action=voice]'));
+        if(select) select.value = typeof s.coachVoice === 'string' && [...select.options].some(o => o.value === s.coachVoice) ? s.coachVoice : '';
+    }
+}
+
+customElements.define('voice-coach-settings', VoiceCoachSettings);
 
 
 class CompatibilityCheck extends HTMLElement {
