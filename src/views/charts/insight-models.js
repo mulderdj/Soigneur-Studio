@@ -13,7 +13,7 @@
 //   polarisedChart(data, colors)      data = {summaries, today}
 //
 
-import { reps, hrRecovery, rideCurve, powerHr, efficiency, decouplingTrend, durabilityTrend, readinessPairs, polarised, classifyIntensity, planCompliance, DURABILITY_KJ } from '../../analysis/insights.js';
+import { reps, hrRecovery, rideCurve, powerHr, efficiency, decouplingTrend, durabilityTrend, readinessPairs, polarised, classifyIntensity, planCompliance, weightTrend, DURABILITY_KJ } from '../../analysis/insights.js';
 import { meanMaximal } from '../../training/rider-model.js';
 import { DURATIONS } from '../../training/summary.js';
 import { fmtDay } from '../training/format.js';
@@ -358,4 +358,43 @@ function complianceChart({plan = [], summaries = [], today, ftp = 250}, metric =
     return {model, readout, compliance: out};
 }
 
-export { repsChart, recoveryChart, rideCurveChart, powerHrChart, efficiencyChart, decouplingChart, durabilityChart, readinessChart, polarisedChart, complianceChart };
+// weekly weight (kg, left) and W/kg at CP or FTP (right)
+function weightChart({summaries = [], wellness = [], today, ftp = 0}, c = {}) {
+    const rows = weightTrend({summaries, wellness, today, ftp, weeks: 52});
+    if(!rows.some(r => r.weight !== null)) return {...empty(), rows};
+    // a few kilos either side, so a real change shows instead of a flat line from 0
+    const kg = rows.map(r => r.weight).filter(num);
+    const wkg = rows.map(r => r.wkg).filter(num);
+    const model = {
+        x: rows.map(r => daySec(r.week)),
+        series: [
+            {label: 'Weight', color: c.accent, width: 2, points: true, values: rows.map(r => r.weight)},
+            {label: 'W/kg', color: c.good, width: 2, points: true, scale: 'y2', values: rows.map(r => r.wkg)},
+        ],
+        ranges: [['12w', '12 weeks'], ['1y', '1 year']],
+        defaultRange: '12w',
+        ...(today ? {today: daySec(today)} : {}),
+        xFormat: t => shortDay(new Date(t * 1000).toISOString().slice(0, 10)),
+        yRange: [Math.floor(Math.min(...kg)) - 2, Math.ceil(Math.max(...kg)) + 2],
+        yFormat: v => `${v} kg`,
+        ...(wkg.length ? {y2Range: [Math.floor((Math.min(...wkg) - 0.2) * 10) / 10, Math.ceil((Math.max(...wkg) + 0.2) * 10) / 10]} : {}),
+        y2Format: v => v.toFixed(1),
+    };
+    const readout = (i) => {
+        const r = rows[i];
+        if(!r) return null;
+        return {
+            title: weekTitle(r.week),
+            rows: [
+                {label: 'Weight', color: c.accent, value: r.weight !== null ? `${r.weight.toFixed(1)} kg` : '–',
+                    note: r.source === 'weigh-ins' ? 'average of weigh-ins' : r.source === 'rides' ? 'from your ride settings' : ''},
+                {label: 'W/kg', color: c.good, value: r.wkg !== null ? r.wkg.toFixed(2) : '–',
+                    note: r.basis && r.power ? `${r.basis} ${r.power} W` : ''},
+            ],
+            more: r.weight === null ? ['No weight this week'] : [],
+        };
+    };
+    return {model, readout, rows};
+}
+
+export { repsChart, recoveryChart, rideCurveChart, powerHrChart, efficiencyChart, decouplingChart, durabilityChart, readinessChart, polarisedChart, complianceChart, weightChart };

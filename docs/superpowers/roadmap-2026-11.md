@@ -14,7 +14,7 @@ Status: proposal. Each subproject gets its own spec (brainstorm, written spec, p
   - **7:** Ride analysis (chart, intervals and planned vs actual, decoupling, W′bal and matches, durability, best efforts, zones; files fetched and kept by the account server). Later: readiness beside the ride, maps, comparing rides.
   - **8:** Season planning (A/B/C goal events, Base/Build/Peak/Taper phases on the calendar, B-goal mini-tapers, race-day form forecast with taper guidance, coach tools for goals). Goal events don't sync with intervals.icu.
   - **9:** Built-in ride tests (ramp, 3 + 12 min, 20 min, 2 × 8 min, sprint) with result screen; power match, fuelling tile and reminders, lap shortcut and audio cues; spin-down reminder per trainer after N rides (Smart Trainer card; on by default for trainers that need it). Voice coach (browser speech, English): chattiness Off / Intervals / Plus recap / Plus during, five tones (Cheerleader → Roast), voice choice with preview. Later: running the spin-down from Soigneur (12b), more languages, an optional cloud voice.
-  - **10 (partial):** Efficiency factor, aerobic decoupling trend (long steady rides), and durability trend cards on Training.
+  - **10:** Efficiency factor, aerobic decoupling, durability, readiness against rides, intensity distribution, plan compliance, weight & W/kg trend, power curve against the prior season, and the weekly summary on Training.
   - **12a:** Soigneur Studio identity (name, SS bicycle logo, icons, About, privacy, README, NOTICE, Docker names) and passing test suite.
   - **Charts & layout:** All charts unified on uPlot (Training, Ride Analysis, and lazy-loaded `LiveChart` on Ride); adjustable tiles and swipeable Ride screens.
   - **AI coach (MCP):** Access tokens, 8 read tools, 5 plan-write tools with guardrails, 3 prompts, and setup guide (`docs/mcp-coach.md`).
@@ -129,6 +129,8 @@ Status (2026-11-30): merged in `main` (all items below).
 - ~~**Trainer calibration reminders.**~~ Done 2026-11-30: per trainer, count rides since the last spin-down, remind on connect (default on for Flux, Flow, Vortex, KICKR…; off for self-calibrating ones like the Neo).
 
 ### 10. Insights
+Status (2026-11-30): merged in `main` (all items below).
+
 - **Intensity distribution:** low, threshold and high intensity per block.
 - **Compliance:** sessions done, and done as prescribed.
 - **Trends:** weight and W/kg, efficiency factor, the power curve season against season.

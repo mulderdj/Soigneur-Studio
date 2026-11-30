@@ -5,13 +5,14 @@
 //   <durability-card>       best 5 / 20 min power after 1,000–3,000 kJ (% of fresh best)
 //   <readiness-perf-card>   morning HRV or sleep against how the ride went
 //   <compliance-card>       planned workouts completed vs missed and load / duration adherence
+//   <weight-card>           weekly weight and W/kg at CP (or FTP)
 //
 // data = {today, summaries, wellness, plan, ftp}
 //
 
 import { token } from './uplot-chart.js';
 import { ToggleCard } from './progress-cards.js';
-import { efficiencyChart, decouplingChart, durabilityChart, readinessChart, complianceChart } from '../charts/insight-models.js';
+import { efficiencyChart, decouplingChart, durabilityChart, readinessChart, complianceChart, weightChart } from '../charts/insight-models.js';
 
 const colors = el => ({accent: token(el, '--accent'), good: token(el, '--good'), warn: token(el, '--warn'), muted: token(el, '--muted')});
 
@@ -108,10 +109,27 @@ class ComplianceCard extends ToggleCard {
     }
 }
 
+class WeightCard extends ToggleCard {
+    get title() { return 'Weight & W/kg'; }
+    emptyText() { return 'Weigh-ins from Garmin, or your weight in Settings saved with each ride, show up here.'; }
+    foot() {
+        const rows = (this.result?.rows ?? []).filter(r => r.wkg !== null);
+        const last = rows.at(-1);
+        const now = last ? `<p class="card__note" data-k="now">Latest: ${last.weight.toFixed(1)} kg · ${last.wkg.toFixed(2)} W/kg at ${last.basis} ${last.power} W.</p>` : '';
+        return `<p class="card__note pc-legend"><span class="pc-key pc-key--recent"></span> Weight (kg) <span class="pc-key pc-key--good"></span> W/kg</p>${now}
+            <p class="card__note">Weekly average of your weigh-ins, and power per kilo at your fitted CP (FTP until there's enough for a fit).</p>`;
+    }
+    chart() {
+        this.result = weightChart(this.data, colors(this));
+        return this.result;
+    }
+}
+
 customElements.define('efficiency-card', EfficiencyCard);
+customElements.define('weight-card', WeightCard);
 customElements.define('decoupling-card', DecouplingCard);
 customElements.define('durability-card', DurabilityCard);
 customElements.define('readiness-perf-card', ReadinessPerfCard);
 customElements.define('compliance-card', ComplianceCard);
 
-export { EfficiencyCard, DecouplingCard, DurabilityCard, ReadinessPerfCard, ComplianceCard, strength };
+export { EfficiencyCard, DecouplingCard, DurabilityCard, ReadinessPerfCard, ComplianceCard, WeightCard, strength };

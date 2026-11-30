@@ -1,4 +1,4 @@
-import { efforts, reps, hrRecovery, rideCurve, powerHr, efficiency, decouplingTrend, durabilityTrend, readinessPairs, polarised, classifyIntensity, planCompliance, plannedDuration, weeklySummary, pearson, weekOf } from '../../src/analysis/insights.js';
+import { efforts, reps, hrRecovery, rideCurve, powerHr, efficiency, decouplingTrend, durabilityTrend, readinessPairs, polarised, classifyIntensity, planCompliance, plannedDuration, weeklySummary, pearson, weekOf, weightTrend } from '../../src/analysis/insights.js';
 
 // a ride of `seconds` with power and heart rate from functions of t
 const ride = (seconds, power, hr) => Array.from({length: seconds}, (_, t) => ({t, power: power(t), heartRate: hr(t)}));
@@ -298,5 +298,33 @@ describe('plan compliance and weekly summary', () => {
         expect(noCur.items[0]).toMatch(/^Last week: 1 h · 60 TSS/);
 
         expect(weeklySummary({summaries: [], plan: [], today: ''}).items).toEqual([]);
+    });
+
+    test('polarised counts cycling only (zones are against the cycling FTP)', () => {
+        const zs = [600, 600, 0, 0, 0, 0, 0];
+        const weeks = polarised([
+            {day: '2026-11-24', sport: 'cycling', zoneSeconds: zs},
+            {day: '2026-11-25', sport: 'running', zoneSeconds: [0, 0, 0, 0, 0, 1800, 0]},
+        ], '2026-11-25', 1);
+        expect(weeks[0]).toMatchObject({seconds: 1200, easy: 1, hard: 0});
+    });
+
+    test('weightTrend: weekly weigh-ins first, ride weights as fallback, W/kg at FTP without a CP fit', () => {
+        const wellness = [
+            {day: '2026-11-17', weight: 75.2},
+            {day: '2026-11-19', weight: 74.8},
+            {day: '2026-11-26', weight: 74.0},
+        ];
+        const summaries = [
+            {day: '2026-11-10', sport: 'cycling', weight: 76},
+            {day: '2026-11-12', sport: 'cycling', weight: 78},
+            {day: '2026-11-18', sport: 'cycling', weight: 80},   // ignored: weigh-ins that week
+        ];
+        const rows = weightTrend({summaries, wellness, today: '2026-11-27', ftp: 270, weeks: 3});
+        expect(rows.map(r => r.week)).toEqual(['2026-11-09', '2026-11-16', '2026-11-23']);
+        expect(rows[0]).toMatchObject({weight: 77, source: 'rides', basis: 'FTP', power: 270, wkg: 3.51});
+        expect(rows[1]).toMatchObject({weight: 75, source: 'weigh-ins', wkg: 3.6});
+        expect(rows[2]).toMatchObject({weight: 74, wkg: 3.65});
+        expect(weightTrend({today: '2026-11-27', weeks: 1})[0]).toMatchObject({weight: null, wkg: null});
     });
 });

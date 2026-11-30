@@ -21,6 +21,7 @@ import { bestPowers, DURATIONS, DECOUPLING_MIN, STEADY_VI, DURABILITY_KJ } from 
 import { plannedTss, planStatus, isGoalEvent } from '../training/plan.js';
 import { dailyTss, pmc } from '../training/load.js';
 import { isCycling } from '../training/merge.js';
+import { cpTrend } from '../training/rider-model.js';
 
 const num = x => Number.isFinite(x);
 const mean = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
@@ -202,14 +203,15 @@ function weekOf(day) {
     return addDays(day, -dow);
 }
 
-// the share of easy (Z1–Z2), middle (Z3–Z5) and hard (Z6–Z7) riding per week
+// the share of easy (Z1–Z2), middle (Z3–Z5) and hard (Z6–Z7) riding per week;
+// cycling only, as the zones are against the cycling FTP
 function polarised(summaries = [], today, weeks = 52) {
     const first = addDays(weekOf(today), -7 * (weeks - 1));
     const out = new Map();
     for(let w = first; w <= today; w = addDays(w, 7)) out.set(w, [0, 0, 0]);
     for(const s of summaries) {
         const z = s.zoneSeconds;
-        if(!Array.isArray(z) || !s.day) continue;
+        if(!Array.isArray(z) || !s.day || !isCycling(s)) continue;
         const bucket = out.get(weekOf(s.day));
         if(!bucket) continue;
         bucket[0] += (z[0] ?? 0) + (z[1] ?? 0);
@@ -476,6 +478,35 @@ function standoutEffort(summaries, from, to, period) {
     return out;
 }
 
+// weekly body weight (kg) and W/kg: weight is the week's average of the
+// morning weigh-ins (Garmin wellness), else the median of the weight stored
+// with that week's rides; W/kg is the week's fitted CP (90 days of best
+// efforts) over that weight, else FTP over it
+function weightTrend({summaries = [], wellness = [], today, ftp = 0, weeks = 26} = {}) {
+    if(!today || !(weeks > 0)) return [];
+    const cp = new Map(cpTrend(summaries, today, weeks).map(r => [r.week, r.cp]));
+    const first = addDays(weekOf(today), -7 * (weeks - 1));
+    const out = [];
+    for(let w = first; w <= today; w = addDays(w, 7)) {
+        const end = addDays(w, 6) < today ? addDays(w, 6) : today;
+        const inWeek = d => d >= w && d <= end;
+        const weighIns = wellness.filter(d => d?.day && inWeek(d.day) && num(d.weight) && d.weight > 0).map(d => d.weight);
+        const rides = summaries.filter(s => s?.day && inWeek(s.day) && num(s.weight) && s.weight > 0).map(s => s.weight);
+        const weight = weighIns.length ? mean(weighIns) : rides.length ? median(rides) : null;
+        const fitted = cp.get(w) ?? null;
+        const power = num(fitted) && fitted > 0 ? fitted : (num(ftp) && ftp > 0 ? ftp : null);
+        out.push({
+            week: w,
+            weight: round(weight, 1),
+            source: weighIns.length ? 'weigh-ins' : rides.length ? 'rides' : null,
+            power: round(power, 0),
+            basis: num(fitted) && fitted > 0 ? 'CP' : power ? 'FTP' : null,
+            wkg: weight && power ? round(power / weight, 2) : null,
+        });
+    }
+    return out;
+}
+
 // concise weekly summary of what changed vs prior week & 4-week norm:
 // volume, load, CTL, plan compliance, and standout best effort
 function weeklySummary({summaries = [], plan = [], today, ftp = 250}) {
@@ -564,5 +595,5 @@ export {
     efforts, reps, hrRecovery, rideCurve, powerHr,
     efficiency, decouplingTrend, durabilityTrend, readinessPairs, polarised,
     classifyIntensity, planCompliance, plannedDuration, weeklySummary,
-    pearson, weekOf, DURABILITY_KJ,
+    pearson, weekOf, weightTrend, DURABILITY_KJ,
 };
