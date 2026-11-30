@@ -631,7 +631,8 @@ ride-screens {
 }
 
 .rs-slot .tile__value {
-    font-size: clamp(18px, min(26cqi, 50cqb), 140px);
+    /* 32cqi: five characters (123.4) still fit the tile's width */
+    font-size: clamp(18px, min(32cqi, 52cqb), 140px);
     line-height: 1;
 }
 
@@ -647,7 +648,7 @@ ride-screens {
 
 .rs-slot #data-tile--elapsed-time .tile__value,
 .rs-slot #data-tile--interval-time .tile__value {
-    font-size: clamp(16px, min(17cqi, 46cqb), 110px);
+    font-size: clamp(16px, min(19cqi, 46cqb), 110px);
 }
 
 .ride__map {
