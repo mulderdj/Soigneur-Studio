@@ -228,6 +228,17 @@ details.device-card[open] .device-card--chevron {
     }
 }
 
+.device-card--spin-down:not([hidden]) {
+    display: grid;
+    padding-top: var(--space-1);
+    border-top: var(--line-w) solid var(--line);
+}
+
+.device-card--spin-down .list-row {
+    justify-content: space-between;
+    padding-inline: 0;
+}
+
 .device-card--ant {
     display: grid;
     gap: var(--space-2);

@@ -6,7 +6,7 @@ import { db } from '../db.js';
 import { ControlMode } from '../ble/enums.js';
 import { DialogMsg } from '../models/enums.js';
 import { formatReminderSetting, nextReminderSetting } from '../fuelling.js';
-import { spinDownEvery, nextSpinDownSetting, formatSpinDownSetting, formatSpinDownStatus } from '../spin-down.js';
+import { formatSpinDownSetting, formatSpinDownStatus } from '../spin-down.js';
 import { applyMaterialTheme, clearMaterialTheme, extractSeedFromFile, normalizeSeed } from '../theme-material.js';
 
 
@@ -1974,57 +1974,42 @@ class FuellingReminderToggle extends DataView {
 
 customElements.define('fuelling-reminder', FuellingReminderToggle);
 
-class SpinDownReminderToggle extends DataView {
-    postInit() {
-        this.effect = 'sources';
-        this.state = 10;
+// Smart Trainer card: spin-down reminder for the connected trainer. Hidden
+// while no trainer is connected; state comes from `spin-down:state`.
+class SpinDownPanel extends HTMLElement {
+    connectedCallback() {
+        this.abortController = new AbortController();
+        const signal = {signal: this.abortController.signal};
+        xf.sub('spin-down:state', state => this.render(state), signal);
+        this.addEventListener('click', e => {
+            const action = /** @type {HTMLElement} */ (e.target)?.closest?.('[data-action]')?.getAttribute('data-action');
+            if(action === 'every') xf.dispatch('ui:spinDownEvery');
+            if(action === 'done') xf.dispatch('ui:spinDownDone');
+        }, signal);
     }
-    getDefaults() {
-        return { prop: 'db:sources' };
+    disconnectedCallback() {
+        this.abortController?.abort();
     }
-    subs() {
-        xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
-        this.addEventListener('pointerup', this.onEffect.bind(this), this.signal);
-    }
-    onUpdate(value) {
-        this.state = spinDownEvery(value);
-        this.render();
-    }
-    onEffect() {
-        xf.dispatch(`${this.effect}`, { spinDownEvery: nextSpinDownSetting(this.state) });
-    }
-    render() {
-        this.textContent = formatSpinDownSetting(this.state);
-    }
-}
-
-customElements.define('spin-down-reminder', SpinDownReminderToggle);
-
-class SpinDownDone extends DataView {
-    postInit() {
-        this.effect = 'ui:spinDownDone';
-    }
-    getDefaults() {
-        return { prop: 'db:sources' };
-    }
-    subs() {
-        xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
-        this.addEventListener('pointerup', this.onEffect.bind(this), this.signal);
-    }
-    onUpdate(value) {
-        this.state = value;
-        this.render();
-    }
-    onEffect() {
-        xf.dispatch(`${this.effect}`);
-    }
-    render() {
-        const status = document.getElementById('spin-down--status');
-        if(status) status.textContent = formatSpinDownStatus(this.state);
+    render(state) {
+        const entry = state?.trainer ? state.entry : null;
+        this.hidden = !entry;
+        if(!entry) {
+            this.replaceChildren();
+            return;
+        }
+        this.innerHTML = `
+            <div class="option list-row">
+                <div class="option--name">Spin-down reminder</div>
+                <button type="button" class="option--value btn btn--secondary" data-action="every">${formatSpinDownSetting(entry.every)}</button>
+            </div>
+            <div class="option list-row">
+                <div class="option--name">Last spin-down <span class="option--hint">${formatSpinDownStatus(entry)}</span></div>
+                <button type="button" class="option--value btn btn--secondary" data-action="done">Spin-down done</button>
+            </div>`;
     }
 }
 
-customElements.define('spin-down-done', SpinDownDone);
+customElements.define('spin-down-panel', SpinDownPanel);
 
 
 class CompatibilityCheck extends HTMLElement {

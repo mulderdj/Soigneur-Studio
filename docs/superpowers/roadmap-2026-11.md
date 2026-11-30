@@ -13,7 +13,7 @@ Status: proposal. Each subproject gets its own spec (brainstorm, written spec, p
   - **6 (first parts):** Rider model (best power at 21 durations, fitted CP & W′ feeding W′bal, power profile, fitted curve, and weekly durability tracking after 1,000 / 2,000 / 3,000 kJ via summary v4). Later: CP & W′ trend, comparing with own best.
   - **7:** Ride analysis (chart, intervals and planned vs actual, decoupling, W′bal and matches, durability, best efforts, zones; files fetched and kept by the account server). Later: readiness beside the ride, maps, comparing rides.
   - **8:** Season planning (A/B/C goal events, Base/Build/Peak/Taper phases on the calendar, B-goal mini-tapers, race-day form forecast with taper guidance, coach tools for goals). Goal events don't sync with intervals.icu.
-  - **9:** Built-in ride tests (ramp, 3 + 12 min, 20 min, 2 × 8 min, sprint) with result screen; power match, fuelling tile and reminders, lap shortcut and audio cues; spin-down reminder after N rides (Settings). Later: running the spin-down from Soigneur (12b), a spoken interval coach.
+  - **9:** Built-in ride tests (ramp, 3 + 12 min, 20 min, 2 × 8 min, sprint) with result screen; power match, fuelling tile and reminders, lap shortcut and audio cues; spin-down reminder per trainer after N rides (Smart Trainer card; on by default for trainers that need it). Later: running the spin-down from Soigneur (12b), a spoken interval coach.
   - **10 (partial):** Efficiency factor, aerobic decoupling trend (long steady rides), and durability trend cards on Training.
   - **12a:** Soigneur Studio identity (name, SS bicycle logo, icons, About, privacy, README, NOTICE, Docker names) and passing test suite.
   - **Charts & layout:** All charts unified on uPlot (Training, Ride Analysis, and lazy-loaded `LiveChart` on Ride); adjustable tiles and swipeable Ride screens.
@@ -126,7 +126,7 @@ Status (2026-11-30): merged in `main` (all items below).
 - **Fuelling:** grams of carbohydrate per hour estimated from the work done, with reminders at a set interval.
 - **During the ride:** a lap button, and audio cues before interval changes.
 - **Built-in tests:** ~~ramp, 3 + 12 min and sprint~~ done 2026-11-24 (with 20 min and 2 × 8 min): a result screen offers the CP and W′ or FTP; zones follow the FTP.
-- ~~**Trainer calibration reminders.**~~ Done 2026-11-30: count rides since the last spin-down, remind on trainer connect.
+- ~~**Trainer calibration reminders.**~~ Done 2026-11-30: per trainer, count rides since the last spin-down, remind on connect (default on for Flux, Flow, Vortex, KICKR…; off for self-calibrating ones like the Neo).
 
 ### 10. Insights
 - **Intensity distribution:** low, threshold and high intensity per block.
