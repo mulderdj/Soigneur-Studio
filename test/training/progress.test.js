@@ -146,3 +146,18 @@ describe('where the numbers come from (chart read-outs)', () => {
         expect(weeklyVolume(rides, today, 52)).toHaveLength(52);
     });
 });
+
+describe('power curve with partial bests (older Garmin rides)', () => {
+    test('a shorter duration is never below a longer one, and W/kg falls back to the rider weight', () => {
+        const garmin = {id: 'g', day: '2024-03-01', sport: 'cycling', best: {300: 330, 1200: 300}, weight: null};
+        const own = {id: 'o', day: '2026-11-20', sport: 'cycling', best: {60: 320, 240: 310, 300: 290}, weight: 70};
+        const c = powerCurve([garmin, own], today, {weight: 75});
+        expect(at(c.allTime.watts, 240)).toBe(330);                  // not 310: the 5-min best covers 4 min
+        expect(at(c.allTime.from, 240).id).toBe('g');
+        expect(at(c.allTime.watts, 600)).toBeNull();                 // nobody measured 10 min
+        expect(at(c.allTime.wkg, 300)).toBeCloseTo(330 / 75);        // Garmin ride: rider weight
+        expect(at(c.allTime.wkg, 60)).toBeCloseTo(320 / 70);          // W/kg is its own best
+        const known = c.allTime.watts.filter(w => w !== null);
+        expect(known).toEqual([...known].sort((x, y) => y - x));
+    });
+});

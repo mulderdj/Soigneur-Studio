@@ -52,8 +52,8 @@ function weekCompare(summaries, today) {
 }
 
 // the best per window, and the ride that set it (an equal best keeps the
-// earlier ride)
-function bests(list) {
+// earlier ride); W/kg is its own best, by the ride's weight, else `weight`
+function bests(list, weight = null) {
     const watts = WINDOWS.map(() => null);
     const wkg = WINDOWS.map(() => null);
     const from = WINDOWS.map(() => null);
@@ -62,21 +62,40 @@ function bests(list) {
             const b = s.best?.[w];
             if(Number.isFinite(b) && b > 0 && (watts[i] === null || b > watts[i])) {
                 watts[i] = b;
-                wkg[i] = s.weight > 0 ? b / s.weight : null;
                 from[i] = {id: s.id, day: s.day, name: s.name ?? null};
             }
+            const kg = s.weight > 0 ? s.weight : weight > 0 ? weight : null;
+            if(Number.isFinite(b) && b > 0 && kg && (wkg[i] === null || b / kg > wkg[i])) wkg[i] = b / kg;
         });
     }
     return {watts, wkg, from};
 }
 
-function powerCurve(all, today, {recentDays = RECENT_DAYS, compare = 'all'} = {}) {
+// a best over a longer time is also one over every shorter time: rides that
+// carry only some durations (older Garmin activities) never leave a shorter
+// duration below a longer one (durations nobody measured stay empty)
+function envelope(b) {
+    let w = null, k = null, from = null;
+    for(let i = WINDOWS.length - 1; i >= 0; i--) {
+        if(b.watts[i] !== null) {
+            if(w !== null && b.watts[i] < w) { b.watts[i] = w; b.from[i] = from; }
+            else { w = b.watts[i]; from = b.from[i]; }
+        }
+        if(b.wkg[i] !== null) {
+            if(k !== null && b.wkg[i] < k) b.wkg[i] = k;
+            else k = b.wkg[i];
+        }
+    }
+    return b;
+}
+
+function powerCurve(all, today, {recentDays = RECENT_DAYS, compare = 'all', weight = null} = {}) {
     const summaries = all.filter(isCycling);
     const seasonStart = `${String(today).slice(0, 4)}-01-01`;
-    const recent = bests(between(summaries, addDays(today, -(recentDays - 1)), today));
-    const allTime = bests(summaries.filter(s => s.day <= today));
+    const recent = envelope(bests(between(summaries, addDays(today, -(recentDays - 1)), today), weight));
+    const allTime = envelope(bests(summaries.filter(s => s.day <= today), weight));
     if(compare === 'prior') {
-        const priorSeason = bests(summaries.filter(s => s.day < seasonStart));
+        const priorSeason = envelope(bests(summaries.filter(s => s.day < seasonStart), weight));
         return {windows: WINDOWS, recent, allTime, priorSeason};
     }
     return {windows: WINDOWS, recent, allTime};

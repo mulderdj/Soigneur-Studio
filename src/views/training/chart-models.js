@@ -291,7 +291,7 @@ function curveDelta(rec, ref, unit) {
 
 function curveChart(data, unit = 'w', colors = {}, fit = null, compare = 'all') {
     const cfg = CURVE_MODES[compare] ?? CURVE_MODES.all;
-    const c = powerCurve(data.summaries ?? [], data.today, {recentDays: cfg.recentDays, compare});
+    const c = powerCurve(data.summaries ?? [], data.today, {recentDays: cfg.recentDays, compare, weight: data.weight});
     const refBests = c[cfg.refKey] ?? c.allTime;
     const key = unit === 'wkg' ? 'wkg' : 'watts';
     const val = (v) => (v === null || v === undefined ? null : key === 'wkg' ? Math.round(v * 100) / 100 : Math.round(v));
@@ -306,8 +306,8 @@ function curveChart(data, unit = 'w', colors = {}, fit = null, compare = 'all') 
         time: false,
         log: true,
         series: [
-            {label: cfg.recentLabel, color: colors.accent, width: 2.5, points: true, values: recent},
-            {label: cfg.refLabel, color: colors.muted, width: 1.5, points: true, values: all},
+            {label: cfg.recentLabel, color: colors.accent, width: 2.5, points: true, spanGaps: true, values: recent},
+            {label: cfg.refLabel, color: colors.muted, width: 1.5, points: true, spanGaps: true, values: all},
         ],
         xTicks: TICKS.filter(t => t >= xs[0] && t <= xs.at(-1)),
         xFormat: (v) => (Number.isFinite(v) ? durationLabel(v) : ''),
