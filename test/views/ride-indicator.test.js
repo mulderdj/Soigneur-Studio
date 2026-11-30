@@ -14,6 +14,13 @@ describe('computeIndicator', () => {
         expect(d.segments).toHaveLength(7);
     });
 
+    test('3s power reads the smoothed value, not instant power', () => {
+        const d = computeIndicator('power3s', {power: 400, power3s: 200, ftp: 250});
+        expect(d.label).toBe('3s Power Zone');
+        expect(d.valueText).toBe('200');
+        expect(d.subText).toBe('80% FTP');
+    });
+
     test('heart rate computes 5-zone HR scale', () => {
         const d = computeIndicator('hr', {heartRate: 152, maxHr: 190});
         expect(d.valueText).toBe('152');

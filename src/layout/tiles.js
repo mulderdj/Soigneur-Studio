@@ -50,6 +50,7 @@ const RIDE_TILES = [
     {id: 'core-body-temperature', category: 'Sensors',          name: 'Core',             description: 'Core body temperature (CORE sensor)', sizes: NUMBER, size: 'small'},
     {id: 'skin-temperature',      category: 'Sensors',          name: 'Skin',             description: 'Skin temperature (CORE sensor)', sizes: NUMBER, size: 'small'},
     {id: 'ind-power',             category: 'Indicators',       name: 'Power Zone',       description: 'Visual power zone gauge with target marker (tap to switch Bar / Dial / Meter)', sizes: NUMBER, size: 'wide'},
+    {id: 'ind-power3s',           category: 'Indicators',       name: '3s Power Zone',    description: 'Power zone gauge on 3-second smoothed power, with target marker (tap to switch Bar / Dial / Meter)', sizes: NUMBER, size: 'wide'},
     {id: 'ind-hr',                category: 'Indicators',       name: 'HR Zone',          description: 'Visual heart rate zone gauge (tap to switch Bar / Dial / Meter)', sizes: NUMBER, size: 'wide'},
     {id: 'ind-cadence',           category: 'Indicators',       name: 'Cadence Gauge',    description: 'Visual cadence gauge with optimal zone & target (tap to switch Bar / Dial / Meter)', sizes: NUMBER, size: 'wide'},
     {id: 'ind-speed',             category: 'Indicators',       name: 'Speed Gauge',      description: 'Visual speed gauge (tap to switch Bar / Dial / Meter)', sizes: NUMBER, size: 'wide'},

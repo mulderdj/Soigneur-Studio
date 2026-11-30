@@ -4,6 +4,7 @@
 //
 // Categories:
 //   power   — Power zone (Z1–Z7 vs FTP) with optional ERG target marker
+//   power3s — the same, on 3-second smoothed power
 //   hr      — Heart rate zone (Z1–Z5 vs max HR)
 //   cadence — Cadence gauge (rpm) with optimal zone & optional target marker
 //   speed   — Speed gauge (km/h or mph)
@@ -27,6 +28,7 @@ const VARIANT_LABEL = {bar: 'Bar', arc: 'Dial', pill: 'Meter'};
 
 const INDICATOR_CATEGORIES = {
     power:   {label: 'Power Zone',  unit: 'W'},
+    power3s: {label: '3s Power Zone', unit: 'W'},
     hr:      {label: 'HR Zone',     unit: 'bpm'},
     cadence: {label: 'Cadence',     unit: 'rpm'},
     speed:   {label: 'Speed',       unit: 'km/h'},
@@ -53,9 +55,10 @@ const CADENCE_ZONES = [
 const clamp01 = v => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
 
 function computeIndicator(category, snap = {}) {
-    if(category === 'power') {
+    if(category === 'power' || category === 'power3s') {
         const ftp = snap.ftp > 0 ? snap.ftp : 200;
-        const p = Number.isFinite(snap.power) ? Math.max(0, snap.power) : null;
+        const raw = category === 'power3s' ? snap.power3s : snap.power;
+        const p = Number.isFinite(raw) ? Math.max(0, raw) : null;
         const maxW = ftp * 1.4;
         const zi = p != null ? zoneIndex(p, ftp, DEFAULT_PERCENTAGES) : 0;
         const z = ZONES[zi] ?? ZONES[0];
@@ -67,7 +70,7 @@ function computeIndicator(category, snap = {}) {
         }));
         const target = snap.powerTarget > 0 ? snap.powerTarget : null;
         return {
-            label: 'Power Zone',
+            label: INDICATOR_CATEGORIES[category].label,
             valueText: p != null ? String(Math.round(p)) : '--',
             unit: 'W',
             subText: p != null ? `${Math.round((p / ftp) * 100)}% FTP` : `FTP ${Math.round(ftp)} W`,
@@ -251,6 +254,7 @@ class RideIndicator extends HTMLElement {
         this.variant = this.loadVariant();
         this.snap = {
             power: Number.isFinite(db.power1s) ? db.power1s : db.power,
+            power3s: db.power3s,
             powerTarget: db.powerTarget,
             ftp: db.ftp || 200,
             heartRate: db.heartRate,
@@ -280,8 +284,9 @@ class RideIndicator extends HTMLElement {
             this.render();
         };
 
-        if(this.category === 'power') {
-            xf.sub('db:power1s', v => update('power', v), signal);
+        if(this.category === 'power' || this.category === 'power3s') {
+            if(this.category === 'power') xf.sub('db:power1s', v => update('power', v), signal);
+            else xf.sub('db:power3s', v => update('power3s', v), signal);
             xf.sub('db:powerTarget', v => update('powerTarget', v), signal);
             xf.sub('db:ftp', v => update('ftp', v), signal);
         } else if(this.category === 'hr') {
