@@ -290,6 +290,40 @@ function samplesFromRecords(records = [], lapRecords = [], eventRecords = []) {
 /**
  * @param {ArrayBuffer | ArrayBufferView} view
  */
+const RAMP_SLICE_S = 10;    // as the app's .zwo reader slices a ramp
+
+// the workout the ride followed, from the file's workout + workout_step
+// messages (written by the app since they were added; Garmin writes them
+// too): {meta: {name, description}, intervals: [{duration, steps: [{duration, power (W)}]}]},
+// a step per interval, a ramp sliced into 10 s steps; null without one
+function workoutOf(workoutRecords = [], stepRecords = []) {
+    const steps = [...stepRecords].sort((a, b) => (a.message_index ?? 0) - (b.message_index ?? 0));
+    if(!steps.length || steps.some(st => st.duration_type !== 'time')) return null;
+    const watts = v => (Number.isFinite(v) && v >= 1000 ? v - 1000 : null);
+    const intervals = [];
+    for(const st of steps) {
+        const duration = Math.round((st.duration_value ?? 0) / 1000);
+        if(!(duration > 0)) continue;
+        const power = st.target_type === 'power';
+        const lo = power ? watts(st.custom_target_value_low) : null, hi = power ? watts(st.custom_target_value_high) : null;
+        if(lo === null || hi === null || lo === hi) {
+            intervals.push({duration, steps: [{duration, power: lo ?? hi ?? undefined}]});
+            continue;
+        }
+        // a range: a ramp, down for a cool-down, else up
+        const [from, to] = st.intensity === 'cooldown' ? [hi, lo] : [lo, hi];
+        const n = Math.max(1, Math.floor(duration / RAMP_SLICE_S));
+        const sliced = Array.from({length: n}, (_, i) => ({
+            duration: i === n - 1 ? duration - (n - 1) * RAMP_SLICE_S : RAMP_SLICE_S,
+            power: Math.round(from + (to - from) * (n > 1 ? i / (n - 1) : 0)),
+        }));
+        intervals.push({duration, steps: sliced});
+    }
+    if(!intervals.length) return null;
+    const w = workoutRecords[0] ?? {};
+    return {meta: {name: w.wkt_name ?? 'Workout', description: w.wkt_description ?? ''}, intervals, fromFile: true};
+}
+
 function readRide(view) {
     let decoded;
     try {
@@ -302,7 +336,7 @@ function readRide(view) {
     const of = name => data.filter(r => r.name === name).map(r => r.fields);
     const out = samplesFromRecords(of('record'), of('lap'), of('event'));
     const sport = of('session')[0]?.sport ?? of('sport')[0]?.sport ?? null;
-    return {...out, sport: typeof sport === 'string' ? sport : null, ftp: ftpOf(decoded)};
+    return {...out, sport: typeof sport === 'string' ? sport : null, ftp: ftpOf(decoded), workout: workoutOf(of('workout'), of('workout_step'))};
 }
 
-export { fitToSamples, readRide, samplesFromRecords, HOLD_S };
+export { fitToSamples, readRide, samplesFromRecords, workoutOf, HOLD_S };

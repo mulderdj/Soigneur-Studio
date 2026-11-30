@@ -426,6 +426,12 @@ function calcLapStats(recordItems, lap, lapStartMs, lapEndMs, timerSeconds) {
     return stats;
 }
 
+/** @param {number[]} xs */
+function isMonotone(xs) {
+    const d = xs.slice(1).map((x, i) => x - xs[i]);
+    return d.some(x => x !== 0) && (d.every(x => x >= 0) || d.every(x => x <= 0));
+}
+
 /**
  * Optionally write structured workout + workout_step messages when args.workout has intervals/steps.
  * @param {FitWriter} encoder
@@ -442,8 +448,18 @@ function writeWorkoutMesgs(encoder, workout, ftp, sport, subSport) {
     if(Array.isArray(workout.intervals)) {
         for(const iv of workout.intervals) {
             if(Array.isArray(iv?.steps)) {
-                for(const st of iv.steps) {
-                    if(st && Number.isFinite(st.duration) && st.duration > 0) rawSteps.push(st);
+                const steps = iv.steps.filter(st => st && Number.isFinite(st.duration) && st.duration > 0);
+                // a ramp (warm-up, cool-down) is one step from its first to its last power,
+                // so each interval stays one step (and one lap) when the file is read back
+                const ramp = steps.length > 1 && steps.every(st => Number.isFinite(st.power)) && isMonotone(steps.map(st => st.power));
+                if(ramp) {
+                    rawSteps.push({
+                        duration: steps.reduce((n, st) => n + st.duration, 0),
+                        powerStart: steps[0].power, powerEnd: steps[steps.length - 1].power,
+                        cadence: steps[0].cadence, ramp: true,
+                    });
+                } else {
+                    rawSteps.push(...steps);
                 }
             } else if(iv && Number.isFinite(iv.duration) && iv.duration > 0) {
                 rawSteps.push(iv);
@@ -473,7 +489,7 @@ function writeWorkoutMesgs(encoder, workout, ftp, sport, subSport) {
     const baseFtp = Number.isFinite(ftp) && ftp > 0 ? ftp : 200;
 
     rawSteps.forEach((step, idx) => {
-        const pStart = Number.isFinite(step.power) ? step.power : (Number.isFinite(step.powerStart) ? step.powerStart : undefined);
+        const pStart = Number.isFinite(step.powerStart) ? step.powerStart : (Number.isFinite(step.power) ? step.power : undefined);
         const pEnd = Number.isFinite(step.powerEnd) ? step.powerEnd : pStart;
         const hasPower = pStart !== undefined && pEnd !== undefined;
 
@@ -490,7 +506,9 @@ function writeWorkoutMesgs(encoder, workout, ftp, sport, subSport) {
 
         const relPower = hasPower ? (/** @type {number} */ (pStart) <= 5 ? /** @type {number} */ (pStart) : /** @type {number} */ (pStart) / baseFtp) : 0.75;
         let intensity = 'active';
-        if(idx === 0 && rawSteps.length > 2 && relPower < 0.75) intensity = 'warmup';
+        // a ramp's direction (FIT keeps low <= high): up is a warm-up, down a cool-down
+        if(step.ramp) intensity = /** @type {number} */ (pEnd) >= /** @type {number} */ (pStart) ? 'warmup' : 'cooldown';
+        else if(idx === 0 && rawSteps.length > 2 && relPower < 0.75) intensity = 'warmup';
         else if(idx === rawSteps.length - 1 && rawSteps.length > 2 && relPower < 0.75) intensity = 'cooldown';
         else if(relPower <= 0.6) intensity = 'rest';
 

@@ -1,6 +1,12 @@
+/**
+ * @jest-environment jsdom
+ */
 import { fit, FIT_EPOCH_MS, FitWriter, MESG_NUM, decodeFit, readFit } from '../../src/fit/fit.js';
 import { crc16, checkIntegrity } from '../../src/fit/codec.js';
 import { fitToSamples, readRide } from '../../src/training/fit-records.js';
+import { workouts } from '../../src/workouts/workouts.js';
+import { zwo } from '../../src/workouts/zwo.js';
+import { pickIntervals } from '../../src/analysis/intervals.js';
 
 const T0 = Date.UTC(2026, 10, 27, 10, 0, 0);
 const SEMICIRCLES_PER_DEG = 2147483648 / 180;
@@ -347,6 +353,30 @@ describe('our FIT codec', () => {
         expect(steps[1].custom_target_value_low).toBe(1000 + Math.round(1.15 * 250));
         expect(steps[1].secondary_target_type).toBe('cadence');
         expect(steps[2].intensity).toBe('cooldown');
+    });
+
+    test('the ridden workout reads back from the file: a step per interval, ramps up and down, same targets', () => {
+        const workout = zwo.readToInterval(workouts.find(x => x.includes('<name>Croissant Régulier</name>')));
+        const ftp = 200;
+        const records = Array.from({length: 120}, (_, i) => ({timestamp: T0 + i * 1000, power: 150, heart_rate: 120, cadence: 88}));
+        const ride = readRide(fit.localActivity.encode({records, laps: [], events: [], ftp, workout}));
+        expect(ride.workout.meta.name).toBe('Croissant Régulier');
+        expect(ride.workout.intervals.map(iv => iv.duration)).toEqual(workout.intervals.map(iv => iv.duration));
+        const first = ride.workout.intervals[0].steps, last = ride.workout.intervals.at(-1).steps;
+        expect(first[0].power).toBe(Math.round(0.45 * ftp));               // warm-up ramps up
+        expect(first.at(-1).power).toBe(Math.round(0.65 * ftp));
+        expect(last[0].power).toBe(Math.round(0.65 * ftp));                // cool-down ramps down
+        expect(last.at(-1).power).toBe(Math.round(0.42 * ftp));
+        // the analysis target from the file matches the one from the workout itself
+        const samples = Array.from({length: 4200}, (_, t) => ({t, power: 150}));
+        const a = pickIntervals({workout, samples, ftp}).target, b = pickIntervals({workout: ride.workout, samples, ftp}).target;
+        const off = a.filter((w, t) => Math.abs((w ?? 0) - (b[t] ?? 0)) > 2).length;
+        expect(off).toBe(0);
+    });
+
+    test('a ride without a workout reads back without one', () => {
+        const records = [{timestamp: T0, power: 100}, {timestamp: T0 + 1000, power: 110}];
+        expect(readRide(fit.localActivity.encode({records, laps: [], events: [], ftp: 200})).workout).toBeNull();
     });
 
     test('decodes Connect IQ developer fields and running dynamics cleanly via fit-records', () => {

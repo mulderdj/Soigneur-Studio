@@ -551,7 +551,8 @@ xf.reg('watch:stepIndex', (index, dbState) => {
     }
 });
 
-xf.reg('workout:started', (_, dbState) => { dbState.workoutStatus = TimerStatus.started; });
+// workoutRan: the ride followed its workout (written into the ride's .fit)
+xf.reg('workout:started', (_, dbState) => { dbState.workoutStatus = TimerStatus.started; dbState.workoutRan = true; });
 xf.reg('workout:stopped', (_, dbState) => { dbState.workoutStatus = TimerStatus.stopped; });
 xf.reg('workout:done', (_, dbState) => { dbState.workoutStatus = 'done'; });
 

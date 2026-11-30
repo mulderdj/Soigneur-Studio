@@ -119,6 +119,8 @@ class RidePage extends HTMLElement {
             const ride = got.ride;
             // the FTP the ride was ridden with (kept in its summary), else today's
             context.ftp = summary.ftp > 0 ? summary.ftp : context.ftp;
+            // the workout written into the ride's own file says what it followed
+            context.workout = ride.workout ?? context.workout;
             const analysis = analyseRide({
                 samples: ride.samples, pauses: ride.pauses ?? [], laps: ride.laps ?? [], workout: context.workout,
                 ftp: context.ftp, weight: context.weight, wprime: context.wprime, cp: context.cp ?? null, lthr: context.lthr,

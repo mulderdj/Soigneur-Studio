@@ -579,6 +579,8 @@ class Activity extends BaseModel {
             laps: dbState.laps,
             events: dbState.events,
             ftp: dbState.ftp,
+            // the workout ridden, so the file says what the ride followed
+            workout: dbState.workoutRan ? dbState.workout : null,
         });
     }
 
@@ -665,6 +667,8 @@ class Workout extends BaseModel {
             laps: dbState.laps,
             events: dbState.events,
             ftp: dbState.ftp,
+            // the workout ridden, so the file says what the ride followed
+            workout: dbState.workoutRan ? dbState.workout : null,
         });
     }
 
@@ -740,6 +744,7 @@ function createSessionModel() {
             lapStartTime: dbState.lapStartTime,
             watchStatus: dbState.watchStatus,
             workoutStatus: dbState.workoutStatus,
+            workoutRan: dbState.workoutRan,
 
             courseIndex: dbState.courseIndex,
             speedVirtual: dbState.speedVirtual,
@@ -807,6 +812,7 @@ function createSessionModel() {
 
     function reset(dbState) {
         dbState.records = [];
+        dbState.workoutRan = false;
         dbState.lap = [];
         dbState.laps = [];
         dbState.events = [];
