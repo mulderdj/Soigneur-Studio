@@ -1349,6 +1349,12 @@ uplot-card, .uc-card { position: relative; overflow: visible; }
     pointer-events: none;
 }
 
+/* a preview: no map tools (style, overlay, fullscreen, zoom) */
+.af-thumb .rm-controls,
+.af-thumb .rm-zoom-controls {
+    display: none !important;
+}
+
 .af-thumb .rt-plot {
     display: block;
     width: 100%;
