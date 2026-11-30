@@ -20,7 +20,7 @@ const { toSummary, wellnessFrom, thresholdsFrom, WINDOW_DAYS } = require('./garm
 const DAY_MS = 86400000;
 const HEALTH_FIRST_DAYS = 90;
 const HEALTH_OVERLAP_DAYS = 3;
-const ACTIVITY_FIRST_DAYS = 730;
+const ACTIVITY_FIRST_DAYS = 1461;   // 4 years
 const ACTIVITY_OVERLAP_DAYS = 7;
 // stored with each ride; when toSummary maps more, rides stored before are listed again
 const MAPPING = 'g1';     // g1: best power at 21 durations (rider model)
@@ -101,7 +101,7 @@ function createGarminSync({db, options = {}}) {
         setToken:   db.prepare('UPDATE garmin_sync SET token = ?, token_exp = ? WHERE user_id = ?'),
         setThresh:  db.prepare('UPDATE garmin_sync SET thresholds = ? WHERE user_id = ?'),
         setRun:     db.prepare('UPDATE garmin_sync SET last_run = ?, last_error = ? WHERE user_id = ?'),
-        markBackfill: db.prepare('UPDATE garmin_sync SET backfill_done = 1 WHERE user_id = ?'),
+        markBackfill: db.prepare('UPDATE garmin_sync SET backfill_done = ? WHERE user_id = ?'),   // days covered (1 = old 2-year flag)
         ride:       db.prepare('SELECT summary, fingerprint FROM external_rides WHERE user_id = ? AND id = ?'),
         upsertRide: db.prepare(`INSERT INTO external_rides (user_id, id, summary, day, fingerprint, updated_at) VALUES (?, ?, ?, ?, ?, ?)
                                 ON CONFLICT (user_id, id) DO UPDATE SET summary = excluded.summary, day = excluded.day,
@@ -239,7 +239,7 @@ function createGarminSync({db, options = {}}) {
 
     async function syncActivities(userId, get) {
         const newest = q.newestRide.get(userId)?.day;
-        const backfilled = !!q.state.get(userId)?.backfill_done;
+        const backfilled = (q.state.get(userId)?.backfill_done ?? 0) >= ACTIVITY_FIRST_DAYS;
         let from = newest && backfilled ? isoDay(Date.parse(newest) - ACTIVITY_OVERLAP_DAYS * DAY_MS) : isoDay(now() - ACTIVITY_FIRST_DAYS * DAY_MS);
         // rides stored by an older mapping: list them again, back to the oldest
         const stale = q.staleRide.get(userId, MAPPING)?.day;
@@ -278,7 +278,7 @@ function createGarminSync({db, options = {}}) {
         }
         // stale rides Garmin didn't list (gone there): not looked for again
         q.unlisted.run(MAPPING, userId, from, MAPPING);
-        if(!backfilled) q.markBackfill.run(userId);
+        if(!backfilled) q.markBackfill.run(ACTIVITY_FIRST_DAYS, userId);
     }
 
     async function runOnce(userId) {

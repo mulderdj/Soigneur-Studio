@@ -75,7 +75,7 @@ function garminStatus(g) {
         const when = new Date(g.sync.lastRun).toLocaleString([], {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
         lines.push(`<small class="rm--icu-sync">Synced ${esc(when)}: ${esc(garminCounts(g.sync))}.</small>`);
     } else {
-        lines.push('<small class="rm--icu-sync">First sync on its way: 90 days of health data and 2 years of activities.</small>');
+        lines.push('<small class="rm--icu-sync">First sync on its way: 90 days of health data and 4 years of activities.</small>');
     }
     if(g.expiresOn) {
         const days = Math.ceil((Date.parse(g.expiresOn) - Date.now()) / 86400000);

@@ -166,7 +166,7 @@ test('connect: a good key is checked with a token; a bad one is refused', async 
     } finally { stop(); }
 });
 
-test('first run: 90 days of health in 28-day windows, 2 years of activities, paged', async () => {
+test('first run: 90 days of health in 28-day windows, 4 years of activities, paged', async () => {
     const {app, call, token, userId, fake, stop} = await setup();
     try {
         fake.state.hrv = [{calendarDate: daysAgo(1), lastNightAvg: 61, weeklyAvg: 58, baseline: {balancedLow: 50, balancedUpper: 66}}];
@@ -174,7 +174,7 @@ test('first run: 90 days of health in 28-day windows, 2 years of activities, pag
         fake.state.sleep = [{calendarDate: daysAgo(1), sleepTimeSeconds: 26000, sleepScores: {overall: {value: 80}}}];
         fake.state.zones = [{sport: 'CYCLING', lactateThresholdHeartRateUsed: 165}, {sport: 'DEFAULT', lactateThresholdHeartRateUsed: 170}];
         fake.state.activities = Array.from({length: 130}, (_, i) => activity(1000 + i, 2 + i * 5)); // 130 rides over ~650 days
-        fake.state.activities.push(activity(9999, 800)); // older than 2 years: not fetched
+        fake.state.activities.push(activity(9999, 1500)); // older than 4 years: not fetched
         await connect(call, token);
         const out = await app.garminSync.run(userId);
         assert.equal(out.error, null);
@@ -188,10 +188,10 @@ test('first run: 90 days of health in 28-day windows, 2 years of activities, pag
         for(let i = 1; i < w.length; i++) assert.equal(w[i][0], isoDay(Date.parse(w[i - 1][1]) + DAY));
         for(const [a, b] of w) assert.ok((Date.parse(b) - Date.parse(a)) / DAY <= 27);
 
-        // activities: paged by 100 from today − 730 days
+        // activities: paged by 100 from today − 1461 days (4 years)
         const allPages = fake.log.filter(l => l.path === '/activitylist-service/activities/search/activities');
         const pages = allPages.slice(0, allPages.findIndex((p, i) => i > 0 && p.query.start === '0'));
-        assert.equal(pages[0].query.startDate, daysAgo(730));
+        assert.equal(pages[0].query.startDate, daysAgo(1461));
         assert.deepEqual(pages.map(p => p.query.start), ['0', '100']);
         assert.ok(pages.every(p => p.query.limit === '100'));
 
@@ -245,6 +245,24 @@ test('later runs: health from newest − 3 days, activities from newest − 7; u
         assert.equal(later.find(l => l.path === '/activitylist-service/activities/search/activities').query.startDate, daysAgo(19));
         const changed = (await call('GET', `/api/me/external-rides?since=${since}`, {token})).json.rides;
         assert.deepEqual(changed.map(r => r.id), ['garmin-3']);
+    } finally { stop(); }
+});
+
+test('an account backfilled by the old 2-year window lists the full 4 years once more', async () => {
+    const {app, call, token, userId, fake, stop} = await setup();
+    try {
+        fake.state.activities = [activity(1, 5), activity(2, 1200)];
+        await connect(call, token);
+        await app.garminSync.run(userId);
+        app.db.prepare('UPDATE garmin_sync SET backfill_done = 1 WHERE user_id = ?').run(userId);
+        const n = fake.log.length;
+        await app.garminSync.run(userId);
+        const lists = fake.log.slice(n).filter(l => l.path === '/activitylist-service/activities/search/activities');
+        assert.equal(lists[0].query.startDate, daysAgo(1461));
+        const m = fake.log.length;
+        await app.garminSync.run(userId);
+        const after = fake.log.slice(m).find(l => l.path === '/activitylist-service/activities/search/activities');
+        assert.equal(after.query.startDate, daysAgo(12));
     } finally { stop(); }
 });
 
