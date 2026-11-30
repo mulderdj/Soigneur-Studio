@@ -159,6 +159,9 @@ class WorkoutGraph extends HTMLElement {
             });
             this.resizeObserver.observe(this.$graphCont);
         }
+        // moved to another slot (ride screens): draw again, so the progress
+        // cursor has bars to follow (connecting again resets this.dom)
+        if(this.workout && this.viewPort.width > 0) this.render();
     }
     disconnectedCallback() {
         this.abortController.abort();
