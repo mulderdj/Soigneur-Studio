@@ -17,6 +17,7 @@ import { currentModel } from '../../training/rider-model.js';
 import { countable } from '../../training/merge.js';
 import { mergeThresholds } from '../../training/load-sources.js';
 import { today } from '../../training/dates.js';
+import { rideWorkout } from '../../analysis/ride-workout.js';
 
 // a shared athlete's ride (sharing), read from the account server
 const athleteSource = {
@@ -25,8 +26,7 @@ const athleteSource = {
     },
     async context(src, summary) {
         const [p, entries, all] = await Promise.all([src.profile(), src.planEntries().catch(() => []), src.summaries()]);
-        const planned = (entries.find(e => e.rideId && e.rideId === summary?.id) ??
-                         entries.find(e => summary?.workoutId && e.day === summary.day && e.workout?.id === summary.workoutId))?.workout ?? null;
+        const planned = rideWorkout(summary, entries);
         const model = currentModel({summaries: countable(all), today: today(), ftp: p.ftp, typedWprime: p.wprime,
                                     settings: {mode: 'ask', use: null, table: 'men'}});
         const eff = model.effective;
@@ -57,10 +57,8 @@ const rideSource = {
         const src = coachView.source();
         if(src) return athleteSource.context(src, summary);
         const entries = await history.planEntries().catch(() => []);
-        // the plan entry the ride is linked to, else one that day with the ride's workout
-        const planned = (entries.find(e => e.rideId && e.rideId === summary?.id) ??
-                         entries.find(e => summary?.workoutId && e.day === summary.day && e.workout?.id === summary.workoutId))?.workout ?? null;
-        const own = summary?.workoutId ? (db.workouts ?? []).find(w => w.id === summary.workoutId) : null;
+        // the plan's workout when that's the one ridden, else the library's
+        const ridden = rideWorkout(summary, entries, db.workouts ?? []);
         // W′bal with the CP and W′ in use now (the rider model's, or FTP and the typed W′)
         const model = await modelNow().catch(() => null);
         const eff = model?.effective ?? {cp: db.ftp, wprime: session.wprime, source: 'settings'};
@@ -68,7 +66,7 @@ const rideSource = {
             ftp: db.ftp, weight: db.weight, wprime: eff.wprime, cp: eff.source === 'model' ? eff.cp : null, wbalSource: eff.source,
             // a run's heart-rate zones from the running threshold
             lthr: (/run/.test(summary?.sport ?? '') ? thresholds.effective().running : thresholds.effective().cycling) ?? null,
-            workout: planned ?? own ?? null,
+            workout: ridden,
             summaries: await history.summaries(),
         };
     },
