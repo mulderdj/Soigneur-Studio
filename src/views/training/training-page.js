@@ -6,6 +6,7 @@
 
 import { xf } from '../../functions.js';
 import { history } from '../../training/history.js';
+import { db } from '../../db.js';
 import { today } from '../../training/dates.js';
 import { countable } from '../../training/merge.js';
 import { importFitFiles, importMessage } from '../../training/fit-import.js';
@@ -26,7 +27,8 @@ import './insight-cards.js';
 
 class TrainingPage extends HTMLElement {
     connectedCallback() {
-        this.state = {ftp: 250, weight: 75, workouts: []};
+        // the workout library as it is now: its change events may have fired before this page existed
+        this.state = {ftp: 250, weight: 75, workouts: db.workouts ?? []};
         this.innerHTML = `
             <coach-bar></coach-bar>
             <div class="tp-tools">
@@ -103,7 +105,7 @@ class TrainingPage extends HTMLElement {
         const base = {...this.state, summaries: countable(all), allSummaries: all, today: today()};
         const v = this.athlete;
         if(!v) return base;
-        return {...base, ftp: v.profile.ftp, weight: v.profile.weight, model: v.model, viewing: v.viewing, readOnly: true};
+        return {...base, ftp: v.profile.ftp, weight: v.profile.weight, model: v.model, viewing: v.viewing, readOnly: !v.viewing?.plan};
     }
 
     async onShow() {
@@ -151,6 +153,8 @@ class TrainingPage extends HTMLElement {
 
     async refresh() {
         const source = coachView.source();
+        // the day dialog writes to the athlete's plan when allowed, else to the rider's own
+        this.$dialog.actions = coachView.actions() ?? history;
         if(source) return this.refreshAthlete(source);
         this.athlete = null;
         try {

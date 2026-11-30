@@ -70,3 +70,74 @@ describe('a shared athlete as a data source', () => {
         expect(out).toMatchObject({reason: 'refused'});
     });
 });
+
+import { createAthleteActions, plain } from '../src/coach/athlete-actions.js';
+
+describe('planning for a shared athlete', () => {
+    const today = '2026-12-01';
+    const hard = {id: 'h', meta: {name: 'Threshold'}, intervals: [{duration: 3600, steps: [{duration: 3600, power: 1.0}]}]};
+    function setup({entries = [], summaries = [], confirm = async () => true} = {}) {
+        const writes = [];
+        const api = {
+            put: jest.fn(async (path, body, opts) => { writes.push(['put', path, body, opts]); return {}; }),
+            delete: jest.fn(async (path, opts) => { writes.push(['delete', path, opts]); return {}; }),
+        };
+        const source = {
+            athlete: {id: 'ath-1'},
+            profile: async () => ({ftp: 250, weight: 70}),
+            summaries: async () => summaries,
+            planEntries: async () => entries,
+            wellnessDays: async () => [],
+            refresh: jest.fn(),
+        };
+        const confirmFn = jest.fn(confirm);
+        const actions = createAthleteActions({api, source, confirm: confirmFn, today: () => today});
+        return {actions, writes, confirm: confirmFn, source};
+    }
+
+    test('adds a workout to the athlete\'s plan, under the athlete header', async () => {
+        const {actions, writes, confirm, source} = setup();
+        await actions.addPlanEntry('2026-12-03', hard);
+        expect(confirm).not.toHaveBeenCalled();
+        const [kind, path, body, opts] = writes[0];
+        expect(kind).toBe('put');
+        expect(path).toMatch(/^\/me\/plan\//);
+        expect(opts).toEqual({athlete: 'ath-1'});
+        expect(body.data).toMatchObject({day: '2026-12-03', origin: 'auuki', rideId: null, name: 'Threshold'});
+        expect(source.refresh).toHaveBeenCalled();
+    });
+
+    test('a past day is refused; back-to-back hard days ask first', async () => {
+        const past = setup();
+        await past.actions.addPlanEntry('2026-11-20', hard);
+        expect(past.writes).toEqual([]);
+        expect(past.confirm.mock.calls[0][0].title).toMatch(/Can't plan/);
+
+        const entries = [{id: 'e1', day: '2026-12-02', workout: hard, rideId: null}];
+        const no = setup({entries, confirm: async () => false});
+        await no.actions.addPlanEntry('2026-12-03', hard);
+        expect(no.confirm.mock.calls[0][0].message).toMatch(/both above/);
+        expect(no.writes).toEqual([]);
+
+        const yes = setup({entries});
+        await yes.actions.addPlanEntry('2026-12-03', hard);
+        expect(yes.writes).toHaveLength(1);
+    });
+
+    test('moves keep the entry but not its label; removes delete', async () => {
+        const entries = [{id: 'e1', day: '2026-12-05', workout: hard, rideId: null, updatedAt: 5, plannedBy: {id: 'c', name: 'Anna'}}];
+        const {actions, writes} = setup({entries});
+        await actions.movePlanEntry('e1', '2026-12-07');
+        expect(writes[0][1]).toBe('/me/plan/e1');
+        expect(writes[0][2].data).toMatchObject({day: '2026-12-07'});
+        expect(writes[0][2].data.plannedBy).toBeUndefined();
+        expect(writes[0][2].data.updatedAt).toBeUndefined();
+        await actions.removePlanEntry('e1');
+        expect(writes[1]).toEqual(['delete', '/me/plan/e1', {athlete: 'ath-1'}]);
+    });
+
+    test('findings read as plain sentences', () => {
+        expect(plain('2026-12-03 already has "Z2" (3f2a9c1e-aaaa) planned; remove it first, or propose with replace_planned.'))
+            .toBe('2026-12-03 already has "Z2" planned.');
+    });
+});

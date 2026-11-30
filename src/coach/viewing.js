@@ -9,8 +9,11 @@ import { xf } from '../functions.js';
 import { api } from '../account/api.js';
 import { models } from '../models/models.js';
 import { createAthleteSource } from './athlete-source.js';
+import { createAthleteActions } from './athlete-actions.js';
+import { zwo } from '../workouts/zwo.js';
+import { confirmAction } from '../views/confirm.js';
 
-/** @type {null | {share: any, source: ReturnType<typeof createAthleteSource>}} */
+/** @type {null | {share: any, source: ReturnType<typeof createAthleteSource>, actions: ReturnType<typeof createAthleteActions> | null}} */
 let current = null;
 
 /**
@@ -20,15 +23,17 @@ let current = null;
  */
 function open(share) {
     if(!share || share.status !== 'active') return;
-    current = {
-        share,
-        source: createAthleteSource({
-            api,
-            athlete: share.athlete,
-            health: !!share.health,
-            parseWorkout: text => models.workout.parse(text),
-        }),
-    };
+    const source = createAthleteSource({
+        api,
+        athlete: share.athlete,
+        health: !!share.health,
+        parseWorkout: text => models.workout.parse(text),
+    });
+    const actions = share.plan ? createAthleteActions({
+        api, source, confirm: confirmAction,
+        toZwo: workout => zwo.write(zwo.fromInterval(workout)),
+    }) : null;
+    current = {share, source, actions};
     xf.dispatch('coach:viewing', viewing());
 }
 
@@ -46,8 +51,10 @@ function viewing() {
 }
 
 const source = () => current?.source ?? null;
+// the plan actions under the plan permission, else null (read-only)
+const actions = () => current?.actions ?? null;
 
 // signing out ends viewing someone else (switching riders reloads the app)
 xf.sub('account:signed-out', close);
 
-export const coachView = { open, close, viewing, source };
+export const coachView = { open, close, viewing, source, actions };

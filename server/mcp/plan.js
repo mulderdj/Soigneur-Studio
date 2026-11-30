@@ -16,7 +16,6 @@
 //   readiness  no hard workout today when today's verdict isn't 'ready'
 //
 
-import crypto from 'node:crypto';
 import { plannedTss, planStatus } from '../../src/training/plan.js';
 import { isGoalEvent } from '../../src/training/season.js';
 import { dailyTss, pmc, forecast } from '../../src/training/load.js';
@@ -65,7 +64,7 @@ function intervalsOf(blocks = []) {
 function buildWorkout({name, description, steps}) {
     const intervals = intervalsOf(steps);
     return {
-        id: `ai-${crypto.randomUUID()}`,
+        id: `ai-${globalThis.crypto.randomUUID()}`,
         meta: {name: String(name ?? 'Workout').slice(0, 80), author: 'Soigneur AI', category: 'AI',
                description: description ? String(description).slice(0, 500) : '', sportType: 'bike',
                duration: intervals.reduce((a, iv) => a + iv.duration, 0)},

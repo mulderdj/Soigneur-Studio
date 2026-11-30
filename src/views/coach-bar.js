@@ -52,7 +52,9 @@ class CoachBar extends HTMLElement {
         }
         // a share that ended while viewing it
         const v = coachView.viewing();
-        if(v && !this.shares.some(s => s.athlete.id === v.athlete.id)) coachView.close();
+        const now = v ? this.shares.find(s => s.athlete.id === v.athlete.id) : null;
+        if(v && !now) coachView.close();
+        else if(v && now && (now.health !== v.health || now.plan !== v.plan || now.comment !== v.comment)) coachView.open(now);
         this.render();
     }
 
@@ -71,7 +73,8 @@ class CoachBar extends HTMLElement {
                 </div>` : ''}
                 ${this.pending ? `<p class="card__note coach-bar__note">${this.pending} invite${this.pending === 1 ? '' : 's'} to see someone's training: accept in the rider menu, under Sharing.</p>` : ''}
             </div>
-            ${v ? `<p class="coach-bar__banner" role="status">Viewing <b>${esc(v.athlete.displayName)}</b>'s training (shared: ${esc(allows)}). Read-only.</p>` : ''}`;
+            ${v ? `<p class="coach-bar__banner" role="status">Viewing <b>${esc(v.athlete.displayName)}</b>'s training (shared: ${esc(allows)}). ${
+                v.plan ? 'Workouts you plan show your name.' : 'Read-only.'}</p>` : ''}`;
     }
 }
 

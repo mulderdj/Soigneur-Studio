@@ -263,6 +263,8 @@ class DayDialog extends HTMLElement {
             g.targetTss ? `${g.targetTss} TSS` : '',
         ].filter(Boolean).join(' · ');
         const ro = !!this.data.readOnly;
+        // someone else's rides are never changed here, even with their plan open to change
+        const ridesRo = ro || !!this.data.viewing;
         const by = e => e.plannedBy?.name ? ` <span class="badge badge-coach" title="Planned by ${esc(e.plannedBy.name)}">${esc(e.plannedBy.name)}</span>` : '';
         this.$dialog.innerHTML = `
             <div class="dd-head">
@@ -284,11 +286,11 @@ class DayDialog extends HTMLElement {
                 <li class="list-row dd-ride${r.hidden ? ' is-hidden' : ''}${e ? ' dd-done' : ''}"><div class="list-row__main"><div class="list-row__title">${esc(r.name)}</div>
                     <div class="list-row__meta">${e ? `<span class="badge">done</span> ` : ''}${sportLabelFor(r) ? `${esc(sportLabelFor(r))} · ` : ''}${fmtDuration(r.duration)} · ${fmtTss(r.tss)} TSS${planned(e)}${loadTag(r.loadSource) ? ` <span class="badge cal-load" title="${esc(loadTitle(r.loadSource))}">${loadTag(r.loadSource)}</span>` : ''}${Number.isFinite(r.np) ? ` · NP ${Math.round(r.np)} W` : ''}${r.hidden ? ' · hidden' : ''}${e?.origin === 'intervals' ? ' <span class="badge badge-icu">intervals.icu</span>' : ''}</div>${zoneBar(r)}${e ? graph(e) : ''}</div>
                     ${r.hidden ? '' : `<button type="button" class="btn btn--primary" data-analyse="${esc(r.id)}">Analyse ride</button>`}
-                    ${ro ? '' : r.hidden ?
+                    ${ridesRo ? '' : r.hidden ?
                       `<button type="button" class="btn" data-show="${esc(r.id)}">Show</button>` :
                       `<button type="button" class="btn" data-hide="${esc(r.id)}">Hide this ride</button>`}
-                    ${ro ? '' : `<button type="button" class="btn btn--danger" data-delete-ride="${esc(r.id)}">Delete</button>`}
-                    ${!ro && (r.loadSource === 'rpe' || r.loadSource === 'estimate') ? rating(r) : ''}</li>`; }).join('')}</ul>` : ''}
+                    ${ridesRo ? '' : `<button type="button" class="btn btn--danger" data-delete-ride="${esc(r.id)}">Delete</button>`}
+                    ${!ridesRo && (r.loadSource === 'rpe' || r.loadSource === 'estimate') ? rating(r) : ''}</li>`; }).join('')}</ul>` : ''}
             ${entries.length ? `<h3 class="dd-sub">Planned</h3><ul class="dd-list">${entries.map(e => `
                 <li class="list-row"><div class="list-row__main"><div class="list-row__title">${esc(e.workout?.meta?.name ?? e.name ?? 'Workout')}</div>
                     <div class="list-row__meta"><span class="badge">${planStatus(e, today)}</span>
@@ -296,7 +298,7 @@ class DayDialog extends HTMLElement {
                         ${e.origin === 'intervals' ? '<span class="badge badge-icu">intervals.icu</span>' : e.origin === 'ai' ? '<span class="badge badge-ai" title="Planned by an AI app, with your OK">AI</span>' : ''}${by(e)}</div>
                     ${graph(e)}</div>
                     ${ro ? '' : `<label class="field dd-move">Move to<input type="date" class="input" data-move="${esc(e.id)}" value="${esc(e.day)}"></label>
-                    ${e.workout && !e.rideId ? `<button type="button" class="btn btn--primary" data-ride="${esc(e.id)}">Ride this workout</button>` : ''}
+                    ${e.workout && !e.rideId && !this.data.viewing ? `<button type="button" class="btn btn--primary" data-ride="${esc(e.id)}">Ride this workout</button>` : ''}
                     <button type="button" class="btn btn--danger" data-remove="${esc(e.id)}">Remove</button>`}</li>`).join('')}</ul>` : ''}
             ${ro ? '' : `<h3 class="dd-sub">Plan a workout</h3>
             <input type="search" class="input dd-search" placeholder="Search your workouts" aria-label="Search your workouts">
