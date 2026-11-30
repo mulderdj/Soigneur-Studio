@@ -7,11 +7,13 @@ import './gps.js';
 import './watch.js';
 import { startPowerMatch } from './power-match.js';
 import { startFuelling } from './fuelling.js';
+import { startSpinDown } from './spin-down.js';
 import './course.js';
 import './lock.js';
 
 startPowerMatch();
 startFuelling();
+startSpinDown();
 
 // The service worker (src/sw.js) keeps the app usable without a connection.
 // Production builds only: on the Vite dev server (import.meta.env.DEV) a cached

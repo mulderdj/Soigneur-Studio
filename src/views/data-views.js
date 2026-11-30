@@ -6,6 +6,7 @@ import { db } from '../db.js';
 import { ControlMode } from '../ble/enums.js';
 import { DialogMsg } from '../models/enums.js';
 import { formatReminderSetting, nextReminderSetting } from '../fuelling.js';
+import { spinDownEvery, nextSpinDownSetting, formatSpinDownSetting, formatSpinDownStatus } from '../spin-down.js';
 import { applyMaterialTheme, clearMaterialTheme, extractSeedFromFile, normalizeSeed } from '../theme-material.js';
 
 
@@ -1972,6 +1973,58 @@ class FuellingReminderToggle extends DataView {
 }
 
 customElements.define('fuelling-reminder', FuellingReminderToggle);
+
+class SpinDownReminderToggle extends DataView {
+    postInit() {
+        this.effect = 'sources';
+        this.state = 10;
+    }
+    getDefaults() {
+        return { prop: 'db:sources' };
+    }
+    subs() {
+        xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
+        this.addEventListener('pointerup', this.onEffect.bind(this), this.signal);
+    }
+    onUpdate(value) {
+        this.state = spinDownEvery(value);
+        this.render();
+    }
+    onEffect() {
+        xf.dispatch(`${this.effect}`, { spinDownEvery: nextSpinDownSetting(this.state) });
+    }
+    render() {
+        this.textContent = formatSpinDownSetting(this.state);
+    }
+}
+
+customElements.define('spin-down-reminder', SpinDownReminderToggle);
+
+class SpinDownDone extends DataView {
+    postInit() {
+        this.effect = 'ui:spinDownDone';
+    }
+    getDefaults() {
+        return { prop: 'db:sources' };
+    }
+    subs() {
+        xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
+        this.addEventListener('pointerup', this.onEffect.bind(this), this.signal);
+    }
+    onUpdate(value) {
+        this.state = value;
+        this.render();
+    }
+    onEffect() {
+        xf.dispatch(`${this.effect}`);
+    }
+    render() {
+        const status = document.getElementById('spin-down--status');
+        if(status) status.textContent = formatSpinDownStatus(this.state);
+    }
+}
+
+customElements.define('spin-down-done', SpinDownDone);
 
 
 class CompatibilityCheck extends HTMLElement {

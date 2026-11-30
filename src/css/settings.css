@@ -22,7 +22,7 @@
 .settings__heading {
     margin: var(--space-1) 0 var(--space-2);
     color: var(--muted);
-    font-size: var(--text-s);
+    font-size: 0.85em;
     letter-spacing: 0.04em;
     text-transform: uppercase;
 }
@@ -43,7 +43,7 @@
 
 .settings-tile--label {
     color: var(--muted);
-    font-size: var(--text-s);
+    font-size: 0.85em;
     font-weight: var(--weight-bold);
 }
 
@@ -110,7 +110,7 @@
     padding-top: var(--space-1);
     border-top: var(--line-w) solid var(--line);
     color: var(--muted);
-    font-size: var(--text-s);
+    font-size: 0.85em;
     cursor: pointer;
 }
 
@@ -425,6 +425,13 @@ battery-level.critical::before { background-color: var(--danger); }
     font-weight: var(--weight-medium);
 }
 
+.option--hint {
+    display: block;
+    font-weight: normal;
+    font-size: var(--text-s);
+    color: var(--muted);
+}
+
 .option--value.btn,
 .settings-switch-btn-cont {
     min-width: 96px;
@@ -465,7 +472,7 @@ battery-level.critical::before { background-color: var(--danger); }
     display: grid;
     gap: var(--space-2);
     color: var(--muted);
-    font-size: var(--text-s);
+    font-size: 0.85em;
 }
 
 .settings__about a {
@@ -530,7 +537,7 @@ battery-level.critical::before { background-color: var(--danger); }
 .device-request--status {
     flex: 1;
     color: var(--muted);
-    font-size: var(--text-s);
+    font-size: 0.85em;
 }
 
 .device-request--controls > div:empty {
@@ -582,7 +589,7 @@ hr-thresholds {
 
 .settings-tile--unit {
     color: var(--muted);
-    font-size: var(--text-s);
+    font-size: 0.85em;
 }
 
 .hr-thresholds__save {
