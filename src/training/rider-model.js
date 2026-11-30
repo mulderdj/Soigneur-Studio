@@ -28,7 +28,7 @@ const weekOf = day => {
 const has = x => Number.isFinite(x) && x > 0;
 
 function meanMaximal(summaries = [], today, days = 90) {
-    const from = addDays(today, -(days - 1));
+    const from = Number.isFinite(days) ? addDays(today, -(days - 1)) : '';   // Infinity: all time
     const out = Object.fromEntries(DURATIONS.map(d => [d, null]));
     for(const s of summaries) {
         if(!s?.day || s.day < from || s.day > today || !isCycling(s)) continue;

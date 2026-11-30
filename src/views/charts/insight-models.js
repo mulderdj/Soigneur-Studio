@@ -90,9 +90,11 @@ function rideCurveChart({samples, summaries = [], today, id}, c = {}) {
     const mine = rideCurve(samples);
     const others = summaries.filter(s => s.id !== id);
     const best = meanMaximal(others, today);
+    const ever = meanMaximal(others, today, Infinity);
     const xs = DURATIONS.filter(d => num(mine[d]));
     if(xs.length < 3) return empty();
     const ref = d => (num(best[d]?.watts) ? best[d].watts : (num(best[d]) ? best[d] : null));
+    const top = d => (num(ever[d]?.watts) ? ever[d].watts : null);
     const model = {
         time: false, log: true,
         x: xs,
@@ -101,16 +103,18 @@ function rideCurveChart({samples, summaries = [], today, id}, c = {}) {
         series: [
             {label: 'Last 90 days', color: c.muted, values: xs.map(ref), width: 2, dash: [5, 4]},
             {label: 'This ride', color: c.accent, values: xs.map(d => mine[d]), width: 2, points: true},
+            {label: 'All time', color: c.warn, values: xs.map(top), width: 1.5},
         ],
         yFormat: v => `${v}`,
     };
     const readout = (i) => {
         const d = xs[i];
         if(!num(d)) return null;
-        const r = ref(d);
+        const r = ref(d), a = top(d);
         return {title: durationLabel(d), rows: [
             {label: 'This ride', color: c.accent, value: `${mine[d]} W`, note: num(r) && r > 0 ? `${Math.round(mine[d] / r * 100)} % of your 90-day best` : undefined},
             ...(num(r) ? [{label: 'Last 90 days', color: c.muted, value: `${r} W`}] : []),
+            ...(num(a) ? [{label: 'All time', color: c.warn, value: `${a} W`, note: a > 0 ? `${Math.round(mine[d] / a * 100)} % of it` : undefined}] : []),
         ], more: []};
     };
     return {model, readout, mine, best: Object.fromEntries(xs.map(d => [d, ref(d)]))};

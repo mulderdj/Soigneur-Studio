@@ -12,7 +12,7 @@ import { repsChart, recoveryChart, rideCurveChart, powerHrChart } from '../chart
 import { esc } from '../training/format.js';
 
 const colors = el => ({
-    accent: token(el, '--accent'), muted: token(el, '--muted'), hr: token(el, '--hr', '#e5484d'), good: token(el, '--good'),
+    accent: token(el, '--accent'), muted: token(el, '--muted'), hr: token(el, '--hr', '#e5484d'), good: token(el, '--good'), warn: token(el, '--warn'),
 });
 
 class InsightCard extends UPlotCard {
@@ -34,7 +34,7 @@ class RecoveryCard extends InsightCard {
 
 class RideCurveCard extends InsightCard {
     get title() { return 'Power curve: this ride'; }
-    get note() { return 'This ride\'s best power for each duration against your best of the 90 days before it.'; }
+    get note() { return 'This ride\'s best power for each duration against your best of the 90 days before it and your all-time best up to that day.'; }
     chart() { return rideCurveChart({samples: this.data.samples, summaries: this.data.summaries, today: this.data.day, id: this.data.id}, colors(this)); }
 }
 

@@ -39,6 +39,21 @@ describe('ride charts', () => {
         expect(model.series[0].values[i]).toBe(330);          // not the ride itself (999)
         expect(readout(i).rows[0].note).toBe('91 % of your 90-day best');
     });
+    test('power curve: all-time best before the ride, beyond the 90 days', () => {
+        const samples = Array.from({length: 900}, (_, t) => ({t, power: t < 300 ? 300 : 200}));
+        const summaries = [
+            {id: 'ancient', day: '2023-03-01', sport: 'cycling', best: {300: 360}},
+            {id: 'old', day: '2026-11-01', sport: 'cycling', best: {300: 330}},
+            {id: 'later', day: '2026-11-25', sport: 'cycling', best: {300: 500}},
+            {id: 'me', day: '2026-11-20', sport: 'cycling', best: {300: 999}},
+        ];
+        const {model, readout} = rideCurveChart({samples, summaries, today: '2026-11-20', id: 'me'}, {});
+        const i = model.x.indexOf(300);
+        expect(model.series[0].values[i]).toBe(330);
+        expect(model.series[2]).toMatchObject({label: 'All time'});
+        expect(model.series[2].values[i]).toBe(360);          // not later rides, not the ride itself
+        expect(readout(i).rows.at(-1)).toMatchObject({label: 'All time', value: '360 W', note: '83 % of it'});
+    });
     test('power and heart rate: points sorted by power, two halves', () => {
         const samples = Array.from({length: 1800}, (_, t) => ({t, power: 150 + (t % 600 < 300 ? 0 : 50), heartRate: 130 + (t > 900 ? 5 : 0)}));
         const {model} = powerHrChart({samples, pauses: []}, {});
