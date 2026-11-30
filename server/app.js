@@ -39,6 +39,13 @@ const TOKEN_ROUTES = {
     ]),
     plan: new Set(['PUT /api/me/plan/:id', 'DELETE /api/me/plan/:id', 'POST /api/me/plan/batch']),
 };
+// sharing (coach, club, family): another account reads an athlete's training
+// through the same routes as AI access, sending the athlete's id in this
+// header; health data needs the share's health permission, plan changes its
+// plan permission
+const ATHLETE_HEADER = 'x-soigneur-athlete';
+const HEALTH_ROUTES = new Set(['GET /api/me/wellness', 'GET /api/me/thresholds']);
+const MAX_SHARES = 50;
 const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{1,31}$/i;
 // letters, digits, - and _; or a hex id in curly braces, as older apps made
 // on pages that weren't secure
@@ -264,6 +271,19 @@ function openDatabase(path) {
             updated_at INTEGER NOT NULL,
             PRIMARY KEY (user_id, id)
         );
+        CREATE TABLE IF NOT EXISTS shares (
+            id          TEXT PRIMARY KEY,
+            athlete_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            coach_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            health      INTEGER NOT NULL DEFAULT 0,
+            plan        INTEGER NOT NULL DEFAULT 0,
+            comment     INTEGER NOT NULL DEFAULT 0,
+            status      TEXT NOT NULL CHECK (status IN ('pending', 'active')),
+            created_at  INTEGER NOT NULL,
+            updated_at  INTEGER NOT NULL,
+            UNIQUE (athlete_id, coach_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_shares_coach ON shares(coach_id);
         CREATE TABLE IF NOT EXISTS activities (
             user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             id         TEXT NOT NULL,
@@ -345,6 +365,18 @@ function createApp(options = {}) {
         insertActivity: db.prepare(`INSERT INTO activities (user_id, id, summary, fit, created_at) VALUES (?, ?, ?, ?, ?)
                                     ON CONFLICT(user_id, id) DO NOTHING`),
         deleteActivity: db.prepare('DELETE FROM activities WHERE user_id = ? AND id = ?'),
+        shareById:     db.prepare('SELECT * FROM shares WHERE id = ?'),
+        sharePair:     db.prepare('SELECT * FROM shares WHERE athlete_id = ? AND coach_id = ?'),
+        sharesGiven:   db.prepare(`SELECT s.*, u.username, u.display_name FROM shares s JOIN users u ON u.id = s.coach_id
+                                   WHERE s.athlete_id = ? ORDER BY u.username`),
+        sharesReceived: db.prepare(`SELECT s.*, u.username, u.display_name FROM shares s JOIN users u ON u.id = s.athlete_id
+                                    WHERE s.coach_id = ? AND u.disabled = 0 ORDER BY u.username`),
+        shareCount:    db.prepare('SELECT COUNT(*) AS n FROM shares WHERE athlete_id = ?'),
+        insertShare:   db.prepare(`INSERT INTO shares (id, athlete_id, coach_id, health, plan, comment, status, created_at, updated_at)
+                                   VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`),
+        updateSharePerms: db.prepare('UPDATE shares SET health = ?, plan = ?, comment = ?, updated_at = ? WHERE id = ?'),
+        acceptShare:   db.prepare("UPDATE shares SET status = 'active', updated_at = ? WHERE id = ?"),
+        deleteShare:   db.prepare('DELETE FROM shares WHERE id = ?'),
     };
 
     function setupNeeded() {
@@ -371,7 +403,48 @@ function createApp(options = {}) {
         return token;
     }
 
+    // with the athlete header, a signed-in account acts on an athlete's
+    // training under an active share
     function authenticate(req) {
+        const auth = authenticateCaller(req);
+        const athleteId = req.headers[ATHLETE_HEADER];
+        if(athleteId === undefined) return auth;
+        if(auth.access) fail(403, 'AI access can only reach its own account.');
+        const share = q.sharePair.get(String(athleteId), auth.user.id);
+        if(!share || share.status !== 'active') fail(403, 'This athlete hasn\'t shared their training with you.');
+        const athlete = q.userById.get(share.athlete_id);
+        if(!athlete || athlete.disabled) fail(403, 'This athlete\'s account is disabled.');
+        return {user: athlete, tokenHash: auth.tokenHash, coach: auth.user, share};
+    }
+
+    // what a shared account may reach: reading (health only with that
+    // permission) and, with the plan permission, the plan
+    function allowShare(share, key) {
+        if(HEALTH_ROUTES.has(key) && !share.health) fail(403, 'This athlete hasn\'t shared their health data with you.');
+        if(TOKEN_ROUTES.read.has(key)) return;
+        if(TOKEN_ROUTES.plan.has(key)) {
+            if(share.plan) return;
+            fail(403, 'This athlete hasn\'t allowed you to change their plan.');
+        }
+        fail(403, 'A shared athlete\'s account can only be read and planned.');
+    }
+
+    function publicShare(s, side) {
+        return {
+            id: s.id,
+            [side]: {id: side === 'coach' ? s.coach_id : s.athlete_id, username: s.username, displayName: s.display_name},
+            health: !!s.health, plan: !!s.plan, comment: !!s.comment,
+            status: s.status, createdAt: s.created_at, updatedAt: s.updated_at,
+        };
+    }
+
+    const flag = (v, name) => {
+        if(v === undefined) return undefined;
+        if(typeof v !== 'boolean') fail(400, `Expected ${name} to be true or false.`);
+        return v ? 1 : 0;
+    };
+
+    function authenticateCaller(req) {
         const header = String(req.headers.authorization ?? '');
         const m = header.match(/^Bearer ([A-Za-z0-9_-]{20,})$/);
         if(!m) fail(401, 'Sign in required.');
@@ -532,6 +605,56 @@ function createApp(options = {}) {
         return {ok: true};
     }, {auth: true});
 
+    // sharing: `given` are the accounts this athlete shares with, `received`
+    // the athletes who share with this account (pending until accepted)
+    route('GET', '/api/me/shares', ({auth}) => ({
+        given: q.sharesGiven.all(auth.user.id).map(s => publicShare(s, 'coach')),
+        received: q.sharesReceived.all(auth.user.id).map(s => publicShare(s, 'athlete')),
+    }), {auth: true});
+
+    route('POST', '/api/me/shares', ({auth, body}) => {
+        if(auth.access) fail(403, 'AI access can\'t share your training.');
+        const coach = typeof body.username === 'string' ? q.userByName.get(body.username.trim().toLowerCase()) : null;
+        if(!coach || coach.disabled) fail(404, 'No account with that username.');
+        if(coach.id === auth.user.id) fail(400, 'You can\'t share with yourself.');
+        if(q.sharePair.get(auth.user.id, coach.id)) fail(409, 'You already share with that account.');
+        if(q.shareCount.get(auth.user.id).n >= MAX_SHARES) fail(400, `At most ${MAX_SHARES} shares.`);
+        const t = now();
+        const id = newId();
+        q.insertShare.run(id, auth.user.id, coach.id, flag(body.health, 'health') ?? 0, flag(body.plan, 'plan') ?? 0,
+                          flag(body.comment, 'comment') ?? 0, t, t);
+        const s = q.sharesGiven.all(auth.user.id).find(x => x.id === id);
+        return {status: 201, body: {share: publicShare(s, 'coach')}};
+    }, {auth: true});
+
+    // the athlete changes what they share
+    route('PATCH', '/api/me/shares/:id', ({auth, body, params}) => {
+        if(auth.access) fail(403, 'AI access can\'t change sharing.');
+        const s = q.shareById.get(validId(params.id));
+        if(!s || s.athlete_id !== auth.user.id) fail(404, 'Not found.');
+        q.updateSharePerms.run(flag(body.health, 'health') ?? s.health, flag(body.plan, 'plan') ?? s.plan,
+                               flag(body.comment, 'comment') ?? s.comment, now(), s.id);
+        return {share: publicShare(q.sharesGiven.all(auth.user.id).find(x => x.id === s.id), 'coach')};
+    }, {auth: true});
+
+    // the other account accepts an invite
+    route('POST', '/api/me/shares/:id/accept', ({auth, params}) => {
+        if(auth.access) fail(403, 'AI access can\'t accept shares.');
+        const s = q.shareById.get(validId(params.id));
+        if(!s || s.coach_id !== auth.user.id) fail(404, 'Not found.');
+        q.acceptShare.run(now(), s.id);
+        return {share: publicShare(q.sharesReceived.all(auth.user.id).find(x => x.id === s.id), 'athlete')};
+    }, {auth: true});
+
+    // either side ends it: the athlete revokes, the other declines or leaves
+    route('DELETE', '/api/me/shares/:id', ({auth, params}) => {
+        if(auth.access) fail(403, 'AI access can\'t change sharing.');
+        const s = q.shareById.get(validId(params.id));
+        if(!s || (s.athlete_id !== auth.user.id && s.coach_id !== auth.user.id)) fail(404, 'Not found.');
+        q.deleteShare.run(s.id);
+        return {ok: true};
+    }, {auth: true});
+
     // profile: FTP, weight, W', settings. Last write wins.
     route('GET', '/api/me/profile', ({auth}) => {
         const row = q.profile.get(auth.user.id);
@@ -638,8 +761,12 @@ function createApp(options = {}) {
         return {name, priority, eventType, targetDurationS, targetTss, notes};
     }
 
-    function sanitizePlanData(userId, id, raw) {
+    // `by`: the coach planning for this athlete, if any
+    function sanitizePlanData(userId, id, raw, by = null) {
         const data = {...raw};
+        // who planned it is set here, never by the client
+        delete data.plannedBy;
+        if(by) data.plannedBy = {id: by.id, name: by.display_name};
         // server-owned intervals.icu sync metadata cannot be forged by clients
         delete data.intervalsEventId;
         delete data.intervalsUpdated;
@@ -662,6 +789,7 @@ function createApp(options = {}) {
                 if(k in old) data[k] = old[k];
             }
             if(!('origin' in data) && 'origin' in old) data.origin = old.origin;
+            if(!by && old.plannedBy) data.plannedBy = old.plannedBy;
         }
         return data;
     }
@@ -669,7 +797,7 @@ function createApp(options = {}) {
     route('PUT', '/api/me/plan/:id', ({auth, body, params}) => {
         const id = validId(params.id);
         if(typeof body.data !== 'object' || body.data === null || Array.isArray(body.data)) fail(400, 'Expected {data: {...}}.');
-        const data = sanitizePlanData(auth.user.id, id, body.data);
+        const data = sanitizePlanData(auth.user.id, id, body.data, auth.coach);
         const t = now();
         q.upsertPlan.run(auth.user.id, id, JSON.stringify(data), t);
         return {updatedAt: t};
@@ -689,7 +817,7 @@ function createApp(options = {}) {
         try {
             for(const id of remove) q.deletePlan.run(t, auth.user.id, id);
             for(const item of put) {
-                const data = sanitizePlanData(auth.user.id, item.id, item.data);
+                const data = sanitizePlanData(auth.user.id, item.id, item.data, auth.coach);
                 q.upsertPlan.run(auth.user.id, item.id, JSON.stringify(data), t);
             }
             db.exec('COMMIT');
@@ -865,7 +993,8 @@ function createApp(options = {}) {
 
             // authenticate and check token scope before buffering request body
             const auth = r.opts.auth ? authenticate(req) : undefined;
-            if(auth?.access) allowToken(auth.access, r.key);
+            if(auth?.share) allowShare(auth.share, r.key);
+            else if(auth?.access) allowToken(auth.access, r.key);
 
             const hasBody = req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH';
             if(hasBody && !String(req.headers['content-type'] ?? '').toLowerCase().startsWith('application/json')) {
