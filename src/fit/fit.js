@@ -1,102 +1,39 @@
 // @ts-check
 //
-// Soigneur Studio FIT entry point powered by Garmin's official @garmin/fitsdk (v21.222.0).
+// Soigneur Studio's FIT files: reading (FITjs.decode / decodeFit), writing a
+// recorded ride (localActivity.encode), reading a course (localCourse.decode)
+// and CRCs. Our own codec (codec.js, profile.js), from the FIT protocol.
 //
 
-import { CrcCalculator, Decoder, Encoder, Profile, Stream, Utils } from '@garmin/fitsdk';
-import { FITjs, decodeFit, decodeFitMessages, toStream } from './decoder.js';
+import { crc16, checkIntegrity, toBytes, readFit, FitWriter } from './codec.js';
+import { MESG_NUM, FIT_EPOCH_MS } from './profile.js';
+import { FITjs, decodeFit } from './decoder.js';
 import { localActivity } from './local-activity.js';
 import { localCourse } from './local-course.js';
 
-/**
- * Convert a DataView, TypedArray, or ArrayBuffer into a Uint8Array view without unnecessary copying.
- * @param {ArrayBuffer | ArrayBufferView} input
- * @returns {Uint8Array}
- */
-function toUint8Array(input) {
-    if(input instanceof Uint8Array) return input;
-    if(ArrayBuffer.isView(input)) return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
-    if(input instanceof ArrayBuffer) return new Uint8Array(input);
-    throw new TypeError('Expected DataView, Uint8Array, or ArrayBuffer');
-}
-
 const CRC = Object.freeze({
     size: 2,
-    /**
-     * Calculate FIT CRC-16 over bytes [start, endExclusive) using @garmin/fitsdk's CrcCalculator.
-     * @param {ArrayBuffer | ArrayBufferView} input
-     * @param {number} [start=0]
-     * @param {number} [end]
-     * @returns {number}
-     */
+    /** FIT CRC-16 over bytes [start, end) @param {ArrayBuffer | ArrayBufferView} input @param {number} [start] @param {number} [end] */
     calculate(input, start = 0, end) {
-        const bytes = toUint8Array(input);
-        return CrcCalculator.calculateCRC(bytes, start, end ?? bytes.byteLength);
+        const bytes = toBytes(input);
+        return crc16(bytes, start, end ?? bytes.byteLength);
     },
-    /**
-     * Read the 2-byte header CRC from a 14-byte FIT file header.
-     * @param {DataView} view
-     */
+    /** the header CRC of a 14-byte header @param {DataView} view */
     getHeaderCRC(view) {
         const number = view.getUint16(12, true);
         return {number, array: [number & 0xFF, (number >> 8) & 0xFF]};
     },
-    /**
-     * Read the trailing 2-byte file CRC from a FIT DataView.
-     * @param {DataView} view
-     */
+    /** the file CRC, the last two bytes @param {DataView} view */
     getFileCRC(view) {
-        const pos = view.byteLength - 2;
-        const number = view.getUint16(pos, true);
+        const number = view.getUint16(view.byteLength - 2, true);
         return {number, array: [number & 0xFF, (number >> 8) & 0xFF]};
     },
-    /**
-     * Verify both header and file CRCs via @garmin/fitsdk's Decoder.checkIntegrity().
-     * @param {ArrayBuffer | ArrayBufferView} input
-     * @returns {boolean}
-     */
+    /** header and file CRCs both right @param {ArrayBuffer | ArrayBufferView} input */
     isValid(input) {
-        try {
-            return new Decoder(toStream(input)).checkIntegrity();
-        } catch {
-            return false;
-        }
+        return checkIntegrity(input);
     },
 });
 
-function FIT() {
-    return Object.freeze({
-        localActivity,
-        localCourse,
-        FITjs,
-        CRC,
-        profiles: Profile,
-        Decoder,
-        Encoder,
-        Profile,
-        Stream,
-        CrcCalculator,
-        Utils,
-        decodeFit,
-        decodeFitMessages,
-    });
-}
+const fit = Object.freeze({localActivity, localCourse, FITjs, CRC, decodeFit, readFit, FitWriter, MESG_NUM, FIT_EPOCH_MS});
 
-const fit = FIT();
-
-export {
-    FIT,
-    fit,
-    FITjs,
-    CRC,
-    localActivity,
-    localCourse,
-    decodeFit,
-    decodeFitMessages,
-    Decoder,
-    Encoder,
-    Profile,
-    Stream,
-    CrcCalculator,
-    Utils,
-};
+export { fit, FITjs, CRC, localActivity, localCourse, decodeFit, readFit, FitWriter, MESG_NUM, FIT_EPOCH_MS };

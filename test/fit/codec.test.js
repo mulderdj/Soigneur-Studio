@@ -1,15 +1,5 @@
-import {
-    fit,
-    FIT,
-    Decoder,
-    Encoder,
-    Profile,
-    Stream,
-    CrcCalculator,
-    Utils,
-    decodeFit,
-    decodeFitMessages,
-} from '../../src/fit/fit.js';
+import { fit, FIT_EPOCH_MS, FitWriter, MESG_NUM, decodeFit, readFit } from '../../src/fit/fit.js';
+import { crc16, checkIntegrity } from '../../src/fit/codec.js';
 import { fitToSamples, readRide } from '../../src/training/fit-records.js';
 
 const T0 = Date.UTC(2026, 10, 27, 10, 0, 0);
@@ -19,21 +9,16 @@ function byName(decoded, name) {
     return decoded.filter(m => m.type === 'data' && m.name === name).map(m => m.fields);
 }
 
-describe('Soigneur @garmin/fitsdk adapter', () => {
-    test('exports official SDK primitives and Soigneur codecs', () => {
-        const instance = FIT();
-        expect(instance.localActivity).toBe(fit.localActivity);
-        expect(instance.localCourse).toBe(fit.localCourse);
-        expect(instance.FITjs).toBe(fit.FITjs);
-        expect(instance.profiles).toBe(Profile);
-        expect(Decoder).toBeDefined();
-        expect(Encoder).toBeDefined();
-        expect(Stream).toBeDefined();
-        expect(CrcCalculator).toBeDefined();
-        expect(Utils.FIT_EPOCH_MS).toBe(631065600000);
+describe('our FIT codec', () => {
+    test('exports the codecs', () => {
+        expect(typeof fit.localActivity.encode).toBe('function');
+        expect(typeof fit.localCourse.decode).toBe('function');
+        expect(fit.FITjs.decode).toBe(decodeFit);
+        expect(FIT_EPOCH_MS).toBe(631065600000);
+        expect(MESG_NUM.RECORD).toBe(20);
     });
 
-    test('full encode -> @garmin/fitsdk Decoder round-trip passes isFIT and checkIntegrity CRC validation', () => {
+    test('full encode -> decode round-trip passes the header and file CRC checks', () => {
         const records = Array.from({length: 10}, (_, i) => ({
             timestamp: T0 + i * 1000,
             power: 210 + i * 5,
@@ -55,29 +40,26 @@ describe('Soigneur @garmin/fitsdk adapter', () => {
         expect(view.byteOffset).toBe(0);
         expect(view.byteLength).toBe(view.buffer.byteLength);
 
-        const stream = Stream.fromArrayBuffer(view.buffer);
-        expect(Decoder.isFIT(stream)).toBe(true);
-
-        const sdkDecoder = new Decoder(stream);
-        expect(sdkDecoder.checkIntegrity()).toBe(true);
         expect(fit.CRC.isValid(view)).toBe(true);
-
-        // Verify header & file CRCs directly against CrcCalculator
         const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
-        expect(fit.CRC.getHeaderCRC(view).number).toBe(CrcCalculator.calculateCRC(bytes, 0, 12));
-        expect(fit.CRC.getFileCRC(view).number).toBe(CrcCalculator.calculateCRC(bytes, 0, bytes.length - 2));
+        expect(fit.CRC.getHeaderCRC(view).number).toBe(crc16(bytes, 0, 12));
+        expect(fit.CRC.getFileCRC(view).number).toBe(crc16(bytes, 0, bytes.length - 2));
+        // the CRC of the FIT protocol's reference check value
+        expect(crc16(new TextEncoder().encode('123456789'))).toBe(0xBB3D);
 
-        const {messages, errors} = sdkDecoder.read();
-        expect(errors).toEqual([]);
-        expect(messages.fileIdMesgs).toHaveLength(1);
-        expect(messages.fileIdMesgs[0].type).toBe('activity');
-        expect(messages.fileCreatorMesgs).toHaveLength(1);
-        expect(messages.recordMesgs).toHaveLength(10);
-        expect(messages.eventMesgs).toHaveLength(2);
-        expect(messages.lapMesgs).toHaveLength(1);
-        expect(messages.sessionMesgs).toHaveLength(1);
-        expect(messages.sessionMesgs[0].thresholdPower).toBe(265);
-        expect(messages.activityMesgs).toHaveLength(1);
+        const all = readFit(view);
+        const count = name => all.filter(m => m.name === name).length;
+        expect(count('file_id')).toBe(1);
+        expect(all[0].name).toBe('file_id');
+        expect(all[0].fields.type).toBe('activity');
+        expect(all[0].fields.manufacturer).toBe('garmin');
+        expect(count('file_creator')).toBe(1);
+        expect(count('record')).toBe(10);
+        expect(count('event')).toBe(2);
+        expect(count('lap')).toBe(1);
+        expect(count('session')).toBe(1);
+        expect(byName(all, 'session')[0].threshold_power).toBe(265);
+        expect(count('activity')).toBe(1);
 
         // Normalized FITjs.decode accepts DataView, Uint8Array, and offset views
         const subBuf = new Uint8Array(bytes.length + 16);
@@ -131,20 +113,7 @@ describe('Soigneur @garmin/fitsdk adapter', () => {
         ];
 
         const view = fit.localActivity.encode({records, laps: [], ftp: 250});
-        const {messages, integrityValid} = decodeFitMessages(view);
-        expect(integrityValid).toBe(true);
-
-        // Raw SDK message must not contain zeroed absent fields
-        const rawRec0 = messages.recordMesgs[0];
-        expect(rawRec0.positionLat).toBeUndefined();
-        expect(rawRec0.positionLong).toBeUndefined();
-        expect(rawRec0.altitude).toBeUndefined();
-        expect(rawRec0.grade).toBeUndefined();
-        expect(rawRec0.heartRate).toBeUndefined();
-        expect(rawRec0.cadence).toBeUndefined();
-        expect(rawRec0.totalHemoglobinConc).toBeUndefined();
-        expect(rawRec0.saturatedHemoglobinPercent).toBeUndefined();
-        expect(rawRec0.coreTemperature).toBeUndefined();
+        expect(checkIntegrity(view)).toBe(true);
 
         const decoded = fit.FITjs.decode(view);
         const rec0 = byName(decoded, 'record')[0];
@@ -371,58 +340,17 @@ describe('Soigneur @garmin/fitsdk adapter', () => {
 
         expect(steps).toHaveLength(3);
         expect(steps[0].intensity).toBe('warmup');
-        expect(steps[0].duration_time).toBe(300);
+        expect(steps[0].duration_type).toBe('time');
+        expect(steps[0].duration_value).toBe(300000);
         expect(steps[1].wkt_step_name).toBe('Work');
         expect(steps[1].target_type).toBe('power');
-        expect(steps[1].custom_target_power_low).toBe(1000 + Math.round(1.15 * 250));
+        expect(steps[1].custom_target_value_low).toBe(1000 + Math.round(1.15 * 250));
         expect(steps[1].secondary_target_type).toBe('cadence');
         expect(steps[2].intensity).toBe('cooldown');
     });
 
     test('decodes Connect IQ developer fields and running dynamics cleanly via fit-records', () => {
-        const devIdMesg = {
-            applicationId: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
-            developerDataIndex: 0,
-        };
-        const fieldDescMesg = {
-            developerDataIndex: 0,
-            fieldDefinitionNumber: 0,
-            fitBaseTypeId: Utils.FitBaseType.UINT16,
-            fieldName: 'Form Power',
-            units: 'watts',
-        };
-        const encoder = new Encoder({
-            fieldDescriptions: {
-                formPower: {developerDataIdMesg: devIdMesg, fieldDescriptionMesg: fieldDescMesg},
-            },
-        });
-        const fitTs = Math.round((T0 - Utils.FIT_EPOCH_MS) / 1000);
-        encoder.onMesg(Profile.MesgNum.FILE_ID, {type: 'activity', manufacturer: 'garmin', timeCreated: fitTs});
-        encoder.onMesg(Profile.MesgNum.DEVELOPER_DATA_ID, devIdMesg);
-        encoder.onMesg(Profile.MesgNum.FIELD_DESCRIPTION, fieldDescMesg);
-        encoder.onMesg(Profile.MesgNum.RECORD, {
-            timestamp: fitTs,
-            power: 285,
-            heartRate: 164,
-            cadence: 89,
-            fractionalCadence: 0.5,
-            speed: 4.1,
-            distance: 0,
-            stanceTime: 218.5,
-            verticalOscillation: 82.4,
-            stepLength: 1360,
-            developerFields: {formPower: 68},
-        });
-        encoder.onMesg(Profile.MesgNum.SESSION, {
-            timestamp: fitTs,
-            startTime: fitTs,
-            totalElapsedTime: 1,
-            totalTimerTime: 1,
-            sport: 'running',
-            subSport: 'street',
-        });
-        const bytes = encoder.close();
-        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const view = devFieldFile();
 
         const decoded = decodeFit(view);
         const recMsg = decoded.find(m => m.name === 'record');
@@ -448,6 +376,85 @@ describe('Soigneur @garmin/fitsdk adapter', () => {
         expect(decodeFit(null)).toEqual([]);
         expect(decodeFit(new ArrayBuffer(0))).toEqual([]);
         expect(decodeFit(new DataView(new ArrayBuffer(24)))).toEqual([]);
-        expect(decodeFitMessages(new Uint8Array(12)).isFIT).toBe(false);
+        expect(fit.CRC.isValid(new Uint8Array(12))).toBe(false);
+    });
+
+    test('big-endian definitions, compressed timestamps and unknown fields', () => {
+        const ts = Math.round((T0 - FIT_EPOCH_MS) / 1000);
+        const body = [
+            // definition, local 0, big-endian, record (20): timestamp uint32, power uint16, field 200 uint8
+            0x40, 0, 1, 0, 20, 3, 253, 4, 0x86, 7, 2, 0x84, 200, 1, 0x02,
+            0x00, ...be32(ts), 0x00, 0xC8, 7,
+            // compressed timestamp header, local 0 ("0x80 | local << 5 | offset"), 3 s later
+            0x80 | ((ts + 3) & 0x1F), 0, 0, 0, 0, 0x00, 0xD2, 8,
+        ];
+        const decoded = readFit(fileOf(body));
+        const recs = byName(decoded, 'record');
+        expect(recs).toHaveLength(2);
+        expect(recs[0]).toMatchObject({timestamp: T0, power: 200, field_200: 7});
+        expect(recs[1]).toMatchObject({timestamp: T0 + 3000, power: 210, field_200: 8});
+    });
+
+    test('an unfinished file (data size 0) and a truncated one still give what was written', () => {
+        const ts = Math.round((T0 - FIT_EPOCH_MS) / 1000);
+        const body = [0x40, 0, 0, 20, 0, 2, 253, 4, 0x86, 7, 2, 0x84];
+        for(let i = 0; i < 3; i++) body.push(0x00, ...le32(ts + i), ...le16(200 + i));
+        const unfinished = fileOf(body, {dataSize: 0, crc: false});
+        expect(byName(readFit(unfinished), 'record').map(r => r.power)).toEqual([200, 201, 202]);
+        const cut = fileOf(body).slice(0, 14 + body.length - 3);
+        expect(byName(readFit(cut), 'record').map(r => r.power)).toEqual([200, 201]);
+        expect(checkIntegrity(cut)).toBe(false);
+    });
+
+    test('the writer redefines a local type when a message changes shape', () => {
+        const w = new FitWriter();
+        w.onMesg(MESG_NUM.RECORD, {timestamp: T0, power: 100});
+        w.onMesg(MESG_NUM.RECORD, {timestamp: T0 + 1000, power: 110, heartRate: 120});
+        w.onMesg(MESG_NUM.RECORD, {timestamp: T0 + 2000, power: 120});
+        w.onMesg(MESG_NUM.EVENT, {timestamp: T0, event: 'timer', eventType: 'stopAll'});
+        const recs = readFit(w.close());
+        expect(byName(recs, 'record').map(r => [r.power, r.heart_rate])).toEqual([[100, undefined], [110, 120], [120, undefined]]);
+        expect(byName(recs, 'event')[0]).toMatchObject({event: 'timer', event_type: 'stop_all'});
     });
 });
+
+const le16 = v => [v & 0xFF, (v >> 8) & 0xFF];
+const le32 = v => [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >>> 24) & 0xFF];
+const be32 = v => le32(v).reverse();
+
+// a FIT file around a body of records: 14-byte header, the body, the file CRC
+function fileOf(body, {dataSize = body.length, crc = true} = {}) {
+    const out = new Uint8Array(14 + body.length + 2);
+    out.set([14, 0x20, ...le16(2100), ...le32(dataSize), 0x2E, 0x46, 0x49, 0x54], 0);
+    out.set(le16(crc16(out, 0, 12)), 12);
+    out.set(body, 14);
+    if(crc) out.set(le16(crc16(out, 0, 14 + body.length)), 14 + body.length);
+    return out;
+}
+
+// a running record with a Connect IQ developer field "Form Power" (uint16, watts)
+function devFieldFile() {
+    const ts = Math.round((T0 - FIT_EPOCH_MS) / 1000);
+    const str = s => [...new TextEncoder().encode(s), 0];
+    const name = str('Form Power'), units = str('watts');
+    const body = [
+        // file_id: type, manufacturer, time_created
+        0x40, 0, 0, 0, 0, 3, 0, 1, 0x00, 1, 2, 0x84, 4, 4, 0x86,
+        0x00, 4, ...le16(1), ...le32(ts),
+        // developer_data_id (207): application_id (16 bytes), developer_data_index
+        0x41, 0, 0, 207, 0, 2, 1, 16, 0x0D, 3, 1, 0x02,
+        0x01, ...Array.from({length: 16}, (_, i) => i + 1), 0,
+        // field_description (206): index, number, base type, name, units
+        0x42, 0, 0, 206, 0, 5, 0, 1, 0x02, 1, 1, 0x02, 2, 1, 0x02, 3, name.length, 0x07, 8, units.length, 0x07,
+        0x02, 0, 0, 0x84, ...name, ...units,
+        // record with the developer field (header bit 0x20)
+        0x63, 0, 0, 20, 0, 9,
+        253, 4, 0x86, 7, 2, 0x84, 3, 1, 0x02, 4, 1, 0x02, 53, 1, 0x02, 6, 2, 0x84, 41, 2, 0x84, 39, 2, 0x84, 85, 2, 0x84,
+        1, 0, 2, 0,
+        0x03, ...le32(ts), ...le16(285), 164, 89, 64, ...le16(4100), ...le16(2185), ...le16(824), ...le16(13600), ...le16(68),
+        // session: timestamp, start, elapsed, timer, sport running, sub_sport street
+        0x44, 0, 0, 18, 0, 6, 253, 4, 0x86, 2, 4, 0x86, 7, 4, 0x86, 8, 4, 0x86, 5, 1, 0x00, 6, 1, 0x00,
+        0x04, ...le32(ts), ...le32(ts), ...le32(1000), ...le32(1000), 1, 2,
+    ];
+    return new DataView(fileOf(body).buffer);
+}

@@ -1,22 +1,25 @@
 // @ts-check
 //
-// Soigneur Local Activity Encoder powered by Garmin's official @garmin/fitsdk.
+// Soigneur Local Activity Encoder (our FIT writer, codec.js).
 //
 // Encodes { records, laps, events, ftp, workout, sport } into a valid FIT 2.0
 // binary DataView with header & file CRCs, proper semicircle coordinates,
 // HRV RR-intervals, per-lap & session summaries, and absent sensors omitted.
 //
 
-import { Encoder, Profile, Utils } from '@garmin/fitsdk';
+import { FitWriter } from './codec.js';
+import { FIT_EPOCH_MS as EPOCH_MS, MESG_NUM } from './profile.js';
+
+const Profile = {MesgNum: MESG_NUM};
 import { EventType } from '../activity/enums.js';
 
-const FIT_EPOCH_MS = Utils.FIT_EPOCH_MS; // 631065600000 (1989-12-31T00:00:00Z)
+const FIT_EPOCH_MS = EPOCH_MS; // 631065600000 (1989-12-31T00:00:00Z)
 const SEMICIRCLES_PER_DEGREE = 2147483648 / 180;
 const SINT32_INVALID = 0x7FFFFFFF;
 const UINT16_INVALID = 0xFFFF;
 
 /**
- * Convert snake_case strings (e.g. 'stop_all', 'virtual_activity') to camelCase for @garmin/fitsdk Profile enums.
+ * Convert snake_case strings (e.g. 'stop_all', 'virtual_activity') to camelCase (the writer takes either).
  * @param {string} value
  * @returns {string}
  */
@@ -94,7 +97,7 @@ function toFitPosition(lat, lon) {
 }
 
 /**
- * Return a copy of an object with all null/undefined properties omitted so @garmin/fitsdk
+ * Return a copy of an object with all null/undefined properties omitted so the writer
  * writes clean definitions containing only active fields.
  * @param {Record<string, any>} obj
  * @returns {Record<string, any>}
@@ -109,8 +112,8 @@ function compact(obj) {
 }
 
 /**
- * Write a compacted FIT message to @garmin/fitsdk's Encoder.
- * @param {Encoder} encoder
+ * Write a compacted FIT message.
+ * @param {FitWriter} encoder
  * @param {number} mesgNum
  * @param {Record<string, any>} fields
  */
@@ -119,7 +122,7 @@ function emitMesg(encoder, mesgNum, fields) {
 }
 
 /**
- * Sanitize raw app records into clean @garmin/fitsdk record & HRV payloads:
+ * Sanitize raw app records into clean FIT record & HRV payloads:
  *   - Indoor (0, 0) GPS placeholders and absent sensors (HR 0, ride-wide cadence 0,
  *     flat indoor altitude/grade 0, Moxy 0, core temp 0) become undefined (omitted).
  *   - Genuine sea-level altitude (0 m), flat grade (0 %), and coasting power/cadence (0)
@@ -425,7 +428,7 @@ function calcLapStats(recordItems, lap, lapStartMs, lapEndMs, timerSeconds) {
 
 /**
  * Optionally write structured workout + workout_step messages when args.workout has intervals/steps.
- * @param {Encoder} encoder
+ * @param {FitWriter} encoder
  * @param {Record<string, any> | null | undefined} workout
  * @param {number} ftp
  * @param {string} sport
@@ -557,7 +560,7 @@ function encode(args = {}) {
     const sessionStats = calcStats(recordItems, totalTimerTime);
     const subSport = rideHasGps ? 'generic' : 'virtualActivity';
 
-    const encoder = new Encoder();
+    const encoder = new FitWriter();
 
     // 1. file_id (must be the first message in every FIT file)
     emitMesg(encoder, Profile.MesgNum.FILE_ID, {

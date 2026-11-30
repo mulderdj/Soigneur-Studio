@@ -1,4 +1,7 @@
-import { Encoder, Profile, Utils, fit } from '../../src/fit/fit.js';
+import { FitWriter as Encoder, MESG_NUM, FIT_EPOCH_MS, fit } from '../../src/fit/fit.js';
+
+const Profile = {MesgNum: MESG_NUM};
+const Utils = {FIT_EPOCH_MS};
 
 const SEMICIRCLES_PER_DEG = 2147483648 / 180;
 const T0 = Math.round((Date.UTC(2026, 10, 27, 8, 0, 0) - Utils.FIT_EPOCH_MS) / 1000);
@@ -33,7 +36,7 @@ function buildCourseFit({courseName, useEnhancedAltitude = false, points}) {
     return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 }
 
-describe('localCourse.decode (@garmin/fitsdk)', () => {
+describe('localCourse.decode', () => {
     test('decodes a .fit course into meta, points, and simplified slope segments', () => {
         const view = buildCourseFit({
             courseName: 'Alpe_d_Huez.fit',

@@ -121,4 +121,4 @@ This starts two containers: `soigneur-studio` (Caddy serving the app; compose se
 
 ## Licence
 
-Open-source software under the [MIT Licence](LICENSE.txt). FIT encoding and decoding uses Garmin's `@garmin/fitsdk`, and WebUSB ANT+ uses `web-ant-plus` (MIT).
+Open-source software under the [MIT Licence](LICENSE.txt). FIT files are read and written by Soigneur's own codec (`src/fit/`), from the FIT protocol; WebUSB ANT+ uses `web-ant-plus` (MIT).

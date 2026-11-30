@@ -1,6 +1,6 @@
 // @ts-check
 //
-// Reads a .fit activity back into per-second samples via @garmin/fitsdk.
+// Reads a .fit activity back into per-second samples with our FIT reader (src/fit/codec.js).
 //
 //   fitToSamples(view): what the ride summaries use (0 for a missing value)
 //   readRide(view):     for ride analysis — 1 s samples from the start, with
