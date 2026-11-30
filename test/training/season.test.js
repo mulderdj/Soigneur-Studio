@@ -118,6 +118,15 @@ describe('weekly training phases (Base, Build, Peak, Taper)', () => {
         expect(phases.find(p => p.week === '2026-11-23').miniTaper).toBe(false);
     });
 
+    test('a B goal early in the week puts its mini-taper on the prior week', () => {
+        const bTue = {id: 'b2', day: '2026-12-08', kind: 'event', event: {name: 'Tuesday TT', priority: 'B'}};
+        const phases = weeklyPhases([aRace, bTue], '2026-11-30', '2026-12-14');
+        const byWeek = new Map(phases.map(p => [p.week, p]));
+        expect(byWeek.get('2026-11-30').miniTaper).toBe(true);  // Dec 3–7 lead-in
+        expect(byWeek.get('2026-12-07').miniTaper).toBe(true);  // Dec 7 is still a lead-in day
+        expect(byWeek.get('2026-12-14').miniTaper).toBe(false);
+    });
+
     test('handles multiple A goals: distant second peak restarts Base, close double-peak stays in Peak/Taper', () => {
         const a1 = {id: 'a1', day: '2026-12-06', kind: 'event', event: {name: 'Peak One', priority: 'A'}};
         const a2Close = {id: 'a2', day: '2026-12-27', kind: 'event', event: {name: 'Peak Two', priority: 'A'}};

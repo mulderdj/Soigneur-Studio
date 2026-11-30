@@ -52,6 +52,9 @@ const MAX_CYCLE_WEEKS = 52;
 
 const PRIORITY_RANK = {A: 0, B: 1, C: 2};
 
+// Length of the mini-taper before a B-priority event, in days.
+const B_TAPER_DAYS = 5;
+
 /**
  * Whether a plan store entry represents a goal event rather than a workout.
  * @param {any} entry
@@ -185,7 +188,8 @@ function phaseFromWeeksOut(weeksOut) {
  * Build -> Peak -> Taper; after A1's week passes, the cycle transitions to
  * the next A goal (jumping straight into Build, Peak or Taper when A2 is
  * close, or Base when A2 is further out). B goals add a `miniTaper` badge on
- * their week without resetting the A-goal macro-cycle.
+ * the week(s) holding their 5-day lead-in, without resetting the A-goal
+ * macro-cycle.
  *
  * @param {any[]} eventsOrPlan
  * @param {string} dayOrWeek
@@ -201,8 +205,11 @@ function phaseForWeek(eventsOrPlan, dayOrWeek) {
     const weeksToGoal = targetGoal ? Math.round(daysBetween(monday, weekStart(targetGoal.day)) / 7) : null;
     const phase = weeksToGoal !== null ? phaseFromWeeksOut(weeksToGoal) : null;
     const label = phase ? PHASE_LABELS[phase] : null;
-    const hasBGoal = weekGoals.some(g => g.priority === 'B');
-    const miniTaper = hasBGoal && phase !== 'taper';
+    // The B-goal mini-taper covers the B_TAPER_DAYS days before the event
+    // (matching the forecast's taperFactor), which may fall in the prior week.
+    const inBTaper = goals.some(g => g.priority === 'B' &&
+        addDays(g.day, -B_TAPER_DAYS) <= sunday && addDays(g.day, -1) >= monday);
+    const miniTaper = inBTaper && phase !== 'taper';
 
     return {
         week: monday,

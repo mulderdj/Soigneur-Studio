@@ -3,7 +3,7 @@
 Date: 2026-11-23
 Status: proposal. Each subproject gets its own spec (brainstorm, written spec, plan) when it starts.
 
-## Where we are (updated 2026-11-27)
+## Where we are (updated 2026-11-30)
 
 - **Merged in `main`:**
   - **1+2:** responsive UI and style system (CSS layers, z-index tokens, strict CSP, styled in-app confirmation dialog, top-layer toasts, `?` shortcuts modal).
@@ -12,6 +12,7 @@ Status: proposal. Each subproject gets its own spec (brainstorm, written spec, p
   - **5:** Readiness (daily verdict with reasons on Training; one-tap workout adjustment on take-care/rest mornings with Undo). Later: after-ride check-in, readiness beside rides in ride analysis, morning HRV with chest strap.
   - **6 (first parts):** Rider model (best power at 21 durations, fitted CP & W′ feeding W′bal, power profile, fitted curve, and weekly durability tracking after 1,000 / 2,000 / 3,000 kJ via summary v4). Later: CP & W′ trend, comparing with own best.
   - **7:** Ride analysis (chart, intervals and planned vs actual, decoupling, W′bal and matches, durability, best efforts, zones; files fetched and kept by the account server). Later: readiness beside the ride, maps, comparing rides.
+  - **8:** Season planning (A/B/C goal events, Base/Build/Peak/Taper phases on the calendar, B-goal mini-tapers, race-day form forecast with taper guidance, coach tools for goals). Goal events don't sync with intervals.icu.
   - **9 (partial):** Built-in ride tests (ramp, 3 + 12 min, 20 min, 2 × 8 min, sprint) with result screen.
   - **10 (partial):** Efficiency factor, aerobic decoupling trend (long steady rides), and durability trend cards on Training.
   - **12a:** Soigneur Studio identity (name, SS bicycle logo, icons, About, privacy, README, NOTICE, Docker names) and passing test suite.
@@ -113,6 +114,8 @@ Status (2026-11-27): merged in `main`: best power at 21 durations (1 s to 2 h), 
 - **Readiness on that day** (from 5) beside the ride.
 
 ### 8. Season planning
+Status (2026-11-30): merged in `main` (all items below).
+
 - **Goal events** with a priority (A, B or C) and a date.
 - **Phases** (base, build, peak, taper) shown on the calendar.
 - ~~**A ramp-rate warning** when fitness climbs more than about 5–8 points a week.~~ Done (on the Form card).

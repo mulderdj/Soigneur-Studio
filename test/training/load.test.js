@@ -90,6 +90,22 @@ describe('fitness, fatigue and form', () => {
         expect(taperGuidance(28).status).toBe('flat');
     });
 
+    test('ideal taper scales the pre-taper load once and keeps planned rest days at rest', () => {
+        const today = '2026-11-23';
+        const raceDay = '2026-12-21'; // 28 days out
+        const plan = [{id: 'g1', day: raceDay, kind: 'event', event: {name: 'Race', priority: 'A'}}];
+        const plannedByDay = new Map();
+        for(let i = 1; i < 28; i++) {
+            const daysBefore = 28 - i;
+            // the plan already follows the ideal A taper from 100 TSS, with a rest day 3 days out
+            const f = daysBefore === 1 ? 0.3 : daysBefore <= 7 ? 0.45 : daysBefore <= 14 ? 0.7 : 1;
+            plannedByDay.set(addDays(today, i), daysBefore === 3 ? 0 : 100 * f);
+        }
+        const rf = raceForecast({today, now: {ctl: 70, atl: 75, tsb: -5}, plannedByDay, plan});
+        // the ideal taper must not shave the already-eased days again nor fill the rest day
+        expect(rf.withIdealTaper.tsb).toBeCloseTo(rf.projected.tsb, 6);
+    });
+
     test('raceForecast assumes baseline + taper on unplanned weeks and surfaces earlier B tune-ups', () => {
         const today = '2026-11-23';
         const plan = [

@@ -201,7 +201,9 @@ function projectGoalForm({today, now, plannedByDay = new Map(), eventLoads = new
             if(holdLoad > 0) noTaperMap.set(d, holdLoad);
             const curLoad = forecastByDay.get(d) ?? 0;
             const f = taperFactor(daysBefore, goal.priority);
-            idealTaperMap.set(d, holdLoad > 0 ? Math.min(curLoad > 0 ? curLoad * f : holdLoad * f, holdLoad * f) : curLoad * f);
+            // Ideal taper: the steady pre-taper load scaled by the taper factor,
+            // once (not on top of a plan that already eases); rest days stay rest.
+            idealTaperMap.set(d, curLoad > 0 ? (holdLoad > 0 ? holdLoad * f : curLoad * f) : 0);
         }
     }
     const withoutTaper = forecast(now, noTaperMap, today, daysToGoal).at(-1);

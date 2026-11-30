@@ -18,7 +18,7 @@
 //
 
 import { bestPowers, DURATIONS, DECOUPLING_MIN, STEADY_VI, DURABILITY_KJ } from '../training/summary.js';
-import { plannedTss, planStatus } from '../training/plan.js';
+import { plannedTss, planStatus, isGoalEvent } from '../training/plan.js';
 import { dailyTss, pmc } from '../training/load.js';
 import { isCycling } from '../training/merge.js';
 
@@ -378,7 +378,7 @@ function planCompliance(plan = [], summaries = [], today, {weeks = 12, blockWeek
         return {weeks: [], block: summarizeComplianceRows([])};
     }
     const byId = new Map(summaries.filter(s => s?.id).map(s => [s.id, s]));
-    const active = plan.filter(e => e && !e.deleted && typeof e.day === 'string');
+    const active = plan.filter(e => e && !e.deleted && !isGoalEvent(e) && typeof e.day === 'string');
     const first = addDays(weekOf(today), -7 * (weeks - 1));
     const rows = [];
     for(let w = first; w <= today; w = addDays(w, 7)) {

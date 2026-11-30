@@ -260,6 +260,15 @@ describe('plan compliance and weekly summary', () => {
         expect(planCompliance([], [], '').weeks).toEqual([]);
     });
 
+    test('planCompliance ignores goal events (a past race is not a missed workout)', () => {
+        const plan = [
+            {id: 'g1', day: '2026-11-17', kind: 'event', event: {name: 'Crit', priority: 'B'}},
+            {id: 'g2', day: '2026-11-28', kind: 'event', event: {name: 'Fondo', priority: 'A'}},
+        ];
+        const out = planCompliance(plan, [], '2026-11-25', {weeks: 2, blockWeeks: 2, ftp: 250});
+        expect(out.block).toMatchObject({done: 0, missed: 0, upcoming: 0});
+    });
+
     test('weeklySummary compares vs 4-week norm, tracks CTL, compliance, and standout effort', () => {
         const summaries = [
             {id: '1', day: '2026-10-26', sport: 'cycling', duration: 3600, tss: 60, kj: 600, best: {1200: 250}},
