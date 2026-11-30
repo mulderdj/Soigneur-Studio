@@ -1236,8 +1236,35 @@ uplot-card, .uc-card { position: relative; overflow: visible; }
 
 .af-item {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
+}
+
+/* the ride's route above its power line, one figure under the card's text */
+.af-thumb {
+    flex-basis: 100%;
+    display: grid;
+    max-width: 32rem;
+    border-radius: var(--radius-s, 8px);
+    overflow: hidden;
+    background: var(--surface-2, transparent);
+    cursor: pointer;
+}
+
+.af-thumb[hidden] {
+    display: none;
+}
+
+.af-thumb .rt-map {
+    height: 9rem;
+    pointer-events: none;
+}
+
+.af-thumb .rt-plot {
+    display: block;
+    width: 100%;
+    height: 2.25rem;
 }
 
 .af-main {

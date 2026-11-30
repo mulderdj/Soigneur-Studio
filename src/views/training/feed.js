@@ -12,6 +12,7 @@
 import { planStatus, plannedTss, isGoalEvent } from '../../training/plan.js';
 import { goalEventsFromPlan } from '../../training/season.js';
 import { openRide } from '../analysis/open-ride.js';
+import './ride-thumb.js';
 import { esc, fmtDuration, fmtDay, fmtTss, sportLabelFor, loadTag, loadTitle } from './format.js';
 
 const PAGE = 20;
@@ -108,6 +109,7 @@ class ActivityFeed extends HTMLElement {
                         ${zoneBar(r)}
                     </button>
                     <button type="button" class="btn btn--secondary af-analyse" data-analyse="${esc(r.id)}">Analyse</button>
+                    <ride-thumb class="af-thumb" data-id="${esc(r.id)}" data-analyse="${esc(r.id)}" title="Analyse this ride"></ride-thumb>
                 </li>`;
             }).join('')}</ol>
             ${all.length > list.length ? `<button type="button" class="btn btn--secondary af-more" data-more>Show more (${all.length - list.length} older)</button>` : ''}`;
