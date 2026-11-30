@@ -9,6 +9,9 @@ import { history } from '../../training/history.js';
 import { today } from '../../training/dates.js';
 import { countable } from '../../training/merge.js';
 import { importFitFiles, importMessage } from '../../training/fit-import.js';
+import { currentModel } from '../../training/rider-model.js';
+import { coachView } from '../../coach/viewing.js';
+import '../coach-bar.js';
 import './calendar.js';
 import './day-dialog.js';
 import './form-card.js';
@@ -25,6 +28,7 @@ class TrainingPage extends HTMLElement {
     connectedCallback() {
         this.state = {ftp: 250, weight: 75, workouts: []};
         this.innerHTML = `
+            <coach-bar></coach-bar>
             <div class="tp-tools">
                 <button type="button" class="btn" data-import-fit>Import .fit files</button>
                 <input type="file" class="tp-file" accept=".fit,application/vnd.ant.fit" multiple hidden>
@@ -79,6 +83,11 @@ class TrainingPage extends HTMLElement {
         xf.sub('training:changed', () => this.refresh(), signal);
         xf.sub('db:page', page => { if(page === 'training') this.onShow(); }, signal);
         xf.sub('activity:restore', () => this.refresh(), signal);
+        xf.sub('coach:viewing', () => {
+            this.querySelector('[data-import-fit]').hidden = !!coachView.viewing();
+            this.$status.hidden = true;
+            this.refresh();
+        }, signal);
         this.addEventListener('day-open', e => this.$dialog.open(e.detail.day, this.data(), {goal: !!e.detail.goal}), signal);
     }
 
@@ -88,14 +97,18 @@ class TrainingPage extends HTMLElement {
 
     // the cards and the calendar count only rides that aren't hidden; the
     // day dialog lists every ride (allSummaries) so a hidden one can be shown
+    // viewing a shared athlete: their numbers, read-only, with their model
     data() {
         const all = this.state.summaries ?? [];
-        return {...this.state, summaries: countable(all), allSummaries: all, today: today()};
+        const base = {...this.state, summaries: countable(all), allSummaries: all, today: today()};
+        const v = this.athlete;
+        if(!v) return base;
+        return {...base, ftp: v.profile.ftp, weight: v.profile.weight, model: v.model, viewing: v.viewing, readOnly: true};
     }
 
     async onShow() {
         await this.refresh();
-        if(this.backfilled || this._backfilling) return;
+        if(this.backfilled || this._backfilling || coachView.viewing()) return;
         this._backfilling = true;
         try {
             const result = await history.backfill({
@@ -137,6 +150,9 @@ class TrainingPage extends HTMLElement {
     }
 
     async refresh() {
+        const source = coachView.source();
+        if(source) return this.refreshAthlete(source);
+        this.athlete = null;
         try {
             this.state.summaries = await history.summaries();
             this.state.plan = await history.planEntries();
@@ -147,6 +163,30 @@ class TrainingPage extends HTMLElement {
         const d = this.data();
         const empty = d.allSummaries.length === 0 && d.plan.length === 0;
         this.$empty.hidden = !empty;
+        for(const el of this.querySelectorAll('.training > *')) el.data = d;
+    }
+
+    async refreshAthlete(source) {
+        const viewing = coachView.viewing();
+        try {
+            const [profile, summaries, plan, wellness] = await Promise.all([
+                source.profile(), source.summaries(), source.planEntries(), source.wellnessDays()]);
+            if(coachView.source() !== source) return; // switched meanwhile
+            this.state.summaries = summaries;
+            this.state.plan = plan;
+            this.state.wellness = wellness;
+            const t = today();
+            const model = currentModel({summaries: countable(summaries), today: t, ftp: profile.ftp, typedWprime: profile.wprime,
+                                        settings: {mode: 'ask', use: null, table: 'men'}});
+            this.athlete = {profile, model, viewing};
+        } catch(e) {
+            this.$status.hidden = false;
+            this.$status.textContent = `${viewing?.athlete?.displayName ?? 'This athlete'}'s training could not be loaded: ${e.message}`;
+            return;
+        }
+        this.$status.hidden = true;
+        this.$empty.hidden = true;
+        const d = this.data();
         for(const el of this.querySelectorAll('.training > *')) el.data = d;
     }
 }

@@ -155,6 +155,32 @@
 .tl-tray__title { margin-bottom: var(--space-3); font-size: var(--text-l); }
 .tl-tray__list { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); }
 
+/* sharing: whose training the page shows */
+coach-bar:not([hidden]) {
+    display: block;
+    margin-bottom: var(--space-2);
+}
+
+.coach-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.coach-bar__who {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.coach-bar__banner {
+    margin: var(--space-2) 0 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-s);
+    box-shadow: inset 0 0 0 1px var(--accent);
+    color: var(--accent);
+}
+
 .tp-tools {
     display: flex;
     justify-content: flex-end;
@@ -960,7 +986,7 @@
 }
 
 /* a plan entry from intervals.icu, or planned by an AI app (MCP) */
-.badge-icu, .badge-ai {
+.badge-icu, .badge-ai, .badge-coach {
     background-color: transparent;
     color: var(--accent);
     box-shadow: inset 0 0 0 1px currentColor;

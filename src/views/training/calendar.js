@@ -163,7 +163,7 @@ class TrainingCalendar extends HTMLElement {
             <div class="cal-bar">
                 <h2 class="card__title cal-title">${esc(title)}</h2>
                 <div class="cal-nav">
-                    <button type="button" class="btn btn--quiet" data-add-goal>+ Goal</button>
+                    ${this._data?.readOnly ? '' : '<button type="button" class="btn btn--quiet" data-add-goal>+ Goal</button>'}
                     <button type="button" class="btn btn--icon" data-nav="prev" aria-label="Previous ${week ? 'week' : 'month'}">‹</button>
                     <button type="button" class="btn btn--quiet" data-nav="today">Today</button>
                     <button type="button" class="btn btn--icon" data-nav="next" aria-label="Next ${week ? 'week' : 'month'}">›</button>

@@ -43,7 +43,8 @@ class ReadinessCard extends HTMLElement {
                 <p class="rd-advice">${ADVICE[r.state]}${r.basis === 'form' ? ' Judging by your training load only.' : ''}</p>
                 <ul class="rd-reasons">${r.reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
                 ${plan}
-                ${noGarmin ? '<p class="card__note">Connect Garmin in the rider menu for HRV, resting heart rate and sleep.</p>' : ''}
+                ${noGarmin ? (d.viewing ? `<p class="card__note">${d.viewing.health ? 'No health data from Garmin yet.' : 'Health data isn\'t shared with you.'}</p>` :
+                    '<p class="card__note">Connect Garmin in the rider menu for HRV, resting heart rate and sleep.</p>') : ''}
             </div>`;
     }
 }

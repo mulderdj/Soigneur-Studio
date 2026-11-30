@@ -11,6 +11,7 @@ import { models } from '../models/models.js';
 import { api, ApiError } from '../account/api.js';
 import { syncNow, status as syncStatus } from '../account/sync.js';
 import { syncCounts, garminCounts } from './training/format.js';
+import './sharing-panel.js';
 
 function esc(s) {
     return String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -364,6 +365,8 @@ class RiderMenu extends HTMLElement {
                 <div class="rm--connections" data-k="connections"><p class="rm--empty">Loading…</p></div>
                 <h3 class="rm--h">AI access</h3>
                 <div class="rm--ai" data-k="ai-access"><p class="rm--empty">Loading…</p></div>
+                <h3 class="rm--h">Sharing</h3>
+                <sharing-panel class="rm--sharing"></sharing-panel>
                 <h3 class="rm--h">Display name</h3>
                 <form class="rm--form rm--inline" data-form="display-name">
                     <input class="input" name="displayName" maxlength="64" value="${esc(r.name)}" aria-label="Display name" required>

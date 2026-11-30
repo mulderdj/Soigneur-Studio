@@ -139,7 +139,7 @@ class DayDialog extends HTMLElement {
     }
 
     async onClick(e) {
-        const pick = e.target.closest('.dd-pick');
+        const pick = this.data?.readOnly ? null : e.target.closest('.dd-pick');
         if(pick) {
             const workout = (this.data.workouts ?? []).find(w => String(w.id) === pick.dataset.id);
             if(workout) { await this.actions.addPlanEntry(this.day, workout); this.close(); }
@@ -147,6 +147,7 @@ class DayDialog extends HTMLElement {
         }
         const analyse = e.target.closest('[data-analyse]');
         if(analyse) { this.close(); openRide(analyse.dataset.analyse, 'training'); return; }
+        if(this.data?.readOnly && !e.target.closest('[data-close]')) return;
         const ride = e.target.closest('[data-ride]');
         if(ride) { this.actions.rideWorkout(ride.dataset.ride); this.close(); return; }
         const rate = e.target.closest('[data-rate]');
@@ -215,7 +216,7 @@ class DayDialog extends HTMLElement {
 
     async onSubmit(e) {
         const form = e.target.closest('.dd-goal-form');
-        if(!form) return;
+        if(!form || this.data?.readOnly) return;
         e.preventDefault();
         const fd = new FormData(form);
         const name = String(fd.get('goalName') ?? '').trim();
@@ -240,7 +241,7 @@ class DayDialog extends HTMLElement {
     }
 
     onChange(e) {
-        const move = e.target.closest('input[data-move]');
+        const move = this.data?.readOnly ? null : e.target.closest('input[data-move]');
         if(move && move.value) { this.actions.movePlanEntry(move.dataset.move, move.value); this.close(); }
     }
 
@@ -261,6 +262,8 @@ class DayDialog extends HTMLElement {
             g.targetDurationS ? fmtDuration(g.targetDurationS) : '',
             g.targetTss ? `${g.targetTss} TSS` : '',
         ].filter(Boolean).join(' · ');
+        const ro = !!this.data.readOnly;
+        const by = e => e.plannedBy?.name ? ` <span class="badge badge-coach" title="Planned by ${esc(e.plannedBy.name)}">${esc(e.plannedBy.name)}</span>` : '';
         this.$dialog.innerHTML = `
             <div class="dd-head">
                 <h2 class="card__title">${esc(fmtDay(this.day, {weekday: 'long', day: 'numeric', month: 'long'}))}</h2>
@@ -273,32 +276,32 @@ class DayDialog extends HTMLElement {
                         ${goalMeta(g) || g.origin === 'ai' ? `<div class="list-row__meta">${esc(goalMeta(g))}${g.origin === 'ai' ? ' <span class="badge badge-ai">AI</span>' : ''}</div>` : ''}
                         ${g.notes ? `<div class="dd-goal__notes">${esc(g.notes)}</div>` : ''}
                     </div>
-                    <button type="button" class="btn" data-edit-goal="${esc(g.id)}">Edit</button>
-                    <button type="button" class="btn btn--danger" data-remove-goal="${esc(g.id)}">Remove</button>
+                    ${ro ? '' : `<button type="button" class="btn" data-edit-goal="${esc(g.id)}">Edit</button>
+                    <button type="button" class="btn btn--danger" data-remove-goal="${esc(g.id)}">Remove</button>`}
                 </li>`).join('')}</ul>` : ''}
-            ${goalFormHtml(this.goalForm, this.day)}
+            ${ro ? '' : goalFormHtml(this.goalForm, this.day)}
             ${rides.length ? `<h3 class="dd-sub">Rides</h3><ul class="dd-list">${rides.map(r => { const e = planOf(r); return `
                 <li class="list-row dd-ride${r.hidden ? ' is-hidden' : ''}${e ? ' dd-done' : ''}"><div class="list-row__main"><div class="list-row__title">${esc(r.name)}</div>
                     <div class="list-row__meta">${e ? `<span class="badge">done</span> ` : ''}${sportLabelFor(r) ? `${esc(sportLabelFor(r))} · ` : ''}${fmtDuration(r.duration)} · ${fmtTss(r.tss)} TSS${planned(e)}${loadTag(r.loadSource) ? ` <span class="badge cal-load" title="${esc(loadTitle(r.loadSource))}">${loadTag(r.loadSource)}</span>` : ''}${Number.isFinite(r.np) ? ` · NP ${Math.round(r.np)} W` : ''}${r.hidden ? ' · hidden' : ''}${e?.origin === 'intervals' ? ' <span class="badge badge-icu">intervals.icu</span>' : ''}</div>${zoneBar(r)}${e ? graph(e) : ''}</div>
                     ${r.hidden ? '' : `<button type="button" class="btn btn--primary" data-analyse="${esc(r.id)}">Analyse ride</button>`}
-                    ${r.hidden ?
+                    ${ro ? '' : r.hidden ?
                       `<button type="button" class="btn" data-show="${esc(r.id)}">Show</button>` :
                       `<button type="button" class="btn" data-hide="${esc(r.id)}">Hide this ride</button>`}
-                    <button type="button" class="btn btn--danger" data-delete-ride="${esc(r.id)}">Delete</button>
-                    ${r.loadSource === 'rpe' || r.loadSource === 'estimate' ? rating(r) : ''}</li>`; }).join('')}</ul>` : ''}
+                    ${ro ? '' : `<button type="button" class="btn btn--danger" data-delete-ride="${esc(r.id)}">Delete</button>`}
+                    ${!ro && (r.loadSource === 'rpe' || r.loadSource === 'estimate') ? rating(r) : ''}</li>`; }).join('')}</ul>` : ''}
             ${entries.length ? `<h3 class="dd-sub">Planned</h3><ul class="dd-list">${entries.map(e => `
                 <li class="list-row"><div class="list-row__main"><div class="list-row__title">${esc(e.workout?.meta?.name ?? e.name ?? 'Workout')}</div>
                     <div class="list-row__meta"><span class="badge">${planStatus(e, today)}</span>
                         ${e.workout ? `${Math.round(plannedTss(e.workout, this.data.ftp))} TSS` : 'The workout from intervals.icu could not be read, so it can\'t be ridden here.'}
-                        ${e.origin === 'intervals' ? '<span class="badge badge-icu">intervals.icu</span>' : e.origin === 'ai' ? '<span class="badge badge-ai" title="Planned by an AI app, with your OK">AI</span>' : ''}</div>
+                        ${e.origin === 'intervals' ? '<span class="badge badge-icu">intervals.icu</span>' : e.origin === 'ai' ? '<span class="badge badge-ai" title="Planned by an AI app, with your OK">AI</span>' : ''}${by(e)}</div>
                     ${graph(e)}</div>
-                    <label class="field dd-move">Move to<input type="date" class="input" data-move="${esc(e.id)}" value="${esc(e.day)}"></label>
+                    ${ro ? '' : `<label class="field dd-move">Move to<input type="date" class="input" data-move="${esc(e.id)}" value="${esc(e.day)}"></label>
                     ${e.workout && !e.rideId ? `<button type="button" class="btn btn--primary" data-ride="${esc(e.id)}">Ride this workout</button>` : ''}
-                    <button type="button" class="btn btn--danger" data-remove="${esc(e.id)}">Remove</button></li>`).join('')}</ul>` : ''}
-            <h3 class="dd-sub">Plan a workout</h3>
+                    <button type="button" class="btn btn--danger" data-remove="${esc(e.id)}">Remove</button>`}</li>`).join('')}</ul>` : ''}
+            ${ro ? '' : `<h3 class="dd-sub">Plan a workout</h3>
             <input type="search" class="input dd-search" placeholder="Search your workouts" aria-label="Search your workouts">
-            <ul class="dd-library"></ul>`;
-        this.renderLibrary('');
+            <ul class="dd-library"></ul>`}`;
+        if(!ro) this.renderLibrary('');
     }
 
     renderLibrary(query) {

@@ -140,6 +140,22 @@ describe('day dialog', () => {
         expect(names).toEqual(['VO2 max 5x4']);
     });
 
+    test('read-only (a shared athlete): rides can be analysed, nothing changed; coach-planned entries say who', () => {
+        document.body.innerHTML = '<day-dialog></day-dialog>';
+        const el = document.querySelector('day-dialog');
+        el.actions = {addPlanEntry: jest.fn(), movePlanEntry: jest.fn(), removePlanEntry: jest.fn(), hideRide: jest.fn()};
+        const plan = data.plan.map(e => (e.id === 'p3' ? {...e, plannedBy: {id: 'c1', name: 'Anna'}} : e));
+        el.open('2026-11-27', {...data, plan, readOnly: true});
+        expect(el.querySelector('.badge-coach').textContent).toBe('Anna');
+        for(const sel of ['.dd-pick', '.dd-search', '[data-move]', '[data-remove]', '[data-ride]', '[data-add-goal]']) {
+            expect(el.querySelector(sel)).toBeNull();
+        }
+        el.open('2026-11-24', {...data, readOnly: true});
+        expect(el.querySelector('[data-analyse="r1"]')).not.toBeNull();
+        expect(el.querySelector('[data-hide]')).toBeNull();
+        expect(el.querySelector('[data-delete-ride]')).toBeNull();
+    });
+
     test('picking a workout plans it on that day', async () => {
         const el = dialog();
         el.querySelector('.dd-pick[data-id="a"]').click();

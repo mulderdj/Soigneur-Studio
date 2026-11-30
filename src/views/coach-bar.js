@@ -1,0 +1,78 @@
+// @ts-check
+//
+// <coach-bar>: on the Training page, whose training it shows when athletes
+// share theirs with this account (sharing): "Me" and one chip per athlete,
+// and while viewing an athlete, a banner saying whose data it is and what
+// the share allows. Hidden for riders nobody shares with.
+//
+
+import { xf } from '../functions.js';
+import { riders } from '../riders.js';
+import { api } from '../account/api.js';
+import { coachView } from '../coach/viewing.js';
+import { esc } from './training/format.js';
+
+class CoachBar extends HTMLElement {
+    connectedCallback() {
+        this.hidden = true;
+        this.shares = [];
+        this.pending = 0;
+        this.abortController = new AbortController();
+        const signal = {signal: this.abortController.signal};
+        xf.sub('db:page', page => { if(page === 'training') this.load(); }, signal);
+        xf.sub('coach:viewing', () => this.render(), signal);
+        xf.sub('shares:changed', () => this.load(), signal);
+        this.addEventListener('click', e => {
+            const b = /** @type {HTMLElement} */ (e.target)?.closest?.('[data-athlete]');
+            if(!b) return;
+            const id = b.getAttribute('data-athlete');
+            if(!id) coachView.close();
+            else coachView.open(this.shares.find(s => s.athlete.id === id));
+        }, signal);
+        this.load();
+    }
+
+    disconnectedCallback() {
+        this.abortController?.abort();
+    }
+
+    async load() {
+        if(!riders.current()?.account?.token) {
+            this.shares = [];
+            this.pending = 0;
+            coachView.close();
+            return this.render();
+        }
+        try {
+            const {received = []} = await api.get('/me/shares');
+            this.shares = received.filter(s => s.status === 'active');
+            this.pending = received.filter(s => s.status === 'pending').length;
+        } catch(e) {
+            return; // offline: keep what's shown
+        }
+        // a share that ended while viewing it
+        const v = coachView.viewing();
+        if(v && !this.shares.some(s => s.athlete.id === v.athlete.id)) coachView.close();
+        this.render();
+    }
+
+    render() {
+        const v = coachView.viewing();
+        this.hidden = this.shares.length === 0 && this.pending === 0 && !v;
+        if(this.hidden) { this.innerHTML = ''; return; }
+        const chip = (id, label, on) =>
+            `<button type="button" class="segmented__opt" data-athlete="${esc(id)}" aria-pressed="${on}">${esc(label)}</button>`;
+        const allows = v ? ['training', v.health ? 'health' : '', v.plan ? 'plan' : ''].filter(Boolean).join(', ') : '';
+        this.innerHTML = `
+            <div class="coach-bar">
+                ${this.shares.length ? `<div class="segmented coach-bar__who" role="group" aria-label="Whose training">
+                    ${chip('', 'Me', !v)}
+                    ${this.shares.map(s => chip(s.athlete.id, s.athlete.displayName, v?.athlete.id === s.athlete.id)).join('')}
+                </div>` : ''}
+                ${this.pending ? `<p class="card__note coach-bar__note">${this.pending} invite${this.pending === 1 ? '' : 's'} to see someone's training: accept in the rider menu, under Sharing.</p>` : ''}
+            </div>
+            ${v ? `<p class="coach-bar__banner" role="status">Viewing <b>${esc(v.athlete.displayName)}</b>'s training (shared: ${esc(allows)}). Read-only.</p>` : ''}`;
+    }
+}
+
+customElements.define('coach-bar', CoachBar);

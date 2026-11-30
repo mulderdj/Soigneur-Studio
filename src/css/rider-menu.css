@@ -599,3 +599,21 @@ a.rm--sent:hover {
     color: var(--muted);
 }
 }
+
+/* sharing */
+.sharing__ticks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    margin-top: var(--space-1);
+}
+
+.sharing__tick {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.sharing__h {
+    margin-top: var(--space-3);
+}

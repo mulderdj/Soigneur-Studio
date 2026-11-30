@@ -52,7 +52,8 @@ class ModelCardBase extends HTMLElement {
         this.render();
     }
     disconnectedCallback() { cards.delete(this); }
-    get model() { return latest; }
+    // a shared athlete's model comes with the page data; the rider's own is pushed
+    get model() { return this._data?.viewing ? (this._data.model ?? null) : latest; }
 }
 
 class CpTrendPlot extends UPlotCard {
@@ -95,7 +96,8 @@ class ModelCard extends ModelCardBase {
         const view = this.view ?? 'now';
         const settings = modelSettings.get();
         const viewToggle = segmented('Model view', 'mc-view', [['now', 'Now'], ['trend', 'Trend']], view);
-        const modeToggle = view === 'now' ? segmented('Use the model', 'mode', [['ask', 'Ask me'], ['auto', 'Automatically']], settings.mode) : '';
+        const ro = !!d.readOnly;
+        const modeToggle = view === 'now' && !ro ? segmented('Use the model', 'mode', [['ask', 'Ask me'], ['auto', 'Automatically']], settings.mode) : '';
         const head = `<div class="pc-head"><h2 class="card__title">CP and W′</h2><div class="mc-toggles">${viewToggle}${modeToggle}</div></div>`;
         if(!m && view === 'now') { this.innerHTML = `${head}<p class="card__note">Working out your model…</p>`; return; }
         if(view === 'trend') {
@@ -121,16 +123,16 @@ class ModelCard extends ModelCardBase {
                 ${ofFtp}
                 <details class="mc-details"><summary>From your best efforts in the last 90 days</summary><ul class="mc-efforts">${efforts}</ul></details>`;
         } else {
-            const ride = riding ? '' : ` <button type="button" class="btn btn--secondary" data-mc="ride-test">Ride the 3 + 12 min test</button>`;
+            const ride = riding || ro ? '' : ` <button type="button" class="btn btn--secondary" data-mc="ride-test">Ride the 3 + 12 min test</button>`;
             body = `<p class="mc-missing">Not enough to fit your model yet. Needed: ${esc(fit.missing)}</p>
                 <p class="card__note mc-test">One trainer session gives both efforts.${ride}</p>`;
         }
-        const using = eff.source === 'model' ?
+        const using = ro ? '' : eff.source === 'model' ?
             `<p class="card__note mc-using">W′bal uses the model: CP ${eff.cp} W, W′ ${kj(eff.wprime)}.${
                 settings.mode === 'ask' ? ' <button type="button" class="btn btn--secondary" data-mc="unuse">Back to my settings</button>' : ''}</p>` :
             `<p class="card__note mc-using">W′bal uses your FTP (${eff.cp} W) as CP and W′ ${kj(eff.wprime)} from the Ride stats panel.${
                 settings.mode === 'auto' ? ' The model takes over once it can be fitted.' : ''}</p>`;
-        const offer = m.offer ? `<p class="card__note pc-nudge">Your rides suggest CP ${m.offer.cp} W and W′ ${kj(m.offer.wprime)}.
+        const offer = m.offer && !ro ? `<p class="card__note pc-nudge">Your rides suggest CP ${m.offer.cp} W and W′ ${kj(m.offer.wprime)}.
             <button type="button" class="btn btn--secondary" data-mc="use">Use for W′bal</button></p>` : '';
         this.innerHTML = `${head}${body}${offer}${using}<p class="card__note">FTP is never changed by the model.</p>`;
     }

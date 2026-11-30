@@ -42,9 +42,10 @@ function tokenOf(rider = riders.current()) {
 /**
  * @param {string} method
  * @param {string} path
- * @param {{body?: any, token?: string, raw?: boolean}} [opts]
+ * @param {{body?: any, token?: string, raw?: boolean, athlete?: string}} [opts]
+ *   athlete: act on this athlete's training under a share (sharing)
  */
-async function request(method, path, {body, token = tokenOf(), raw = false} = {}) {
+async function request(method, path, {body, token = tokenOf(), raw = false, athlete} = {}) {
     let res;
     try {
         res = await fetch(`/api${path}`, {
@@ -53,6 +54,7 @@ async function request(method, path, {body, token = tokenOf(), raw = false} = {}
                 Accept: 'application/json',
                 ...(body !== undefined ? {'Content-Type': 'application/json'} : {}),
                 ...(token ? {Authorization: `Bearer ${token}`} : {}),
+                ...(athlete ? {'X-Soigneur-Athlete': athlete} : {}),
             },
             body: body !== undefined ? JSON.stringify(body) : undefined,
         });
