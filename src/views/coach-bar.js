@@ -10,6 +10,7 @@ import { xf } from '../functions.js';
 import { riders } from '../riders.js';
 import { api } from '../account/api.js';
 import { coachView } from '../coach/viewing.js';
+import { unreadComments } from '../coach/comments.js';
 import { esc } from './training/format.js';
 
 class CoachBar extends HTMLElement {
@@ -44,7 +45,8 @@ class CoachBar extends HTMLElement {
             return this.render();
         }
         try {
-            const {received = []} = await api.get('/me/shares');
+            const [{received = []}, unread] = await Promise.all([api.get('/me/shares'), unreadComments(api)]);
+            this.unread = new Map(unread.map(u => [u.athleteId, u.count]));
             this.shares = received.filter(s => s.status === 'active');
             this.pending = received.filter(s => s.status === 'pending').length;
         } catch(e) {
@@ -62,9 +64,12 @@ class CoachBar extends HTMLElement {
         const v = coachView.viewing();
         this.hidden = this.shares.length === 0 && this.pending === 0 && !v;
         if(this.hidden) { this.innerHTML = ''; return; }
-        const chip = (id, label, on) =>
-            `<button type="button" class="segmented__opt" data-athlete="${esc(id)}" aria-pressed="${on}">${esc(label)}</button>`;
-        const allows = v ? ['training', v.health ? 'health' : '', v.plan ? 'plan' : ''].filter(Boolean).join(', ') : '';
+        const chip = (id, label, on) => {
+            const n = id ? (this.unread?.get(id) ?? 0) : 0;
+            return `<button type="button" class="segmented__opt" data-athlete="${esc(id)}" aria-pressed="${on}">${esc(label)}${
+                n ? ` <span class="coach-bar__new" aria-label="${n} new comment${n === 1 ? '' : 's'}">💬 ${n}</span>` : ''}</button>`;
+        };
+        const allows = v ? ['training', v.health ? 'health' : '', v.plan ? 'plan' : '', v.comment ? 'comments' : ''].filter(Boolean).join(', ') : '';
         this.innerHTML = `
             <div class="coach-bar">
                 ${this.shares.length ? `<div class="segmented coach-bar__who" role="group" aria-label="Whose training">

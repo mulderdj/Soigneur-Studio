@@ -45,6 +45,10 @@ const TOKEN_ROUTES = {
 // plan permission
 const ATHLETE_HEADER = 'x-soigneur-athlete';
 const HEALTH_ROUTES = new Set(['GET /api/me/wellness', 'GET /api/me/thresholds']);
+// comments on an athlete's days: read and written under a share only with its
+// comment permission
+const COMMENT_ROUTES = new Set(['GET /api/me/comments', 'POST /api/me/comments', 'DELETE /api/me/comments/:id']);
+const MAX_COMMENT_LEN = 1000;
 const MAX_SHARES = 50;
 const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{1,31}$/i;
 // letters, digits, - and _; or a hex id in curly braces, as older apps made
@@ -284,6 +288,21 @@ function openDatabase(path) {
             UNIQUE (athlete_id, coach_id)
         );
         CREATE INDEX IF NOT EXISTS idx_shares_coach ON shares(coach_id);
+        CREATE TABLE IF NOT EXISTS comments (
+            id          TEXT PRIMARY KEY,
+            athlete_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            day         TEXT NOT NULL,
+            author_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            text        TEXT NOT NULL,
+            created_at  INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_comments_athlete ON comments(athlete_id, created_at);
+        CREATE TABLE IF NOT EXISTS comment_reads (
+            user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            athlete_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            read_at     INTEGER NOT NULL,
+            PRIMARY KEY (user_id, athlete_id)
+        );
         CREATE TABLE IF NOT EXISTS activities (
             user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             id         TEXT NOT NULL,
@@ -377,6 +396,21 @@ function createApp(options = {}) {
         updateSharePerms: db.prepare('UPDATE shares SET health = ?, plan = ?, comment = ?, updated_at = ? WHERE id = ?'),
         acceptShare:   db.prepare("UPDATE shares SET status = 'active', updated_at = ? WHERE id = ?"),
         deleteShare:   db.prepare('DELETE FROM shares WHERE id = ?'),
+        comments:      db.prepare(`SELECT c.*, u.display_name AS author_name FROM comments c JOIN users u ON u.id = c.author_id
+                                   WHERE c.athlete_id = ? AND c.day >= ? AND c.day <= ? ORDER BY c.created_at`),
+        comment:       db.prepare('SELECT * FROM comments WHERE id = ?'),
+        insertComment: db.prepare('INSERT INTO comments (id, athlete_id, day, author_id, text, created_at) VALUES (?, ?, ?, ?, ?, ?)'),
+        deleteComment: db.prepare('DELETE FROM comments WHERE id = ?'),
+        commentCount:  db.prepare('SELECT COUNT(*) AS n FROM comments WHERE athlete_id = ? AND day = ?'),
+        unread:        db.prepare(`SELECT c.athlete_id, COUNT(*) AS n, GROUP_CONCAT(DISTINCT u.display_name) AS authors
+                                   FROM comments c JOIN users u ON u.id = c.author_id
+                                   LEFT JOIN comment_reads r ON r.user_id = ? AND r.athlete_id = c.athlete_id
+                                   WHERE c.author_id <> ? AND c.created_at > COALESCE(r.read_at, 0)
+                                     AND (c.athlete_id = ? OR c.athlete_id IN
+                                          (SELECT athlete_id FROM shares WHERE coach_id = ? AND status = 'active' AND comment = 1))
+                                   GROUP BY c.athlete_id`),
+        markRead:      db.prepare(`INSERT INTO comment_reads (user_id, athlete_id, read_at) VALUES (?, ?, ?)
+                                   ON CONFLICT (user_id, athlete_id) DO UPDATE SET read_at = excluded.read_at`),
     };
 
     function setupNeeded() {
@@ -421,6 +455,10 @@ function createApp(options = {}) {
     // permission) and, with the plan permission, the plan
     function allowShare(share, key) {
         if(HEALTH_ROUTES.has(key) && !share.health) fail(403, 'This athlete hasn\'t shared their health data with you.');
+        if(COMMENT_ROUTES.has(key)) {
+            if(share.comment) return;
+            fail(403, 'This athlete hasn\'t allowed you to comment.');
+        }
         if(TOKEN_ROUTES.read.has(key)) return;
         if(TOKEN_ROUTES.plan.has(key)) {
             if(share.plan) return;
@@ -652,6 +690,66 @@ function createApp(options = {}) {
         const s = q.shareById.get(validId(params.id));
         if(!s || (s.athlete_id !== auth.user.id && s.coach_id !== auth.user.id)) fail(404, 'Not found.');
         q.deleteShare.run(s.id);
+        return {ok: true};
+    }, {auth: true});
+
+    // comments on the athlete's days (their own, or under a share with the
+    // comment permission); one thread per day
+    function publicComment(c, viewer) {
+        return {id: c.id, day: c.day, text: c.text, createdAt: c.created_at,
+                author: {id: c.author_id, name: c.author_name}, mine: c.author_id === viewer.id};
+    }
+
+    route('GET', '/api/me/comments', ({auth, url}) => {
+        if(auth.access) fail(403, 'AI access can\'t read comments.');
+        const from = url.searchParams.get('from') ?? '0000-00-00';
+        const to = url.searchParams.get('to') ?? '9999-99-99';
+        const viewer = auth.coach ?? auth.user;
+        return {comments: q.comments.all(auth.user.id, from, to).map(c => publicComment(c, viewer))};
+    }, {auth: true});
+
+    route('POST', '/api/me/comments', ({auth, body}) => {
+        if(auth.access) fail(403, 'AI access can\'t comment.');
+        if(!validPlanDay(body.day)) fail(400, 'Expected a YYYY-MM-DD day.');
+        const text = typeof body.text === 'string' ? body.text.trim() : '';
+        if(!text || text.length > MAX_COMMENT_LEN) fail(400, `A comment is 1 to ${MAX_COMMENT_LEN} characters.`);
+        if(q.commentCount.get(auth.user.id, body.day).n >= 200) fail(400, 'Too many comments on that day.');
+        const author = auth.coach ?? auth.user;
+        const id = newId();
+        const t = now();
+        q.insertComment.run(id, auth.user.id, body.day, author.id, text, t);
+        // writing in a thread means you've read it
+        q.markRead.run(author.id, auth.user.id, t);
+        return {status: 201, body: {comment: publicComment({id, day: body.day, text, created_at: t, author_id: author.id,
+                                                            author_name: author.display_name}, author)}};
+    }, {auth: true});
+
+    route('DELETE', '/api/me/comments/:id', ({auth, params}) => {
+        if(auth.access) fail(403, 'AI access can\'t delete comments.');
+        const c = q.comment.get(validId(params.id));
+        const viewer = auth.coach ?? auth.user;
+        if(!c || c.athlete_id !== auth.user.id || c.author_id !== viewer.id) fail(404, 'Not found.');
+        q.deleteComment.run(c.id);
+        return {ok: true};
+    }, {auth: true});
+
+    // new comments by others: on your own days, and on the days of athletes
+    // you may comment for; `read` marks one athlete's (or your own) as read
+    route('GET', '/api/me/comments/unread', ({auth}) => {
+        if(auth.access || auth.coach) fail(403, 'Only for your own account.');
+        const id = auth.user.id;
+        return {unread: q.unread.all(id, id, id, id).map(r => ({athleteId: r.athlete_id, count: r.n,
+                                                             authors: String(r.authors ?? '').split(',').filter(Boolean)}))};
+    }, {auth: true});
+
+    route('POST', '/api/me/comments/read', ({auth, body}) => {
+        if(auth.access || auth.coach) fail(403, 'Only for your own account.');
+        const athleteId = typeof body.athleteId === 'string' ? body.athleteId : auth.user.id;
+        if(athleteId !== auth.user.id) {
+            const s = q.sharePair.get(athleteId, auth.user.id);
+            if(!s || s.status !== 'active') fail(404, 'Not found.');
+        }
+        q.markRead.run(auth.user.id, athleteId, now());
         return {ok: true};
     }, {auth: true});
 

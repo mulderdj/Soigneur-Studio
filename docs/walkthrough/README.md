@@ -253,6 +253,18 @@ The rider pill at the top left opens the rider menu:
 - **Ride history**: every ride on the account, with `.fit` download, upload status per service and *Send to…*.
 - **Users** (admins only): create accounts, reset passwords, change roles.
 
+### Sharing (coach, club, family)
+
+Under **Account → Sharing**, share your training with another account on the same server: a coach, a club, a partner. Type their username and tick what they get besides your calendar, rides and trends:
+
+- **Health**: HRV, sleep, resting heart rate and weight.
+- **Plan**: they can add, move and remove planned workouts and goal events. What they plan carries their name, and goes through the same checks as the AI coach (no past days, a warning for back-to-back hard days, a ramp that's too steep, a week without rest).
+- **Comment**: notes on any day, in a thread you can both answer.
+
+They accept the invite in their own Sharing section. You can change the ticks or stop sharing at any time; they can leave.
+
+Someone you share with gets a bar at the top of their Training page: **Me** and one button per athlete. Picking you shows your Training page as you see it, with a banner saying whose it is and what's shared; your rides can be opened in ride analysis but never changed. Days with comments show 💬 on the calendar, and new comments come up as a notice the next time the Training page opens.
+
 ## Settings
 
 <a href="img/settings-desktop.png"><img src="img/settings-desktop.png" alt="Settings" width="720"></a>

@@ -17,6 +17,7 @@ Status: proposal. Each subproject gets its own spec (brainstorm, written spec, p
   - **10:** Efficiency factor, aerobic decoupling, durability, readiness against rides, intensity distribution, plan compliance, weight & W/kg trend, power curve against the prior season, and the weekly summary on Training.
   - **12a:** Soigneur Studio identity (name, SS bicycle logo, icons, About, privacy, README, NOTICE, Docker names) and passing test suite.
   - **Charts & layout:** All charts unified on uPlot (Training, Ride Analysis, and lazy-loaded `LiveChart` on Ride); adjustable tiles and swipeable Ride screens.
+  - **11:** Sharing for coach, club and family: an athlete shares with another account (see; health, plan and comment as permissions; accept, change, revoke), the other account switches to the athlete's Training page and ride analysis, plans for them with the AI coach's checks (labelled with their name), and both comment per day with notices.
   - **AI coach (MCP):** Access tokens, 8 read tools, 5 plan-write tools with guardrails, 3 prompts, and setup guide (`docs/mcp-coach.md`).
   - **Engineering:** GitHub Actions CI, code-split chunks, and incremental TypeScript `@ts-check`.
   - **Docs:** Walkthrough with screenshots and screencast (`docs/walkthrough/`).
@@ -137,6 +138,8 @@ Status (2026-11-30): merged in `main` (all items below).
 - **A weekly summary** of what changed.
 
 ### 11. Coach
+Status (2026-11-30): merged in `main`, as sharing that each athlete controls rather than a coach role (works alone, for families, clubs and paid coaches on the same server). Comments are one thread per day. Not included: linking separate Soigneur servers.
+
 - A coach role on the account server. Coaches see their athletes' calendars and rides, plan sessions for them, and comment on rides.
 
 ### 12. Independence: identity and our own engine

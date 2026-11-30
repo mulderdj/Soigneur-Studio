@@ -148,6 +148,9 @@ class TrainingCalendar extends HTMLElement {
         const {today, plan = []} = this._data;
         const goals = goalEventsFromPlan(plan);
         const goalsByDay = new Map();
+        // comments per day (sharing)
+        const notes = new Map();
+        for(const c of this._data?.comments ?? []) notes.set(c.day, (notes.get(c.day) ?? 0) + 1);
         for(const g of goals) {
             const list = goalsByDay.get(g.day) ?? [];
             list.push(g);
@@ -179,6 +182,7 @@ class TrainingCalendar extends HTMLElement {
                 <li class="cal-day${day === today ? ' is-today' : ''}${!week && day.slice(0, 7) !== month ? ' is-other' : ''}${dayGoals.length ? ' has-goal' : ''}" data-day="${day}"${goalAttr}>
                     <button type="button" class="cal-open" aria-label="${esc(fmtDay(day, {weekday: 'long', day: 'numeric', month: 'long'}))}">
                         <span class="cal-date">${week ? esc(fmtDay(day)) : Number(day.slice(8))}</span>
+                        ${notes.get(day) ? `<span class="cal-notes" title="${notes.get(day)} comment${notes.get(day) === 1 ? '' : 's'}" aria-label="${notes.get(day)} comment${notes.get(day) === 1 ? '' : 's'}">💬 ${notes.get(day)}</span>` : ''}
                     </button>
                     <ul class="cal-items">${this.itemsFor(day, goalsByDay)}</ul>
                 </li>`;

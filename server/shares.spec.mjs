@@ -125,3 +125,45 @@ test('deleting an account removes its shares', async t => {
     app.db.prepare('DELETE FROM users WHERE id = ?').run(coach.id);
     assert.equal((await call('GET', '/api/me/shares', {token: athlete.token})).json.given.length, 0);
 });
+
+test('comments: one thread per day, with the comment permission; unread notices both ways', async t => {
+    const {call, athlete, coach, other} = await start(t);
+    const {json} = await call('POST', '/api/me/shares', {token: athlete.token, body: {username: 'anna'}});
+    await call('POST', `/api/me/shares/${json.share.id}/accept`, {token: coach.token, body: {}});
+    const as = {token: coach.token, athlete: athlete.id};
+
+    // no comment permission yet
+    assert.equal((await call('GET', '/api/me/comments', as)).status, 403);
+    assert.equal((await call('POST', '/api/me/comments', {...as, body: {day: '2026-12-01', text: 'Nice'}})).status, 403);
+    await call('PATCH', `/api/me/shares/${json.share.id}`, {token: athlete.token, body: {comment: true}});
+
+    const c1 = await call('POST', '/api/me/comments', {...as, body: {day: '2026-12-01', text: '  Good pacing on the second rep.  '}});
+    assert.equal(c1.status, 201);
+    assert.equal(c1.json.comment.text, 'Good pacing on the second rep.');
+    assert.deepEqual(c1.json.comment.author, {id: coach.id, name: 'Anna'});
+    assert.equal((await call('POST', '/api/me/comments', {...as, body: {day: '2026-13-01', text: 'x'}})).status, 400);
+    assert.equal((await call('POST', '/api/me/comments', {...as, body: {day: '2026-12-01', text: ''}})).status, 400);
+
+    // the athlete sees it as new, replies, and reads
+    let un = (await call('GET', '/api/me/comments/unread', {token: athlete.token})).json.unread;
+    assert.deepEqual(un, [{athleteId: athlete.id, count: 1, authors: ['Anna']}]);
+    const reply = await call('POST', '/api/me/comments', {token: athlete.token, body: {day: '2026-12-01', text: 'Thanks!'}});
+    assert.equal(reply.json.comment.mine, true);
+    assert.deepEqual((await call('GET', '/api/me/comments/unread', {token: athlete.token})).json.unread, []);
+
+    // the coach sees the reply as new until marked read
+    un = (await call('GET', '/api/me/comments/unread', {token: coach.token})).json.unread;
+    assert.deepEqual(un, [{athleteId: athlete.id, count: 1, authors: ['Dirk']}]);
+    await call('POST', '/api/me/comments/read', {token: coach.token, body: {athleteId: athlete.id}});
+    assert.deepEqual((await call('GET', '/api/me/comments/unread', {token: coach.token})).json.unread, []);
+    assert.equal((await call('POST', '/api/me/comments/read', {token: other.token, body: {athleteId: athlete.id}})).status, 404);
+
+    // a day range; both sides see the thread
+    const list = (await call('GET', '/api/me/comments?from=2026-12-01&to=2026-12-01', as)).json.comments;
+    assert.deepEqual(list.map(c => [c.author.name, c.mine]), [['Anna', true], ['Dirk', false]]);
+
+    // only the author deletes
+    assert.equal((await call('DELETE', `/api/me/comments/${c1.json.comment.id}`, {token: athlete.token})).status, 404);
+    assert.equal((await call('DELETE', `/api/me/comments/${c1.json.comment.id}`, as)).status, 200);
+    assert.equal((await call('GET', '/api/me/comments', {token: athlete.token})).json.comments.length, 1);
+});

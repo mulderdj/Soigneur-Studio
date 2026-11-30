@@ -98,6 +98,7 @@ class DayDialog extends HTMLElement {
     constructor() {
         super();
         this.actions = history;
+        this.commenter = null; // comments on (sharing): createCommenter(...)
     }
 
     connectedCallback() {
@@ -147,6 +148,17 @@ class DayDialog extends HTMLElement {
         }
         const analyse = e.target.closest('[data-analyse]');
         if(analyse) { this.close(); openRide(analyse.dataset.analyse, 'training'); return; }
+        const delComment = e.target.closest('[data-del-comment]');
+        if(delComment && this.commenter) {
+            const id = delComment.dataset.delComment;
+            try {
+                await this.commenter.remove(id);
+                this.data = {...this.data, comments: (this.data.comments ?? []).filter(c => c.id !== id)};
+                this.render();
+                this.dispatchEvent(new CustomEvent('comments-changed', {bubbles: true, detail: {comments: this.data.comments}}));
+            } catch(err) { this.commentError(err); }
+            return;
+        }
         if(this.data?.readOnly && !e.target.closest('[data-close]')) return;
         const ride = e.target.closest('[data-ride]');
         if(ride) { this.actions.rideWorkout(ride.dataset.ride); this.close(); return; }
@@ -215,6 +227,19 @@ class DayDialog extends HTMLElement {
     }
 
     async onSubmit(e) {
+        const cform = e.target.closest('.dd-comment-form');
+        if(cform) {
+            e.preventDefault();
+            const text = String(new FormData(cform).get('text') ?? '').trim();
+            if(!text || !this.commenter) return;
+            try {
+                const c = await this.commenter.add(this.day, text);
+                if(c) this.data = {...this.data, comments: [...(this.data.comments ?? []), c]};
+                this.render();
+                this.dispatchEvent(new CustomEvent('comments-changed', {bubbles: true, detail: {comments: this.data.comments}}));
+            } catch(err) { this.commentError(err); }
+            return;
+        }
         const form = e.target.closest('.dd-goal-form');
         if(!form || this.data?.readOnly) return;
         e.preventDefault();
@@ -300,10 +325,37 @@ class DayDialog extends HTMLElement {
                     ${ro ? '' : `<label class="field dd-move">Move to<input type="date" class="input" data-move="${esc(e.id)}" value="${esc(e.day)}"></label>
                     ${e.workout && !e.rideId && !this.data.viewing ? `<button type="button" class="btn btn--primary" data-ride="${esc(e.id)}">Ride this workout</button>` : ''}
                     <button type="button" class="btn btn--danger" data-remove="${esc(e.id)}">Remove</button>`}</li>`).join('')}</ul>` : ''}
+            ${this.commentsHtml()}
             ${ro ? '' : `<h3 class="dd-sub">Plan a workout</h3>
             <input type="search" class="input dd-search" placeholder="Search your workouts" aria-label="Search your workouts">
             <ul class="dd-library"></ul>`}`;
         if(!ro) this.renderLibrary('');
+    }
+
+    // the day's comment thread, when comments are on (sharing)
+    commentsHtml() {
+        if(!this.commenter) return '';
+        const list = (this.data.comments ?? []).filter(c => c.day === this.day);
+        const when = t => new Date(t).toLocaleString(undefined, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
+        return `<h3 class="dd-sub">Comments</h3>
+            ${list.length ? `<ul class="dd-list dd-comments">${list.map(c => `
+                <li class="list-row dd-comment${c.mine ? ' is-mine' : ''}"><div class="list-row__main">
+                    <div class="list-row__meta"><b>${esc(c.author?.name ?? '')}</b> · ${esc(when(c.createdAt))}</div>
+                    <div class="dd-comment__text">${esc(c.text)}</div></div>
+                    ${c.mine ? `<button type="button" class="btn btn--quiet" data-del-comment="${esc(c.id)}" aria-label="Delete comment">Delete</button>` : ''}
+                </li>`).join('')}</ul>` : ''}
+            <form class="dd-comment-form">
+                <textarea class="input" name="text" rows="2" maxlength="1000" placeholder="Add a comment about this day" aria-label="Add a comment" required></textarea>
+                <button type="submit" class="btn">Send</button>
+            </form>
+            <p class="card__note dd-comment-error" hidden></p>`;
+    }
+
+    commentError(err) {
+        const el = this.$dialog.querySelector('.dd-comment-error');
+        if(!el) return;
+        el.hidden = false;
+        el.textContent = err?.message ?? 'The comment could not be saved.';
     }
 
     renderLibrary(query) {

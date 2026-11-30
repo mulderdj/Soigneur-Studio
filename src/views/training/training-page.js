@@ -13,6 +13,10 @@ import { importFitFiles, importMessage } from '../../training/fit-import.js';
 import { currentModel } from '../../training/rider-model.js';
 import { coachView } from '../../coach/viewing.js';
 import '../coach-bar.js';
+import { api } from '../../account/api.js';
+import { riders } from '../../riders.js';
+import { createCommenter, unreadComments, markCommentsRead } from '../../coach/comments.js';
+import { showToast } from '../toast.js';
 import './calendar.js';
 import './day-dialog.js';
 import './form-card.js';
@@ -85,10 +89,17 @@ class TrainingPage extends HTMLElement {
         xf.sub('training:changed', () => this.refresh(), signal);
         xf.sub('db:page', page => { if(page === 'training') this.onShow(); }, signal);
         xf.sub('activity:restore', () => this.refresh(), signal);
-        xf.sub('coach:viewing', () => {
+        xf.sub('coach:viewing', async () => {
             this.querySelector('[data-import-fit]').hidden = !!coachView.viewing();
             this.$status.hidden = true;
-            this.refresh();
+            await this.refresh();
+            this.noticeComments();
+        }, signal);
+        // a comment added or deleted in the day dialog: the calendar's counts follow
+        this.addEventListener('comments-changed', e => {
+            this.state.comments = e.detail.comments ?? [];
+            const d = this.data();
+            for(const el of this.querySelectorAll('.training > *')) el.data = d;
         }, signal);
         this.addEventListener('day-open', e => this.$dialog.open(e.detail.day, this.data(), {goal: !!e.detail.goal}), signal);
     }
@@ -102,7 +113,7 @@ class TrainingPage extends HTMLElement {
     // viewing a shared athlete: their numbers, read-only, with their model
     data() {
         const all = this.state.summaries ?? [];
-        const base = {...this.state, summaries: countable(all), allSummaries: all, today: today()};
+        const base = {...this.state, comments: this.commenter ? (this.state.comments ?? []) : [], summaries: countable(all), allSummaries: all, today: today()};
         const v = this.athlete;
         if(!v) return base;
         return {...base, ftp: v.profile.ftp, weight: v.profile.weight, model: v.model, viewing: v.viewing, readOnly: !v.viewing?.plan};
@@ -110,6 +121,7 @@ class TrainingPage extends HTMLElement {
 
     async onShow() {
         await this.refresh();
+        this.noticeComments();
         if(this.backfilled || this._backfilling || coachView.viewing()) return;
         this._backfilling = true;
         try {
@@ -155,6 +167,12 @@ class TrainingPage extends HTMLElement {
         const source = coachView.source();
         // the day dialog writes to the athlete's plan when allowed, else to the rider's own
         this.$dialog.actions = coachView.actions() ?? history;
+        // comments: on your own days when signed in, on an athlete's with the comment permission
+        const v = coachView.viewing();
+        const signedIn = !!riders.current()?.account?.token;
+        this.commenter = !signedIn ? null : v ? (v.comment ? createCommenter({api, athleteId: v.athlete.id}) : null) : createCommenter({api});
+        this.$dialog.commenter = this.commenter;
+        this.state.comments = this.commenter ? await this.commenter.list().catch(() => this.state.comments ?? []) : [];
         if(source) return this.refreshAthlete(source);
         this.athlete = null;
         try {
@@ -168,6 +186,19 @@ class TrainingPage extends HTMLElement {
         const empty = d.allSummaries.length === 0 && d.plan.length === 0;
         this.$empty.hidden = !empty;
         for(const el of this.querySelectorAll('.training > *')) el.data = d;
+    }
+
+    // new comments by others on the days shown: a notice, then marked read
+    async noticeComments() {
+        if(!this.commenter || !riders.current()?.account?.token) return;
+        const v = coachView.viewing();
+        const me = riders.current()?.account?.accountId ?? null;
+        const unread = await unreadComments(api);
+        const row = unread.find(u => u.athleteId === (v ? v.athlete.id : me));
+        if(!row) return;
+        showToast({text: `${row.count} new comment${row.count === 1 ? '' : 's'} from ${row.authors.join(', ')}: see the 💬 days on the calendar.`, tone: 'info', duration: 8000});
+        await markCommentsRead(api, row.athleteId);
+        xf.dispatch('shares:changed', Date.now());
     }
 
     async refreshAthlete(source) {

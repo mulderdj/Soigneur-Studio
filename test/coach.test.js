@@ -141,3 +141,54 @@ describe('planning for a shared athlete', () => {
             .toBe('2026-12-03 already has "Z2" planned.');
     });
 });
+
+import '../src/views/training/day-dialog.js';
+import { createCommenter } from '../src/coach/comments.js';
+
+describe('comments on a day', () => {
+    test('the commenter calls the server for the athlete (or yourself)', async () => {
+        const api = {get: jest.fn(async () => ({comments: [{id: 'c1'}]})), post: jest.fn(async () => ({comment: {id: 'c2'}})), delete: jest.fn(async () => ({}))};
+        const mine = createCommenter({api});
+        await mine.list();
+        expect(api.get).toHaveBeenLastCalledWith('/me/comments', {});
+        const theirs = createCommenter({api, athleteId: 'ath-1'});
+        expect(await theirs.add('2026-12-01', 'Nice')).toEqual({id: 'c2'});
+        expect(api.post).toHaveBeenLastCalledWith('/me/comments', {day: '2026-12-01', text: 'Nice'}, {athlete: 'ath-1'});
+        await theirs.remove('c2');
+        expect(api.delete).toHaveBeenLastCalledWith('/me/comments/c2', {athlete: 'ath-1'});
+    });
+
+    test('the day dialog shows the thread, posts, and deletes your own, also when read-only', async () => {
+        document.body.innerHTML = '<day-dialog></day-dialog>';
+        const el = document.querySelector('day-dialog');
+        el.commenter = {
+            add: jest.fn(async (day, text) => ({id: 'n', day, text, createdAt: 2, author: {name: 'Anna'}, mine: true})),
+            remove: jest.fn(async () => {}),
+        };
+        const changed = jest.fn();
+        document.body.addEventListener('comments-changed', changed);
+        const comments = [
+            {id: 'a', day: '2026-12-01', text: 'Thanks!', createdAt: 1, author: {name: 'Dirk'}, mine: false},
+            {id: 'b', day: '2026-12-02', text: 'Other day', createdAt: 1, author: {name: 'Dirk'}, mine: false},
+        ];
+        el.open('2026-12-01', {today: '2026-12-01', summaries: [], plan: [], workouts: [], comments, readOnly: true});
+        expect([...el.querySelectorAll('.dd-comment__text')].map(x => x.textContent)).toEqual(['Thanks!']);
+        expect(el.querySelector('[data-del-comment]')).toBeNull();
+        el.querySelector('.dd-comment-form textarea').value = '  Great ride  ';
+        el.querySelector('.dd-comment-form').dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+        await new Promise(r => setTimeout(r, 0));
+        expect(el.commenter.add).toHaveBeenCalledWith('2026-12-01', 'Great ride');
+        expect(changed).toHaveBeenCalledTimes(1);
+        el.querySelector('[data-del-comment="n"]').click();
+        await new Promise(r => setTimeout(r, 0));
+        expect(el.commenter.remove).toHaveBeenCalledWith('n');
+        expect(el.querySelectorAll('.dd-comment')).toHaveLength(1);
+    });
+
+    test('no commenter, no comments section', () => {
+        document.body.innerHTML = '<day-dialog></day-dialog>';
+        const el = document.querySelector('day-dialog');
+        el.open('2026-12-01', {today: '2026-12-01', summaries: [], plan: [], workouts: []});
+        expect(el.querySelector('.dd-comment-form')).toBeNull();
+    });
+});
