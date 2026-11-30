@@ -1965,3 +1965,19 @@ mode-lock-toggle .mode-lock--toggle--icon {
         font-variant-numeric: tabular-nums;
     }
 }
+
+.ride__header .ride__settings {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.ride__header .ride__settings svg {
+    fill: currentColor;
+}
+
+.ride__header .ride__settings.active {
+    color: var(--accent);
+}

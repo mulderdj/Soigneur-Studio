@@ -34,7 +34,9 @@ class TabBtn extends HTMLElement {
     }
     onUpdate(state) {
         this.state = state;
-        const active = this.state === this.param;
+        // also: other values that light this tab up (e.g. Plan for the workout library)
+        const also = (this.getAttribute('also') ?? '').split(' ').filter(Boolean);
+        const active = this.state === this.param || also.includes(this.state);
         this.classList.toggle('active', active);
         if(this.prop === 'page') {
             if(active) this.setAttribute('aria-current', 'page');

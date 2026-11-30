@@ -1,0 +1,120 @@
+//
+// The Feed page's lists:
+//   <next-up>        the next planned workouts (and the next goal event);
+//                    a tap opens that day
+//   <activity-feed>  every activity, newest first, 20 at a time: name, date,
+//                    sport, duration, load, NP, time in zones, comments, and
+//                    Analyse; a tap on the day opens the day dialog
+//
+// data = {today, summaries (countable), plan, comments, ftp}
+//
+
+import { planStatus, plannedTss, isGoalEvent } from '../../training/plan.js';
+import { goalEventsFromPlan } from '../../training/season.js';
+import { openRide } from '../analysis/open-ride.js';
+import { esc, fmtDuration, fmtDay, fmtTss, sportLabelFor, loadTag, loadTitle } from './format.js';
+
+const PAGE = 20;
+const NEXT = 3;
+
+function zoneBar(r) {
+    const zones = (r.zoneSeconds ?? []).map((s, i) => ({zone: i + 1, s: Number(s) || 0})).filter(z => z.s > 0);
+    if(zones.length === 0) return '';
+    return `<div class="dd-zones af-zones" aria-hidden="true">${
+        zones.map(z => `<span class="dd-zone" data-zone="${z.zone}" style="flex-grow: ${z.s}"></span>`).join('')}</div>`;
+}
+
+const openDay = (el, day) => el.dispatchEvent(new CustomEvent('day-open', {bubbles: true, detail: {day}}));
+
+class NextUp extends HTMLElement {
+    set data(d) { this._data = d; this.render(); }
+    get data() { return this._data; }
+    connectedCallback() {
+        if(!this.listening) {
+            this.listening = true;
+            this.addEventListener('click', e => {
+                const b = /** @type {HTMLElement} */ (e.target)?.closest?.('[data-day]');
+                if(b) openDay(this, b.getAttribute('data-day'));
+            });
+        }
+        this.render();
+    }
+    render() {
+        const d = this._data;
+        if(!d || !this.isConnected) return;
+        const t = d.today;
+        const next = (d.plan ?? [])
+            .filter(e => !e.deleted && !isGoalEvent(e) && e.day >= t && planStatus(e, t) === 'planned')
+            .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))
+            .slice(0, NEXT);
+        const goal = goalEventsFromPlan(d.plan ?? []).find(g => g.day >= t);
+        const when = day => (day === t ? 'Today' : fmtDay(day, {weekday: 'short', day: 'numeric', month: 'short'}));
+        const row = (day, title, meta) => `<li><button type="button" class="list-row nu-row" data-day="${esc(day)}">
+                <span class="nu-when">${esc(when(day))}</span>
+                <span class="list-row__main"><span class="list-row__title">${title}</span><span class="list-row__meta">${meta}</span></span>
+            </button></li>`;
+        const items = next.map(e => row(e.day, esc(e.workout?.meta?.name ?? e.name ?? 'Workout'),
+            `${e.workout ? `${Math.round(plannedTss(e.workout, d.ftp))} TSS` : ''}${e.plannedBy?.name ? ` · by ${esc(e.plannedBy.name)}` : ''}`));
+        if(goal) items.push(row(goal.day, `<span class="badge cal-goal__prio" data-priority="${esc(goal.priority)}">${esc(goal.priority)}</span> ${esc(goal.name)}`, 'Goal event'));
+        this.innerHTML = `<h2 class="card__title">Next up</h2>
+            ${items.length ? `<ul class="nu-list">${items.join('')}</ul>` :
+                '<p class="card__note">Nothing planned. Plan workouts on the Plan page.</p>'}`;
+    }
+}
+
+class ActivityFeed extends HTMLElement {
+    set data(d) { this._data = d; this.render(); }
+    get data() { return this._data; }
+    connectedCallback() {
+        this.shown = PAGE;
+        if(!this.listening) {
+            this.listening = true;
+            this.addEventListener('click', e => {
+                const t = /** @type {HTMLElement} */ (e.target);
+                const analyse = t?.closest?.('[data-analyse]');
+                if(analyse) { openRide(analyse.getAttribute('data-analyse'), 'training'); return; }
+                if(t?.closest?.('[data-more]')) { this.shown += PAGE; this.render(); return; }
+                const day = t?.closest?.('[data-day]');
+                if(day) openDay(this, day.getAttribute('data-day'));
+            });
+        }
+        this.render();
+    }
+    render() {
+        const d = this._data;
+        if(!d || !this.isConnected) return;
+        const all = [...(d.summaries ?? [])].sort((a, b) => (b.start ?? 0) - (a.start ?? 0) || (a.day < b.day ? 1 : -1));
+        const notes = new Map();
+        for(const c of d.comments ?? []) notes.set(c.day, (notes.get(c.day) ?? 0) + 1);
+        const list = all.slice(0, this.shown);
+        if(list.length === 0) { this.innerHTML = ''; return; }
+        this.innerHTML = `<h2 class="af-title">Activities</h2>
+            <ol class="af-list">${list.map(r => {
+                const sport = sportLabelFor(r);
+                const tag = loadTag(r.loadSource);
+                const n = notes.get(r.day) ?? 0;
+                return `<li class="card af-item">
+                    <button type="button" class="af-main" data-day="${esc(r.day)}" aria-label="${esc(`${r.name ?? 'Activity'}, ${fmtDay(r.day, {weekday: 'long', day: 'numeric', month: 'long'})}: open the day`)}">
+                        <span class="af-date">${esc(fmtDay(r.day, {weekday: 'short', day: 'numeric', month: 'short'}))}${sport ? ` · ${esc(sport)}` : ''}</span>
+                        <span class="af-name">${esc(r.name ?? 'Activity')}</span>
+                        <span class="af-stats">
+                            <span><b>${fmtDuration(r.duration)}</b></span>
+                            <span><b>${fmtTss(r.tss)}</b> TSS${tag ? ` <span class="badge cal-load" title="${esc(loadTitle(r.loadSource))}">${tag}</span>` : ''}</span>
+                            ${Number.isFinite(r.np) ? `<span><b>${Math.round(r.np)}</b> W NP</span>` : ''}
+                            ${Number.isFinite(r.avgHr) ? `<span><b>${Math.round(r.avgHr)}</b> bpm</span>` : ''}
+                            ${Number.isInteger(r.rating) ? `<span>RPE <b>${r.rating}</b></span>` : ''}
+                            ${n ? `<span class="af-notes">💬 ${n}</span>` : ''}
+                        </span>
+                        ${zoneBar(r)}
+                    </button>
+                    <button type="button" class="btn btn--secondary af-analyse" data-analyse="${esc(r.id)}">Analyse</button>
+                </li>`;
+            }).join('')}</ol>
+            ${all.length > list.length ? `<button type="button" class="btn btn--secondary af-more" data-more>Show more (${all.length - list.length} older)</button>` : ''}`;
+    }
+}
+
+customElements.define('next-up', NextUp);
+customElements.define('activity-feed', ActivityFeed);
+
+export { NextUp, ActivityFeed };

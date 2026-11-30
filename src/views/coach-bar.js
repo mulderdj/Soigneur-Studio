@@ -20,7 +20,7 @@ class CoachBar extends HTMLElement {
         this.pending = 0;
         this.abortController = new AbortController();
         const signal = {signal: this.abortController.signal};
-        xf.sub('db:page', page => { if(page === 'training') this.load(); }, signal);
+        xf.sub('db:page', page => { if(page === 'training' || page === 'plan' || page === 'progress') this.load(); }, signal);
         xf.sub('coach:viewing', () => this.render(), signal);
         xf.sub('shares:changed', () => this.load(), signal);
         this.addEventListener('click', e => {

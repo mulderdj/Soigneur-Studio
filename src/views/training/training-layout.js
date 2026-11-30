@@ -77,7 +77,8 @@ class TrainingLayout {
 
     layout() { return this.editing ? this.draft : layouts.get(); }
 
-    all() { return this.layout().training[this.cls].cards; }
+    // only this page's cards (Progress has some of the Training cards)
+    all() { return this.layout().training[this.cls].cards.filter(c => c.id in this.cards); }
 
     visible() {
         return this.all().filter(c => !c.hidden).map(c => {

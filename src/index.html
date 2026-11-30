@@ -69,6 +69,9 @@
                         <button type="button" class="btn btn--icon ride__fullscreen" data-app-fullscreen aria-label="Full screen" title="Full screen" aria-pressed="false">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
                         </button>
+                        <page-btn class="btn btn--icon ride__settings" prop="page" effect="page-set" param="settings" aria-label="Settings" title="Settings">
+                            <svg width="22" height="22" aria-hidden="true"><use href="#icon--settings"></use></svg>
+                        </page-btn>
                     </header>
                     <!-- the panel under the trainer and heart-rate buttons; the trainer's mode control lives in it -->
                     <sensor-panel>
@@ -441,6 +444,16 @@
             </div> <!-- end page-home -->
 
             <div id="workouts-page" class="page" page="workouts">
+                <header class="page-head page-content">
+                    <h1 class="page-head__title">Plan</h1>
+                    <div class="segmented" role="group" aria-label="Plan">
+                        <page-btn class="segmented__opt" prop="page" effect="page-set" param="plan">Calendar</page-btn>
+                        <button type="button" class="segmented__opt" aria-pressed="true">Library</button>
+                    </div>
+                    <page-btn class="btn btn--icon page-head__gear" prop="page" effect="page-set" param="settings" aria-label="Settings" title="Settings">
+                        <svg width="22" height="22" aria-hidden="true"><use href="#icon--settings"></use></svg>
+                    </page-btn>
+                </header>
                 <nav class="workouts__tabs tabs page-content" aria-label="Workouts">
                     <navigation-action
                         id="link--workouts-workouts"
@@ -1278,11 +1291,22 @@
                 </div> <!-- end settings--sub-tab -->
             </div> <!-- end settings page -->
 
+            <!-- Feed (page id 'training'), Plan and Progress: one module, three views -->
             <div id="training-page" class="page" page="training">
                 <div class="page-content training-content">
-                    <training-page></training-page>
+                    <training-page view="feed"></training-page>
                 </div>
-            </div> <!-- end training page -->
+            </div> <!-- end feed page -->
+            <div id="plan-page" class="page" page="plan">
+                <div class="page-content training-content">
+                    <training-page view="plan"></training-page>
+                </div>
+            </div>
+            <div id="progress-page" class="page" page="progress">
+                <div class="page-content training-content">
+                    <training-page view="progress"></training-page>
+                </div>
+            </div>
 
             <!-- one ride, analysed (opened from the day dialog or Workouts; #ride=<id>) -->
             <div id="analysis-page" class="page" page="analysis">
@@ -1359,29 +1383,30 @@
                               effect="page-set"
                               param="training">
                         <svg class="app-bar__tab-icon" width="24" height="24">
-                            <use href="#icon--calendar"></use>
-                        </svg>
-                        <span class="app-bar__tab-label">Training</span>
-                    </page-btn>
-                    <page-btn id="workouts-tab-btn"
-                              class="app-bar__tab"
-                              prop="page"
-                              effect="page-set"
-                              param="workouts">
-                        <svg class="app-bar__tab-icon" width="24" height="24">
                             <use href="#icon--list"></use>
                         </svg>
-                        <span class="app-bar__tab-label">Workouts</span>
+                        <span class="app-bar__tab-label">Feed</span>
                     </page-btn>
-                    <page-btn id="settings-tab-btn"
+                    <page-btn id="plan-tab-btn"
                               class="app-bar__tab"
                               prop="page"
                               effect="page-set"
-                              param="settings">
+                              param="plan"
+                              also="workouts">
                         <svg class="app-bar__tab-icon" width="24" height="24">
-                            <use href="#icon--settings"></use>
+                            <use href="#icon--calendar"></use>
                         </svg>
-                        <span class="app-bar__tab-label">Settings</span>
+                        <span class="app-bar__tab-label">Plan</span>
+                    </page-btn>
+                    <page-btn id="progress-tab-btn"
+                              class="app-bar__tab"
+                              prop="page"
+                              effect="page-set"
+                              param="progress">
+                        <svg class="app-bar__tab-icon" width="24" height="24">
+                            <use href="#icon--trend"></use>
+                        </svg>
+                        <span class="app-bar__tab-label">Progress</span>
                     </page-btn>
                 </nav>
             </app-bar>
@@ -1403,6 +1428,10 @@
             <symbol id="icon--home" viewBox="0 0 24 24">
                 <path d="M0 0h24v24H0V0z" fill="none" />
                 <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8h5z" />
+            </symbol>
+            <symbol id="icon--trend" viewBox="0 0 24 24">
+                <path d="M0 0h24v24H0V0z" fill="none"/>
+                <path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/>
             </symbol>
             <symbol id="icon--calendar" viewBox="0 0 24 24">
                 <path d="M0 0h24v24H0V0z" fill="none"/>

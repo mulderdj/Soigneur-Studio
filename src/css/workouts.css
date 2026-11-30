@@ -439,3 +439,12 @@ input.editor--td:focus {
     cursor: pointer;
 }
 }
+
+/* the library sits under Plan: its header */
+#workouts-page > .page-head {
+    padding-top: var(--space-2);
+}
+
+#workouts-page .page-head page-btn.segmented__opt {
+    cursor: pointer;
+}

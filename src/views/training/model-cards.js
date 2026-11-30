@@ -14,6 +14,7 @@
 import { xf } from '../../functions.js';
 import { powerProfile, cpTrend, CATEGORIES } from '../../training/rider-model.js';
 import { modelSettings } from '../../training/rider-model-settings.js';
+import { modelNow } from '../../training/rider-model-wiring.js';
 import { UPlotCard, token } from './uplot-chart.js';
 import { durationLabel, cpTrendChart } from './chart-models.js';
 import { esc, fmtDay } from './format.js';
@@ -24,6 +25,13 @@ window.addEventListener('rider-model:changed', e => {
     latest = e.detail?.data ?? null;
     for(const c of cards) c.render();
 });
+// this module loads with the Training pages, maybe after the model was last
+// announced: ask for it once
+modelNow().then(m => {
+    if(latest || !m) return;
+    latest = m;
+    for(const c of cards) c.render();
+}).catch(() => {});
 // the test button is hidden during a ride
 let riding = false;
 xf.sub('db:watchStatus', s => {

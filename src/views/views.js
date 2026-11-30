@@ -38,11 +38,15 @@ ReadinessNote.source = readinessSource;
 
 // Code-split heavy chart pages (Training and Ride Analysis + uPlot):
 // loaded the first time the rider opens them, keeping Ride startup light.
+// the Feed, Plan and Progress pages share one module (<training-page view=…>)
+const TRAINING_PAGES = new Set(['training', 'plan', 'progress']);
 let trainingLoaded = null;
-function loadTraining() {
+function loadTraining(page) {
     if(!trainingLoaded) {
         trainingLoaded = import('./training/training-page.js').then(() => {
-            /** @type {any} */ (document.querySelector('training-page'))?.onShow?.();
+            for(const el of /** @type {any[]} */ ([...document.querySelectorAll('training-page')])) {
+                if(el.pageName === page) { el.current = page; el.onShow?.(); }
+            }
         });
     }
     return trainingLoaded;
@@ -72,7 +76,7 @@ function loadAnalysis() {
 }
 
 xf.sub('db:page', page => {
-    if(page === 'training') loadTraining();
+    if(TRAINING_PAGES.has(page)) loadTraining(page);
     if(page === 'analysis') loadAnalysis();
 });
 
