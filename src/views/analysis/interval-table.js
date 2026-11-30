@@ -1,10 +1,12 @@
 //
 // <interval-table>: a ride's intervals — from the workout's steps, the
-// file's laps, or found from power — with their numbers; for a workout also
-// planned against actual. A row's first cell zooms the chart to it
-// ('interval-zoom' {start, end}, bubbles). On a phone the rows become cards.
+// file's laps, or found from power — one compact line each (time, average
+// against target, status); a tap opens its details below it and zooms the
+// chart to it ('interval-zoom' {start, end}, bubbles). Recoveries stay
+// folded away behind a toggle.
 //
 //   el.data = {analysis, ftp}
+//   el.openAt(index)   open the interval holding that sample (a click on the chart)
 //
 
 import { esc } from '../training/format.js';
@@ -30,25 +32,64 @@ const clock = s => {
     return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
 };
 
+// how close a rep came to its target: within 5 % good, 10 % fair
+const closeness = pctDiff => (!num(pctDiff) ? null : Math.abs(pctDiff) <= 5 ? 'good' : Math.abs(pctDiff) <= 10 ? 'fair' : 'off');
+
 class IntervalTable extends HTMLElement {
     connectedCallback() {
         if(this.listening) return;
         this.listening = true;
+        this.open = null;           // the interval whose details show
+        this.showRests = false;
         this.addEventListener('click', e => {
-            const b = e.target.closest('[data-zoom]');
+            const t = /** @type {HTMLElement} */ (e.target);
+            if(t.closest('[data-rests]')) { this.showRests = !this.showRests; this.render(); return; }
+            const b = t.closest('[data-toggle]');
             if(!b) return;
-            const [start, end] = b.dataset.zoom.split(',').map(Number);
-            this.dispatchEvent(new CustomEvent('interval-zoom', {bubbles: true, detail: {start, end}}));
+            const i = Number(b.getAttribute('data-toggle'));
+            this.open = this.open === i ? null : i;
+            this.render();
+            const zoom = b.getAttribute('data-zoom');
+            if(this.open === i && zoom) {
+                const [start, end] = zoom.split(',').map(Number);
+                this.dispatchEvent(new CustomEvent('interval-zoom', {bubbles: true, detail: {start, end}}));
+            }
         });
         this.render();
     }
 
-    set data(d) { this._data = d; this.render(); }
+    set data(d) { this._data = d; this.open = null; this.render(); }
+
+    // a click on the chart: open the interval holding that sample (showing
+    // the recoveries if it is one) and bring it into view
+    openAt(index) {
+        const list = this._data?.analysis?.intervals ?? [];
+        const i = list.findIndex(iv => iv.start !== null && index >= iv.start && index < iv.end);
+        if(i < 0) return false;
+        if(list[i].kind === 'rest') this.showRests = true;
+        this.open = i;
+        this.render();
+        this.querySelector(`[data-iv="${i}"]`)?.scrollIntoView?.({block: 'nearest', behavior: 'smooth'});
+        return true;
+    }
 
     label(iv) {
         if(iv.kind === 'work') return `Rep ${iv.rep}`;
         if(iv.kind === 'lap') return `Lap ${iv.lap}`;
-        return 'Rest';
+        return 'Recovery';
+    }
+
+    details(iv, rep, {power, planned}) {
+        const s = iv.stats;
+        const items = [
+            ...(power ? [['NP', `${w(s?.np)} W`], ['% FTP', num(s?.pctFtp) ? `${Math.round(s.pctFtp)} %` : '–']] : []),
+            ...(planned && power && iv.kind === 'work' ? [['± target', rep ? signed(rep.diffW, ' W') : '–'], ['On target', pct(s?.onTarget)]] : []),
+            ...(power ? [['Fade', num(s?.fade) ? signed(s.fade * 100, ' %') : '–']] : []),
+            ['HR', num(s?.avgHr) ? `${s.avgHr}${num(s.maxHr) ? ` / ${s.maxHr}` : ''} bpm` : '–'],
+            ['HR drift', num(s?.hrDrift) ? `${signed(s.hrDrift)} bpm` : '–'],
+            ['Cadence', num(s?.avgCadence) ? `${w(s.avgCadence)} rpm` : '–'],
+        ];
+        return `<dl class="it-detail">${items.map(([k, v]) => `<div><dt>${k}</dt><dd data-l="${k}">${v}</dd></div>`).join('')}</dl>`;
     }
 
     render() {
@@ -65,40 +106,38 @@ class IntervalTable extends HTMLElement {
         const planned = analysis.intervalSource === 'workout';
         const reps = new Map((analysis.reps ?? []).map(r => [r.rep, r]));
         const power = analysis.hasPower;
-        const head = [
-            '<th scope="col">Interval</th>', '<th scope="col">Time</th>',
-            ...(power ? ['<th scope="col">Avg W</th>', '<th scope="col">NP</th>', '<th scope="col">% FTP</th>'] : []),
-            ...(planned && power ? ['<th scope="col">Target</th>', '<th scope="col">± target</th>', '<th scope="col">On target</th>', '<th scope="col">Status</th>'] : []),
-            ...(power ? ['<th scope="col">Fade</th>'] : []),
-            '<th scope="col">HR</th>', '<th scope="col">HR drift</th>', '<th scope="col">Cadence</th>',
-        ].join('');
+        const rests = list.filter(iv => iv.kind === 'rest').length;
         const rows = list.map((iv, i) => {
+            if(iv.kind === 'rest' && !this.showRests) return '';
             const s = iv.stats;
             const rep = iv.kind === 'work' ? reps.get(iv.rep) : null;
             const status = rep ? rep.status : null;
-            const cells = [
-                iv.start === null ? `<th scope="row" class="it-name">${esc(this.label(iv))}</th>` :
-                    `<th scope="row" class="it-name"><button type="button" class="it-zoom" data-zoom="${iv.start},${iv.end}"
-                        aria-label="Zoom the chart to ${esc(this.label(iv))}">${esc(this.label(iv))}</button></th>`,
-                `<td data-l="Time">${clock(s ? s.duration : iv.planned)}</td>`,
-                ...(power ? [`<td data-l="Avg W">${w(s?.avgPower)}</td>`, `<td data-l="NP">${w(s?.np)}</td>`, `<td data-l="% FTP">${num(s?.pctFtp) ? Math.round(s.pctFtp) : '–'}</td>`] : []),
-                ...(planned && power ? [
-                    `<td data-l="Target">${w(iv.target)}</td>`,
-                    `<td data-l="± target">${rep ? signed(rep.diffW, ' W') : '–'}</td>`,
-                    `<td data-l="On target">${pct(s?.onTarget)}</td>`,
-                    `<td data-l="Status">${status ? `<span class="badge it-status" data-status="${status}">${STATUS[status]}</span>` : ''}</td>`,
-                ] : []),
-                ...(power ? [`<td data-l="Fade">${num(s?.fade) ? signed(s.fade * 100, ' %') : '–'}</td>`] : []),
-                `<td data-l="HR">${num(s?.avgHr) ? `${s.avgHr}${num(s.maxHr) ? `<small> / ${s.maxHr}</small>` : ''}` : '–'}</td>`,
-                `<td data-l="HR drift">${num(s?.hrDrift) ? signed(s.hrDrift) : '–'}</td>`,
-                `<td data-l="Cadence">${w(s?.avgCadence)}</td>`,
-            ];
-            return `<tr class="it-row${iv.kind === 'work' ? ' is-work' : ''}${iv.kind === 'rest' ? ' is-rest' : ''}" data-iv="${i}">${cells.join('')}</tr>`;
+            const open = this.open === i;
+            const target = planned && num(iv.target) && iv.target > 0 ? iv.target : null;
+            // the headline number: watts (against the target), else heart rate
+            const main = power
+                ? `<span class="it-avg"${rep ? ` data-close="${closeness(rep.diffPct) ?? ''}"` : ''}><b>${w(s?.avgPower)}</b>${target ? ` / ${w(target)}` : ''} W</span>`
+                : `<span class="it-avg"><b>${num(s?.avgHr) ? s.avgHr : '–'}</b> bpm</span>`;
+            const name = esc(this.label(iv));
+            return `<li class="it-row${iv.kind === 'work' ? ' is-work' : ''}${iv.kind === 'rest' ? ' is-rest' : ''}${open ? ' is-open' : ''}" data-iv="${i}">
+                <button type="button" class="it-sum" data-toggle="${i}"${iv.start !== null ? ` data-zoom="${iv.start},${iv.end}"` : ''}
+                    aria-expanded="${open}" aria-label="${name}: ${open ? 'hide' : 'show'} details${iv.start !== null ? ' and zoom the chart to it' : ''}">
+                    <span class="it-name">${name}</span>
+                    <span class="it-time" data-l="Time">${clock(s ? s.duration : iv.planned)}</span>
+                    ${main}
+                    <span class="it-state">${status && status !== 'done' ? `<span class="badge it-status" data-status="${status}">${STATUS[status]}</span>` : ''}</span>
+                    <span class="it-chev" aria-hidden="true"></span>
+                </button>
+                ${open ? this.details(iv, rep, {power, planned}) : ''}
+            </li>`;
         }).join('');
         this.innerHTML = `<div class="card it">
-            <h2 class="card__title">Intervals</h2>
-            <p class="card__note it-source">${esc(SOURCE[analysis.intervalSource] ?? '')} Tap an interval to zoom the chart to it.</p>
-            <div class="it-scroll"><table class="it-table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+            <div class="it-head">
+                <h2 class="card__title">Intervals</h2>
+                ${rests ? `<button type="button" class="btn btn--quiet it-rests" data-rests aria-pressed="${this.showRests}">${this.showRests ? 'Hide' : 'Show'} recoveries (${rests})</button>` : ''}
+            </div>
+            <p class="card__note it-source">${esc(SOURCE[analysis.intervalSource] ?? '')} Tap an interval, here or on the chart, for its details.</p>
+            <ul class="it-list">${rows}</ul>
         </div>`;
     }
 }

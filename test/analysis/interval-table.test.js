@@ -14,11 +14,13 @@ function table(analysis) {
 }
 
 describe('the intervals table', () => {
-    test('a row per interval, the work reps marked, numbers in place', () => {
+    test('a line per interval, recoveries folded away until asked for, numbers in place', () => {
         const w = workout(), {samples, pauses} = rideOf(w);
         const el = table(analyseRide({...base, samples, pauses, workout: w}));
-        const rows = el.querySelectorAll('[data-iv]');
-        expect(rows).toHaveLength(12);
+        expect(el.querySelectorAll('[data-iv]')).toHaveLength(5);
+        el.querySelector('[data-rests]').click();
+        expect(el.querySelectorAll('[data-iv]')).toHaveLength(12);
+        expect(el.querySelector('[data-rests]').textContent).toMatch(/Hide recoveries \(7\)/);
         expect(el.querySelectorAll('.it-row.is-work')).toHaveLength(5);
         expect(el.querySelector('.it-row.is-work').textContent).toMatch(/Rep 1/);
         expect(el.querySelector('.it-row.is-work').textContent).toMatch(/27\d/);       // ~275 W
@@ -28,11 +30,11 @@ describe('the intervals table', () => {
     test('planned against actual: target, difference and status only for a workout', () => {
         const w = workout(), {samples, pauses} = rideOf(w, {stopAt: 1560 + 90});
         const el = table(analyseRide({...base, samples, pauses, workout: w}));
-        expect(el.querySelector('thead').textContent).toMatch(/Target/);
+        expect(el.querySelector('.it-row.is-work .it-avg').textContent).toMatch(/\d+ \/ \d+ W/);   // average / target
         expect(el.textContent).toMatch(/Cut short/);
         expect(el.textContent).toMatch(/Skipped/);
         const detected = table(analyseRide({...base, samples: rideOf(workout()).samples, pauses: []}));
-        expect(detected.querySelector('thead').textContent).not.toMatch(/Target/);
+        expect(detected.querySelector('.it-row.is-work .it-avg').textContent).not.toMatch(/\//);
         expect(detected.querySelector('.it-source').textContent).toMatch(/found from your power/i);
     });
 
@@ -43,6 +45,31 @@ describe('the intervals table', () => {
         el.addEventListener('interval-zoom', e => zooms.push(e.detail));
         el.querySelector('.it-row.is-work [data-zoom]').click();
         expect(zooms).toEqual([{start: 300, end: 540}]);
+    });
+
+    test('a tap opens one interval\'s details at a time; a second tap closes them', () => {
+        const w = workout(), {samples, pauses} = rideOf(w);
+        const el = table(analyseRide({...base, samples, pauses, workout: w}));
+        const [first, second] = el.querySelectorAll('.it-row.is-work [data-toggle]');
+        first.click();
+        expect(el.querySelectorAll('.it-detail')).toHaveLength(1);
+        expect(el.querySelector('.it-row.is-open .it-detail').textContent).toMatch(/NP.*On target.*HR drift.*Cadence/s);
+        el.querySelectorAll('.it-row.is-work [data-toggle]')[1].click();
+        expect(el.querySelectorAll('.it-detail')).toHaveLength(1);
+        expect(el.querySelector('.it-row.is-open .it-name').textContent).toBe('Rep 2');
+        el.querySelector('.it-row.is-open [data-toggle]').click();
+        expect(el.querySelectorAll('.it-detail')).toHaveLength(0);
+        expect(second).toBeTruthy();
+    });
+
+    test('a click on the chart opens the interval holding that second, a recovery too', () => {
+        const w = workout(), {samples, pauses} = rideOf(w);
+        const el = table(analyseRide({...base, samples, pauses, workout: w}));
+        expect(el.openAt(400)).toBe(true);                          // in rep 1 (300–540)
+        expect(el.querySelector('.it-row.is-open .it-name').textContent).toBe('Rep 1');
+        expect(el.openAt(560)).toBe(true);                          // the recovery after it
+        expect(el.querySelector('.it-row.is-open .it-name').textContent).toBe('Recovery');
+        expect(el.querySelector('[data-rests]').getAttribute('aria-pressed')).toBe('true');
     });
 
     test('no intervals: says so', () => {

@@ -379,6 +379,18 @@ class RideChart extends HTMLElement {
 
     bindTouch(plot, touchDevice) {
         if(!plot?.over) return;
+        // a click (not the end of a drag-zoom) picks the sample under it:
+        // 'ride-chart:pick' {index}, e.g. to open that interval's details
+        let down = null;
+        plot.over.addEventListener('pointerdown', e => { down = {x: e.clientX, y: e.clientY}; });
+        plot.over.addEventListener('click', e => {
+            const moved = down ? Math.hypot(e.clientX - down.x, e.clientY - down.y) : 0;
+            down = null;
+            if(moved > 5) return;
+            const i = plot.cursor?.idx;
+            if(i == null) return;
+            this.dispatchEvent(new CustomEvent('ride-chart:pick', {detail: {index: i}, bubbles: true}));
+        });
         plot.over.addEventListener('mouseleave', () => {
             if(!touchDevice) {
                 this.tooltip?.hide();
