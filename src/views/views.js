@@ -15,7 +15,6 @@ import './activity-list.js';
 import './workout-graph.js';
 import './moxy-graph.js';
 import './watch.js';
-import './ant-device-scan.js';
 import './toast.js';
 import './keyboard.js';
 import './training-dashboard.js';

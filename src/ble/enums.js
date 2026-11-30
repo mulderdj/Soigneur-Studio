@@ -1,66 +1,31 @@
 // @ts-check
+//
+// Names shared by the sensor layer and the app:
+//   Status       where a sensor connection is
+//   Device       a sensor role, as the app's events and sources name it
+//                (`ble:controllable:power`, sources.power = 'ble:powerMeter', …)
+//   ControlMode  how the trainer is steered: target watts (erg), a gradient
+//                (sim) or a resistance level
+//
 
-const Status = Object.freeze({
+/** @param {Record<string, string>} pairs */
+const names = pairs => Object.freeze({...pairs});
+
+const Status = names({
     disconnected: 'disconnected',
     connecting: 'connecting',
     connected: 'connected',
     disconnecting: 'disconnecting',
 });
 
-const Device = Object.freeze({
-    controllable: 'ble:controllable',
-    powerMeter: 'ble:powerMeter',
-    speedCadenceSensor: 'ble:speedCadenceSensor',
-    heartRateMonitor: 'ble:heartRateMonitor',
-    smo2: 'ble:smo2',
-    coreTemp: 'ble:coreTemp',
-    openBikeControl: 'ble:openBikeControl',
+// Bluetooth roles carry a 'ble:' prefix, ANT+ ones 'ant:'
+const Device = names({
+    ...Object.fromEntries(['controllable', 'powerMeter', 'speedCadenceSensor', 'heartRateMonitor', 'smo2', 'coreTemp', 'openBikeControl']
+        .map(role => [role, `ble:${role}`])),
     antHrm: 'ant:hrm',
     antControllable: 'ant:controllable',
 });
 
-const Metric = Object.freeze({
-    power: 'power',
-    cadence: 'cadence',
-    speed: 'speed',
-    heartRate: 'heartRate',
-    rrInterval: 'rrInterval',
-    smo2: 'smo2',
-    thb: 'thb',
-    coreBodyTemperature: 'coreBodyTemperature',
-    skinTemperature: 'skinTemperature',
-    batteryLevel: 'batteryLevel',
-});
+const ControlMode = names({erg: 'erg', sim: 'sim', resistance: 'resistance'});
 
-const Responsibility = Object.freeze({
-    control: 'control',
-    power: 'power',
-    cadence: 'cadence',
-    speed: 'speed',
-    heartRate: 'heartRate',
-    smo2: 'smo2',
-    thb: 'thb',
-    coreBodyTemperature: 'coreBodyTemperature',
-    skinTemperature: 'skinTemperature',
-});
-
-const Priority = Object.freeze({
-    primary: 1,
-    secondary: 2,
-    fallback: 3,
-});
-
-const ControlMode = Object.freeze({
-    erg: 'erg',
-    sim: 'sim',
-    resistance: 'resistance',
-});
-
-export {
-    Status,
-    Device,
-    Metric,
-    Responsibility,
-    Priority,
-    ControlMode,
-};
+export { Status, Device, ControlMode };
