@@ -1,13 +1,13 @@
 // @ts-check
 //
-// A ride's preview for the feed: a short line of power (else heart rate,
-// else speed) and a thinned GPS track.
+// A ride's preview for the feed: a short line of power (else the height
+// profile, else heart rate, else speed) and a thinned GPS track.
 //
 //   ridePreview(samples, {points, trackPoints})
 //     -> {plot: {key, values} | null, track: [{lat, lon}]} or null when there's nothing to show
 //
 
-const KEYS = ['power', 'heartRate', 'speed'];
+const KEYS = ['power', 'altitude', 'heartRate', 'speed'];
 
 const num = v => typeof v === 'number' && Number.isFinite(v);
 
@@ -31,7 +31,9 @@ function ridePreview(samples = [], {points = 120, trackPoints = 200} = {}) {
     let plot = null;
     for(const key of KEYS) {
         const vals = samples.map(s => s?.[key]);
-        if(vals.filter(v => num(v) && v > 0).length < 30) continue;
+        // altitude can be 0 or below (sea level); a flat line says nothing
+        const ok = key === 'altitude' ? vals.filter(num) : vals.filter(v => num(v) && v > 0);
+        if(ok.length < 30 || (key === 'altitude' && Math.max(...ok) - Math.min(...ok) < 5)) continue;
         plot = {key, values: downsample(vals, points)};
         break;
     }

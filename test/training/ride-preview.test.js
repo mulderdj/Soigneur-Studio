@@ -21,3 +21,14 @@ describe('ridePreview', () => {
         expect(ridePreview([{t: 0}])).toBeNull();
     });
 });
+
+describe('ridePreview: height profile', () => {
+    test('no power: the height profile before heart rate', () => {
+        const samples = Array.from({length: 100}, (_, t) => ({heartRate: 140, altitude: 300 + t}));
+        expect(ridePreview(samples).plot.key).toBe('altitude');
+    });
+    test('a flat ride (indoor altitude stuck) falls through to heart rate', () => {
+        const samples = Array.from({length: 100}, () => ({heartRate: 140, altitude: 12}));
+        expect(ridePreview(samples).plot.key).toBe('heartRate');
+    });
+});

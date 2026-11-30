@@ -1,7 +1,8 @@
 // @ts-check
 //
 // <ride-thumb data-id="…">: one small figure on a feed card, the ride's
-// route map above a line of its power (else heart rate, else speed).
+// route map with a line of its power (else height profile, heart rate,
+// speed) laid over its foot; without GPS the line alone.
 // It reads the ride only once the card scrolls into view, two at a time,
 // and remembers the preview for the session. Nothing to show: hidden.
 //
@@ -37,14 +38,16 @@ function preview(id) {
     return new Promise(done => { waiting.push({id, done}); next(); });
 }
 
-const COLOR = {power: 'var(--accent)', heartRate: 'var(--hr, #e5484d)', speed: 'var(--good)'};
-const LABEL = {power: 'Power', heartRate: 'Heart rate', speed: 'Speed'};
+const COLOR = {power: 'var(--accent)', altitude: 'var(--good)', heartRate: 'var(--hr, #e5484d)', speed: 'var(--good)'};
+const LABEL = {power: 'Power', altitude: 'Height profile', heartRate: 'Heart rate', speed: 'Speed'};
 
 function plotSvg(plot) {
     const v = plot.values;
-    const max = Math.max(...v, 1);
+    // the height profile from its lowest point, the rest from zero
+    const lo = plot.key === 'altitude' ? Math.min(...v) : 0;
+    const span = Math.max(1, Math.max(...v) - lo);
     const w = v.length - 1 || 1, h = 32;
-    const pts = v.map((y, i) => `${i},${(h - (y / max) * (h - 2)).toFixed(1)}`).join(' ');
+    const pts = v.map((y, i) => `${i},${(h - ((y - lo) / span) * (h - 2)).toFixed(1)}`).join(' ');
     return `<svg class="rt-plot" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="${LABEL[plot.key]} over the ride">
         <polygon points="0,${h} ${pts} ${w},${h}" fill="${COLOR[plot.key]}" fill-opacity="0.18"/>
         <polyline points="${pts}" fill="none" stroke="${COLOR[plot.key]}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
@@ -74,6 +77,7 @@ class RideThumb extends HTMLElement {
     show(p) {
         if(!p) { this.hidden = true; return; }
         this.hidden = false;
+        this.classList.toggle('rt--map', p.track.length > 0);
         this.innerHTML = `${p.track.length ? '<route-map class="rt-map"></route-map>' : ''}${p.plot ? plotSvg(p.plot) : ''}`;
         const map = /** @type {any} */ (this.querySelector('route-map'));
         map?.setTrack({points: p.track});

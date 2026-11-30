@@ -13,6 +13,9 @@ import { planStatus, plannedTss, isGoalEvent } from '../../training/plan.js';
 import { goalEventsFromPlan } from '../../training/season.js';
 import { openRide } from '../analysis/open-ride.js';
 import './ride-thumb.js';
+import { coachView } from '../../coach/viewing.js';
+import { riders } from '../../riders.js';
+import { isValidAvatar } from '../../avatar.js';
 import { esc, fmtDuration, fmtDay, fmtTss, sportLabelFor, loadTag, loadTitle } from './format.js';
 
 const PAGE = 20;
@@ -63,6 +66,15 @@ class NextUp extends HTMLElement {
     }
 }
 
+// whose rides these are: the athlete a coach is viewing, else this rider
+function rider() {
+    const athlete = coachView.viewing()?.athlete;
+    const r = athlete ? {name: athlete.displayName || athlete.username || 'Athlete'} : riders.current();
+    const name = String(r?.name ?? 'Rider');
+    const avatar = isValidAvatar(r?.avatar) ? `<img src="${r.avatar}" alt="">` : esc(name.trim().charAt(0).toUpperCase() || '?');
+    return {name, avatar};
+}
+
 class ActivityFeed extends HTMLElement {
     set data(d) { this._data = d; this.render(); }
     get data() { return this._data; }
@@ -72,11 +84,12 @@ class ActivityFeed extends HTMLElement {
             this.listening = true;
             this.addEventListener('click', e => {
                 const t = /** @type {HTMLElement} */ (e.target);
-                const analyse = t?.closest?.('[data-analyse]');
-                if(analyse) { openRide(analyse.getAttribute('data-analyse'), 'training'); return; }
-                if(t?.closest?.('[data-more]')) { this.shown += PAGE; this.render(); return; }
+                // the comments badge opens the day (its notes); the rest of the card the ride
                 const day = t?.closest?.('[data-day]');
-                if(day) openDay(this, day.getAttribute('data-day'));
+                if(day) { openDay(this, day.getAttribute('data-day')); return; }
+                if(t?.closest?.('[data-more]')) { this.shown += PAGE; this.render(); return; }
+                const analyse = t?.closest?.('[data-analyse]');
+                if(analyse) openRide(analyse.getAttribute('data-analyse'), 'training');
             });
         }
         this.render();
@@ -89,14 +102,19 @@ class ActivityFeed extends HTMLElement {
         for(const c of d.comments ?? []) notes.set(c.day, (notes.get(c.day) ?? 0) + 1);
         const list = all.slice(0, this.shown);
         if(list.length === 0) { this.innerHTML = ''; return; }
+        const who = rider();
         this.innerHTML = `<h2 class="af-title">Activities</h2>
             <ol class="af-list">${list.map(r => {
                 const sport = sportLabelFor(r);
                 const tag = loadTag(r.loadSource);
                 const n = notes.get(r.day) ?? 0;
-                return `<li class="card af-item">
-                    <button type="button" class="af-main" data-day="${esc(r.day)}" aria-label="${esc(`${r.name ?? 'Activity'}, ${fmtDay(r.day, {weekday: 'long', day: 'numeric', month: 'long'})}: open the day`)}">
-                        <span class="af-date">${esc(fmtDay(r.day, {weekday: 'short', day: 'numeric', month: 'short'}))}${sport ? ` · ${esc(sport)}` : ''}</span>
+                return `<li class="card af-item" data-analyse="${esc(r.id)}">
+                    <button type="button" class="af-main" data-analyse="${esc(r.id)}" aria-label="${esc(`${r.name ?? 'Activity'}, ${fmtDay(r.day, {weekday: 'long', day: 'numeric', month: 'long'})}: analyse`)}">
+                        <span class="af-head">
+                            <span class="af-avatar" aria-hidden="true">${who.avatar}</span>
+                            <span class="af-who">${esc(who.name)}</span>
+                            <span class="af-date">${esc(fmtDay(r.day, {weekday: 'short', day: 'numeric', month: 'short'}))}${sport ? ` · ${esc(sport)}` : ''}</span>
+                        </span>
                         <span class="af-name">${esc(r.name ?? 'Activity')}</span>
                         <span class="af-stats">
                             <span><b>${fmtDuration(r.duration)}</b></span>
@@ -104,12 +122,11 @@ class ActivityFeed extends HTMLElement {
                             ${Number.isFinite(r.np) ? `<span><b>${Math.round(r.np)}</b> W NP</span>` : ''}
                             ${Number.isFinite(r.avgHr) ? `<span><b>${Math.round(r.avgHr)}</b> bpm</span>` : ''}
                             ${Number.isInteger(r.rating) ? `<span>RPE <b>${r.rating}</b></span>` : ''}
-                            ${n ? `<span class="af-notes">💬 ${n}</span>` : ''}
                         </span>
                         ${zoneBar(r)}
                     </button>
-                    <button type="button" class="btn btn--secondary af-analyse" data-analyse="${esc(r.id)}">Analyse</button>
-                    <ride-thumb class="af-thumb" data-id="${esc(r.id)}" data-analyse="${esc(r.id)}" title="Analyse this ride"></ride-thumb>
+                    ${n ? `<button type="button" class="af-notes" data-day="${esc(r.day)}" aria-label="${n} ${n === 1 ? 'comment' : 'comments'}: open the day">💬 ${n}</button>` : ''}
+                    <ride-thumb class="af-thumb" data-id="${esc(r.id)}" title="Analyse this ride"></ride-thumb>
                 </li>`;
             }).join('')}</ol>
             ${all.length > list.length ? `<button type="button" class="btn btn--secondary af-more" data-more>Show more (${all.length - list.length} older)</button>` : ''}`;
