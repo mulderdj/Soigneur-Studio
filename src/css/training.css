@@ -1243,9 +1243,10 @@ uplot-card, .uc-card { position: relative; overflow: visible; }
 
 /* the ride's route above its power line, one figure under the card's text */
 .af-thumb {
+    /* a whole line of its own (a max-width here would let it sit beside the button) */
     flex-basis: 100%;
     display: grid;
-    max-width: 32rem;
+    justify-self: start;
     border-radius: var(--radius-s, 8px);
     overflow: hidden;
     background: var(--surface-2, transparent);
@@ -1254,6 +1255,10 @@ uplot-card, .uc-card { position: relative; overflow: visible; }
 
 .af-thumb[hidden] {
     display: none;
+}
+
+.af-thumb > * {
+    max-width: 32rem;
 }
 
 .af-thumb .rt-map {

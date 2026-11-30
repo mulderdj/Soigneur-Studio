@@ -11,15 +11,18 @@ const KEYS = ['power', 'heartRate', 'speed'];
 
 const num = v => typeof v === 'number' && Number.isFinite(v);
 
-// bucket means, so a short spike doesn't vanish between picked samples
+// bucket means of the values there are, so a short spike doesn't vanish
+// between picked samples; a bucket without any (a pause) keeps the last level
 function downsample(values, n) {
-    if(values.length <= n) return values.map(v => Math.round(v));
+    const size = Math.max(1, values.length / n);
     const out = [];
-    for(let i = 0; i < n; i++) {
-        const a = Math.floor(i * values.length / n), b = Math.floor((i + 1) * values.length / n);
-        let sum = 0;
-        for(let k = a; k < b; k++) sum += values[k];
-        out.push(Math.round(sum / Math.max(1, b - a)));
+    let last = 0;
+    for(let i = 0; i * size < values.length; i++) {
+        const a = Math.floor(i * size), b = Math.min(values.length, Math.max(a + 1, Math.floor((i + 1) * size)));
+        let sum = 0, count = 0;
+        for(let k = a; k < b; k++) if(num(values[k])) { sum += values[k]; count++; }
+        if(count) last = Math.round(sum / count);
+        out.push(last);
     }
     return out;
 }
@@ -29,7 +32,7 @@ function ridePreview(samples = [], {points = 120, trackPoints = 200} = {}) {
     for(const key of KEYS) {
         const vals = samples.map(s => s?.[key]);
         if(vals.filter(v => num(v) && v > 0).length < 30) continue;
-        plot = {key, values: downsample(vals.map(v => (num(v) ? v : 0)), points)};
+        plot = {key, values: downsample(vals, points)};
         break;
     }
     const gps = samples.filter(s => num(s?.lat) && num(s?.lon) && !(s.lat === 0 && s.lon === 0));

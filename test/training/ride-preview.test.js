@@ -13,6 +13,10 @@ describe('ridePreview', () => {
         expect(p.plot.key).toBe('heartRate');
         expect(p.track).toEqual([]);
     });
+    test('a pause without values keeps the level, not a dip to zero', () => {
+        const samples = Array.from({length: 300}, (_, t) => ({heartRate: t >= 100 && t < 200 ? null : 140}));
+        expect(ridePreview(samples, {points: 3}).plot.values).toEqual([140, 140, 140]);
+    });
     test('nothing to show: null', () => {
         expect(ridePreview([{t: 0}])).toBeNull();
     });
