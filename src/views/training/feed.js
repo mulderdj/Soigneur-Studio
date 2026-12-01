@@ -66,10 +66,11 @@ class NextUp extends HTMLElement {
     }
 }
 
-// whose rides these are: the athlete a coach is viewing, else this rider
-function rider() {
-    const athlete = coachView.viewing()?.athlete;
-    const r = athlete ? {name: athlete.displayName || athlete.username || 'Athlete'} : riders.current();
+// whose ride this is: its athlete in a coach's team feed, the athlete a
+// coach is viewing, else this rider
+function rider(ride) {
+    const athlete = ride?.athlete ?? coachView.viewing()?.athlete;
+    const r = athlete ? {name: athlete.name || athlete.displayName || athlete.username || 'Athlete'} : riders.current();
     const name = String(r?.name ?? 'Rider');
     const avatar = isValidAvatar(r?.avatar) ? `<img src="${r.avatar}" alt="">` : esc(name.trim().charAt(0).toUpperCase() || '?');
     return {name, avatar};
@@ -87,7 +88,11 @@ class ActivityFeed extends HTMLElement {
                 // the card opens the ride, its notes and analyses on the ride page
                 if(t?.closest?.('[data-more]')) { this.shown += PAGE; this.render(); return; }
                 const analyse = t?.closest?.('[data-analyse]');
-                if(analyse) openRide(analyse.getAttribute('data-analyse'), 'training');
+                if(!analyse) return;
+                // a ride in the team feed: its athlete's data for the ride page
+                const athlete = analyse.closest('[data-athlete]')?.getAttribute('data-athlete');
+                if(athlete) coachView.peek(athlete);
+                openRide(analyse.getAttribute('data-analyse'), 'training');
             });
         }
         this.render();
@@ -98,16 +103,17 @@ class ActivityFeed extends HTMLElement {
         const all = [...(d.summaries ?? [])].sort((a, b) => (b.start ?? 0) - (a.start ?? 0) || (a.day < b.day ? 1 : -1));
         // a ride's notes: its own thread and its day's general comments
         const comments = [...(d.comments ?? [])].sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
-        const notesOf = r => comments.filter(c => c.rideId === r.id || (!c.rideId && c.day === r.day));
+        // (in a team feed, only that athlete's)
+        const notesOf = r => comments.filter(c => (!r.athlete || c.athlete?.id === r.athlete.id) && (c.rideId === r.id || (!c.rideId && c.day === r.day)));
         const list = all.slice(0, this.shown);
         if(list.length === 0) { this.innerHTML = ''; return; }
-        const who = rider();
         this.innerHTML = `<h2 class="af-title">Activities</h2>
             <ol class="af-list">${list.map(r => {
                 const sport = sportLabelFor(r);
                 const tag = loadTag(r.loadSource);
                 const notes = notesOf(r), n = notes.length, latest = notes.at(-1);
-                return `<li class="card af-item" data-analyse="${esc(r.id)}">
+                const who = rider(r);
+                return `<li class="card af-item" data-analyse="${esc(r.id)}"${r.athlete ? ` data-athlete="${esc(r.athlete.id)}"` : ''}>
                     <button type="button" class="af-main" data-analyse="${esc(r.id)}" aria-label="${esc(`${r.name ?? 'Activity'}, ${fmtDay(r.day, {weekday: 'long', day: 'numeric', month: 'long'})}: analyse`)}">
                         <span class="af-head">
                             <span class="af-avatar" aria-hidden="true">${who.avatar}</span>
@@ -125,7 +131,7 @@ class ActivityFeed extends HTMLElement {
                         </span>
                         ${latest ? `<span class="af-latest"><span class="af-latest__who">${latest.role === 'ai' ? 'AI' : esc(latest.author?.name ?? '')}:</span> ${esc(latest.text)}</span>` : ''}
                     </button>
-                    <ride-thumb class="af-thumb" data-id="${esc(r.id)}" title="Analyse this ride"></ride-thumb>
+                    <ride-thumb class="af-thumb" data-id="${esc(r.id)}"${r.athlete ? ` data-athlete="${esc(r.athlete.id)}"` : ''} title="Analyse this ride"></ride-thumb>
                     ${zoneBar(r)}
                 </li>`;
             }).join('')}</ol>

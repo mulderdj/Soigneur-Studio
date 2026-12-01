@@ -11,6 +11,7 @@ import { startSpinDown } from './spin-down.js';
 import { startVoiceCoach } from './voice-coach/index.js';
 import './course.js';
 import './lock.js';
+import { startRole } from './coach/role.js';
 
 startPowerMatch();
 startFuelling();
@@ -37,6 +38,8 @@ function startServiceWorker() {
 function start() {
     console.log('start app.');
     startServiceWorker();
+    // before app:start, which sets the page: a coach account has no Ride page
+    startRole();
     xf.dispatch('app:start');
 }
 

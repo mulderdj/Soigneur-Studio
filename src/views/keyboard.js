@@ -2,6 +2,7 @@
 import { xf, exists } from '../functions.js';
 import { formatTime } from '../utils.js';
 import { ControlMode, } from '../ble/enums.js';
+import { isCoach } from '../coach/role.js';
 
 const SHORTCUTS = [
     ['Space', 'Start or pause ride'],
@@ -96,6 +97,8 @@ function Keyboard() {
         const key = e.key;
 
         if(ignoredKey(e)) return;
+        // a coach account doesn't ride: no ride controls from the keyboard
+        if(isCoach()) return;
 
         if(isKeyUp(code, key)) {
             e.preventDefault();

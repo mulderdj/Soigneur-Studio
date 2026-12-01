@@ -303,7 +303,7 @@ Handlers get `{auth, body, params, url, req}` and return JSON, or throw an HTTP 
 
 | Table | Holds |
 |---|---|
-| `users`, `sessions` | Accounts (scrypt passwords, roles), 90-day session tokens |
+| `users`, `sessions` | Accounts (scrypt passwords; role `admin`, `rider` or `coach`), 90-day session tokens |
 | `access_tokens` | AI access keys (`sst_…`, stored SHA-256 hashed), scope `read` or `plan`, at most 20 per user |
 | `profiles` | FTP, weight, W′, layouts and other synced settings (newest change wins) |
 | `workouts` | Imported workouts |
@@ -370,6 +370,11 @@ See [section 13](#13-authentication-tokens-and-sharing).
 ## 13. Authentication, tokens and sharing
 
 - **Sessions.** `POST /auth/login` returns a token that is valid for 90 days. The app stores it with the rider (`riders.js`) and `account/api.js` sends it.
+- **Roles.** Each account has one role: `admin`, `rider` or `coach`. A coach account follows its athletes.
+  - **Server:** the routes in `RIDER_ONLY` (`server/app.js`) refuse a coach with 403. These are ride uploads, service connections, AI keys and sharing your own training.
+  - **Older databases:** their `users` table only allows `admin`/`rider`. `allowCoachRole()` rebuilds it once at startup, after saving a copy (`soigneur.db.before-coach-role`). Foreign keys are off during the rebuild so nothing cascades.
+  - **Client:** `src/coach/role.js` (`isCoach()`, `startRole()`, `applyRole()`) sets `body.role-coach`, which CSS uses to hide the Ride page, ride controls and device settings. It sends a coach from the Ride page to the Feed, and moves `<rider-menu>` into the visible Training page's `[data-rider-slot]`. It also refreshes the role from `GET /me` at startup.
+- **Riders and accounts on a device.** A rider remembers the first account linked to it (`owner`). `riders.placeAccount()` makes sure another account never takes over that rider's data, even after the owner signs out.
 - **Access tokens** (AI access).
   - **Format and storage:** keys look like `sst_…` and are stored hashed.
   - **What they reach:** only the routes in `TOKEN_ROUTES` (`server/app.js`):
@@ -383,7 +388,7 @@ See [section 13](#13-authentication-tokens-and-sharing).
   - comment routes (including delete), with the `comment` permission.
 
   An AI key can't use the header.
-- **In the frontend:** `coach/viewing.js` tracks which athlete is shown (`coach:viewing`). `athlete-source.js` and `athlete-actions.js` read and act through the header. `comments.js` (`createCommenter`) does the same for comments.
+- **In the frontend:** `coach/viewing.js` tracks whose training is shown (`coach:viewing`). It can be one athlete (`open`), all of them at once (`openTeam`; the Feed merges their summaries, each tagged with `athlete`), or one athlete opened from the team (`peek`; the team comes back on the next Training page). `<coach-bar>` is the athlete picker (search, sorted by unread notes then last ride; `orderAthletes()`). `athlete-source.js` and `athlete-actions.js` read and act through the header. `comments.js` (`createCommenter`) does the same for comments.
 
 ## 14. Connected services
 
