@@ -17,7 +17,36 @@ class ApiError extends Error {
 }
 
 // @ts-ignore: set by vite.config.mjs
-const ORIGIN = String(typeof __SOIGNEUR_API_ORIGIN__ === 'string' ? __SOIGNEUR_API_ORIGIN__ : '').replace(/\/+$/, '');
+const BUILT_ORIGIN = typeof __SOIGNEUR_API_ORIGIN__ === 'string' ? __SOIGNEUR_API_ORIGIN__ : '';
+const ORIGIN_KEY = 'soigneur:server-origin';   // Settings -> Server, in the Android app
+
+/**
+ * "192.168.1.20:8443" -> "https://192.168.1.20:8443"; "" stays "".
+ * @param {string} text
+ */
+function normalizeOrigin(text) {
+    const t = String(text ?? '').trim().replace(/\/+$/, '');
+    if(!t) return '';
+    const url = new URL(/^[a-z]+:\/\//i.test(t) ? t : `https://${t}`);
+    if(!/^https?:$/.test(url.protocol)) throw new Error('Use an http(s) address.');
+    return url.origin;
+}
+
+// the address set in Settings, else the one the app was built with, else this page's own
+function serverOrigin() {
+    let saved = null;
+    try { saved = localStorage.getItem(ORIGIN_KEY); } catch(_) {}
+    return String(saved ?? BUILT_ORIGIN).replace(/\/+$/, '');
+}
+
+/** @param {string} text an address, or "" for the default */
+function setServerOrigin(text) {
+    const origin = normalizeOrigin(text);
+    if(origin) localStorage.setItem(ORIGIN_KEY, origin);
+    else localStorage.removeItem(ORIGIN_KEY);
+    availability = null;
+    return serverOrigin();
+}
 
 const PROBE_TIMEOUT_MS = 8000;   // a server that does not answer is "offline", not a hang
 
@@ -30,7 +59,7 @@ function probe(force = false) {
         if(navigator.onLine === false) return {available: false, offline: true};
         try {
             const res = await Promise.race([
-                fetch(`${ORIGIN}/api/setup`, {headers: {Accept: 'application/json'}}),
+                fetch(`${serverOrigin()}/api/setup`, {headers: {Accept: 'application/json'}}),
                 new Promise((_, fail) => setTimeout(() => fail(new Error('timeout')), PROBE_TIMEOUT_MS)),
             ]);
             if(!res.ok || !String(res.headers.get('content-type')).includes('json')) return {available: false};
@@ -58,7 +87,7 @@ function tokenOf(rider = riders.current()) {
 async function request(method, path, {body, token = tokenOf(), raw = false, athlete} = {}) {
     let res;
     try {
-        res = await fetch(`${ORIGIN}/api${path}`, {
+        res = await fetch(`${serverOrigin()}/api${path}`, {
             method,
             headers: {
                 Accept: 'application/json',
@@ -93,4 +122,4 @@ const api = {
     raw:    (path, opts = {}) => request('GET', path, {...opts, raw: true}),
 };
 
-export { api, ApiError };
+export { api, ApiError, serverOrigin, setServerOrigin, normalizeOrigin };

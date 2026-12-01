@@ -198,11 +198,14 @@ class RiderMenu extends HTMLElement {
 
         api.probe().then(s => { this.server = s; this.renderPill(); });
         // back online: ask the server again, so the Account tab shows the account
-        window.addEventListener('online', () => api.probe(true).then(s => {
+        // ...and after Settings -> Server points the app at another server
+        const reprobe = () => api.probe(true).then(s => {
             this.server = s;
             this.renderPill();
             if(this.$dialog.open) this.render();
-        }), signal);
+        });
+        window.addEventListener('online', reprobe, signal);
+        window.addEventListener('account:server-changed', reprobe, signal);
         this.renderPill();
 
         if(connectReturn) {
