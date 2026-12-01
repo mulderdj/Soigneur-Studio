@@ -1,9 +1,10 @@
 // @ts-check
 //
 // The Android app in full screen: the ride header moves up into the band the
-// status bar left, and steps aside only for the camera hole itself. The
-// native Cutout plugin (android/.../CutoutPlugin.java) says where the hole is;
-// this sets --notch-left / --notch-right on <html> (see ride.css).
+// status bar left, and keeps clear of the camera hole itself. The native
+// Cutout plugin (android/.../CutoutPlugin.java) says where the hole is; the
+// icon it would cover moves aside (into the header's free space), and when
+// there is no room the header goes just below the hole.
 //
 
 import { registerPlugin } from '@capacitor/core';
@@ -11,35 +12,85 @@ import { registerPlugin } from '@capacitor/core';
 /** @type {any} */
 const Cutout = registerPlugin('Cutout');
 
-const MARGIN = 8;   // px of air beside the hole
+const MARGIN = 6;   // px of air around the hole
+
+/** @typedef {{left: number, top: number, right: number, bottom: number}} Box */
 
 /**
- * How far the header keeps from the left and right edge for a camera hole at
- * the top of a portrait screen; a hole in the middle needs nothing (the
- * header's middle is empty), and in landscape the page's safe-area padding
- * already keeps clear of it.
- *
- * @param {{rects: {left: number, top: number, right: number, bottom: number}[], width: number, height: number}} c
- * @returns {{left: number, right: number}}
+ * The camera holes at the top of the screen, from the plugin's answer.
+ * @param {{rects?: Box[], height?: number}} c
+ * @returns {Box[]}
  */
-function notchSides({rects = [], width = 0, height = 0} = /** @type {any} */ ({})) {
-    const sides = {left: 0, right: 0};
-    if(!(width > 0) || height <= width) return sides;
-    for(const r of rects) {
-        const atTop = r.top <= 1 && r.bottom < height * 0.15;
-        if(!atTop) continue;
-        const mid = (r.left + r.right) / 2;
-        if(mid < width * 0.4) sides.left = Math.max(sides.left, Math.ceil(r.right + MARGIN));
-        else if(mid > width * 0.6) sides.right = Math.max(sides.right, Math.ceil(width - r.left + MARGIN));
-    }
-    return sides;
+function topHoles({rects = [], height = 0} = {}) {
+    return rects.filter(r => r.top <= 1 && (!(height > 0) || r.bottom < height * 0.2));
 }
 
-async function applyCutout(root = document.documentElement) {
+/** @param {Box} a @param {Box} b */
+function overlaps(a, b) {
+    return a.left < b.right + MARGIN && a.right > b.left - MARGIN &&
+           a.top < b.bottom + MARGIN && a.bottom > b.top - MARGIN;
+}
+
+/** @param {HTMLElement} header */
+function items(header) {
+    return /** @type {HTMLElement[]} */ ([...header.children]).filter(el => el.getBoundingClientRect().width > 0);
+}
+
+/** @param {HTMLElement} header @param {Box[]} holes */
+function fits(header, holes) {
+    if(header.scrollWidth > header.clientWidth + 1) return false;
+    return !items(header).some(el => holes.some(h => overlaps(el.getBoundingClientRect(), h)));
+}
+
+/** @param {HTMLElement} header */
+function reset(header) {
+    header.style.removeProperty('padding-top');
+    for(const el of header.children) {
+        /** @type {HTMLElement} */ (el).style.removeProperty('margin-left');
+        /** @type {HTMLElement} */ (el).style.removeProperty('margin-right');
+    }
+}
+
+/**
+ * Keep the header's icons clear of the camera holes: the icon a hole covers
+ * moves past it, to the right (left of the screen's middle) or to the left
+ * (right of it), using the header's free space; if that does not fit, the
+ * header goes just below the holes.
+ *
+ * @param {HTMLElement} header
+ * @param {Box[]} holes in viewport pixels
+ */
+function fitAroundHoles(header, holes) {
+    reset(header);
+    if(!holes.length || fits(header, holes)) return 'clear';
+
+    const mid = header.getBoundingClientRect().left + header.clientWidth / 2;
+    for(const hole of holes) {
+        const hit = items(header).find(el => overlaps(el.getBoundingClientRect(), hole));
+        if(!hit) continue;
+        const r = hit.getBoundingClientRect();
+        const cs = getComputedStyle(hit);
+        if((hole.left + hole.right) / 2 < mid) {
+            hit.style.marginLeft = `${(parseFloat(cs.marginLeft) || 0) + (hole.right + MARGIN - r.left)}px`;
+        } else {
+            hit.style.marginRight = `${(parseFloat(cs.marginRight) || 0) + (r.right - (hole.left - MARGIN))}px`;
+        }
+    }
+    if(fits(header, holes)) return 'beside';
+
+    reset(header);
+    const top = Math.min(...items(header).map(el => el.getBoundingClientRect().top));
+    const below = Math.max(...holes.map(h => h.bottom)) + MARGIN - top;
+    if(below > 0) header.style.paddingTop = `${Math.ceil(below)}px`;
+    return 'below';
+}
+
+async function applyCutout() {
+    const header = /** @type {HTMLElement | null} */ (document.querySelector('.ride__header'));
+    if(!header) return;
+    if(!document.body.classList.contains('is-app-full')) { reset(header); return; }
     try {
-        const sides = notchSides(await Cutout.get());
-        root.style.setProperty('--notch-left', `${sides.left}px`);
-        root.style.setProperty('--notch-right', `${sides.right}px`);
+        fitAroundHoles(header, topHoles(await Cutout.get()));
     } catch(e) {
         console.warn(':native :cutout', e);
     }
@@ -47,9 +98,22 @@ async function applyCutout(root = document.documentElement) {
 
 function startCutout() {
     document.documentElement.classList.add('is-native-app');
-    applyCutout();
-    window.addEventListener('resize', () => applyCutout());   // turning the phone moves the hole
-    window.addEventListener('app:fullscreen', () => applyCutout());
+    let queued = false;
+    const again = () => {
+        if(queued) return;
+        queued = true;
+        requestAnimationFrame(() => { queued = false; applyCutout(); });
+    };
+    window.addEventListener('resize', again);            // turning the phone moves the hole
+    window.addEventListener('app:fullscreen', again);
+    // icons come and go (the sensor tray), so look again when the header changes
+    const watch = () => {
+        const header = document.querySelector('.ride__header');
+        if(!header) return;
+        new MutationObserver(again).observe(header, {childList: true, subtree: true, attributes: true, attributeFilter: ['hidden']});
+    };
+    if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch, {once: true});
+    else watch();
 }
 
-export { notchSides, applyCutout, startCutout };
+export { topHoles, fitAroundHoles, applyCutout, startCutout };

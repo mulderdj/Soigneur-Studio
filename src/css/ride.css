@@ -82,15 +82,13 @@
                  calc(var(--ride-pad) + env(safe-area-inset-left, 0px));
     }
 
-    /* the Android app hides the status bar: the header moves up into its band
-       and only steps aside for the camera hole (src/native-cutout.js) */
+    /* the Android app hides the status bar but keeps the bottom bar: the
+       header moves up into the status bar's band, and the icon the camera
+       hole would cover steps aside (src/native-cutout.js) */
     .is-native-app body.is-app-full .ride {
+        height: calc(100dvh - var(--app-bar-h));
         padding-top: var(--ride-pad);
-    }
-
-    .is-native-app body.is-app-full .ride__header {
-        padding-left: var(--notch-left, 0px);
-        padding-right: var(--notch-right, 0px);
+        padding-bottom: var(--ride-pad);
     }
 }
 
