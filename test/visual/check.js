@@ -20,9 +20,12 @@ const PAGES = {
     ride:     '#home-tab-btn',
     riders:   '#home-tab-btn', // the rider menu dialog, opened from the Ride page
     training: '#training-tab-btn',
-    'training-day': '#training-tab-btn', // today's day dialog on the Training page
-    workouts: '#workouts-tab-btn',
-    settings: '#settings-tab-btn',
+    plan:     '#plan-tab-btn',
+    progress: '#progress-tab-btn',
+    'training-day': '#plan-tab-btn', // today's day dialog on the Plan page's calendar
+    // pages without a tab of their own: reached in steps
+    workouts: ['#plan-tab-btn', '#plan-page [data-go="workouts"]'],          // Plan → Library
+    settings: ['#training-tab-btn', '#training-page [data-go="settings"]'],  // the gear in a page header
     // the ride page (#ride=<id>), for the seeded workout ride and the outdoor ride without power
     'ride-analysis': 'ride:seed-2',
     'ride-analysis-outdoor': 'ride:seed-outdoor',
@@ -125,6 +128,10 @@ function inspect({isPhone, longValues}) {
 }
 
 async function openTab(page, selector, isPhone) {
+    if(Array.isArray(selector)) {
+        for(const step of selector) if(!(await openTab(page, step, isPhone))) return false;
+        return true;
+    }
     const tab = page.locator(selector);
     if(await tab.count() === 0) return false;
     if(!(await tab.first().isVisible()) && isPhone) {
@@ -202,7 +209,7 @@ async function main() {
             for(const name of pages) {
                 const where = `${name} @ ${sizeName} ${theme}`;
                 if(!PAGES[name]) { failures.push(`${where}: unknown page`); continue; }
-                if(PAGES[name].startsWith('ride:')) {
+                if(typeof PAGES[name] === 'string' && PAGES[name].startsWith('ride:')) {
                     // the dev seed's ride files: open the one whose id starts this way
                     const prefix = PAGES[name].slice(5);
                     const id = await page.evaluate(async prefix => {
@@ -217,7 +224,7 @@ async function main() {
                     await page.waitForTimeout(500);
                 } else if(!(await openTab(page, PAGES[name], size.phone))) { missing.add(name); continue; }
                 if(name === 'training-day') {
-                    await page.locator('.cal-day.is-today .cal-open').first().click();
+                    await page.locator('#plan-page .cal-day.is-today .cal-open').first().click();
                     await page.waitForTimeout(400);
                 }
                 if(name === 'riders') {

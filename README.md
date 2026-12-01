@@ -8,10 +8,10 @@ Indoor and outdoor cycling and training, on your own server. Ride structured wor
 
 **Walkthrough**: [a tour of every page with screenshots](docs/walkthrough/README.md) and a [44-second screencast](docs/walkthrough/walkthrough.mp4).
 
-<a href="docs/walkthrough/README.md"><img src="docs/walkthrough/img/walkthrough.gif" alt="Riding a workout, then the Training page: form, calendar, planning, progress" width="560"></a>
+<a href="docs/walkthrough/README.md"><img src="docs/walkthrough/img/walkthrough.gif" alt="Riding a workout, then the training pages: form, calendar, planning, progress" width="560"></a>
 
 **The Ride page**
-* **One layout from phone to TV**: power as a large tile that takes the colour of your current power zone (with zone name and live W/kg), the other metrics in a grid of tiles, connections in a slim header and one bottom bar for the ride controls and the pages (Ride, Training, Workouts, Settings).
+* **One layout from phone to TV**: power as a large tile that takes the colour of your current power zone (with zone name and live W/kg), the other metrics in a grid of tiles, connections in a slim header and one bottom bar for the ride controls and the pages (Ride, Feed, Plan, Progress; Settings behind the ⚙ in each page header).
   * *Screens*: swipe between Ride screens (dots and ← → too); you choose the tiles, their order and size in Edit layout (see *Your own layout* below).
   * *Phone, portrait*: the statistics panels are swiped one at a time. While a ride runs, the bottom bar shows only the ride controls; the pages are behind the menu button.
   * *Phone, landscape* (on the handlebars; replaces the old dock mode): the tiles of the screen that fit, and the ERG / resistance / slope controls; swipe for the next screen.
@@ -33,26 +33,28 @@ Indoor and outdoor cycling and training, on your own server. Ride structured wor
 
 * **Readiness**: every morning *Ready*, *Take care* or *Rest*, with the reasons (HRV against your range, resting heart rate, sleep, Body Battery, form). Before a hard planned workout on a bad morning the Ride page offers to ride it easier, swap it for a recovery spin, or move it, with Undo.
 * **Rider model**: CP and W′ fitted from your best 2–20 minute efforts of the last 90 days, drawn over the power curve, and used for W′bal when you say so (or automatically); a power profile (5 s, 1 min, 5 min, FTP in W/kg) with a category for each. FTP is never changed by the model.
-* **Built-in tests**: *3 + 12 min* (CP and W′), *Ramp*, *20 min* and *2 × 8 min* (FTP), and *Sprint* (peak and 5 s power) in the Workouts library. All-out efforts run in sim mode at 1 %, so the power is yours; the Ramp ends by itself when you can't hold the target. When the test ends a result screen offers *Use for W′bal* or *Use as FTP*: nothing changes without a tap. The CP and W′ card offers the 3 + 12 min test when an effort is missing.
+* **Built-in tests**: *3 + 12 min* (CP and W′), *Ramp*, *20 min* and *2 × 8 min* (FTP), and *Sprint* (peak and 5 s power) in the workout library (Plan → Library). All-out efforts run in sim mode at 1 %, so the power is yours; the Ramp ends by itself when you can't hold the target. When the test ends a result screen offers *Use for W′bal* or *Use as FTP*: nothing changes without a tap. The CP and W′ card offers the 3 + 12 min test when an effort is missing.
 * **Ride analysis**: open any ride (Soigneur, Garmin, intervals.icu or an imported `.fit`) on its own page: the whole ride on an interactive chart, its intervals with planned against actual per rep, decoupling and efficiency, W′bal with each match, durability, best efforts and time in zones. Garmin and intervals.icu rides are fetched by your account server when you open them.
-* **Your own layout**: several Ride screens to swipe between (Ride, Big numbers, Chart to start), and an Edit layout mode on Ride and Training to move, size, add and remove tiles and cards. Separate layouts for phones and larger screens, synced through your account.
+* **Your own layout**: several Ride screens to swipe between (Ride, Big numbers, Chart to start), and an Edit layout mode on Ride and Progress to move, size, add and remove tiles and cards. Separate layouts for phones and larger screens, synced through your account.
 
-**Training page.** Your riding at a glance, on every screen size:
+**Feed, Plan and Progress.** Your riding at a glance, on every screen size:
+* *Feed*: today's readiness, what's next on your plan, and your rides as cards (route map with the power line, or the height profile without power; zones; the latest note). A card opens the ride's analysis.
+* *Notes & analysis*: on every ride, written by the athlete, their coaches or an AI (through MCP), shown on the ride page and in the feed.
 * *Form*: fitness (42-day), fatigue (7-day) and form, over 3 months, a year or all your history, and a 4-week forecast from your plan.
 * *Interactive charts* (on [uPlot](https://github.com/leeoniya/uPlot)): hover or touch for a read-out (values, and the ride or effort behind them), drag to zoom, click a day to open it. Form and health share their cursor.
-* *Calendar*: your rides and planned workouts per week (phone) or month. Tap a day to see its rides, plan a workout from your library, or move or remove a planned one. Planned workouts show as planned, done (planned vs. actual TSS) or missed.
+* *Plan → Calendar*: your rides and planned workouts per week (phone) or month. Tap a day to see its rides, plan a workout from your library, or move or remove a planned one. Planned workouts show as planned, done (planned vs. actual TSS) or missed.
 * *Riding the plan*: on a day with a planned workout, the Ride page selects it when the app opens (not over a workout you picked yourself that day, and never during a ride). A saved ride is matched to that day's plan.
-* *Progress*: weekly volume (hours, TSS, kJ), power curve from 1 s to 2 h (last 6 weeks vs. all time, W or W/kg), FTP trend (estimated from your best 20 and 60 minutes, with a button to update your FTP when it's more than 5 % off) and time in zones per week or month.
-* Every saved ride keeps a small summary, also when the device trims old `.fit` files. Rides from before this version are read back from their `.fit` the first time you open Training, from this device or from your account. Signed in, the plan and summaries sync through your account server.
+* *Progress* (cards filtered by Fitness, Power, Health or Plan): form, weekly volume (hours, TSS, kJ), power curve from 1 s to 2 h (last 6 weeks vs. all time, W or W/kg), FTP trend (estimated from your best 20 and 60 minutes, with a button to update your FTP when it's more than 5 % off) and time in zones per week or month.
+* Every saved ride keeps a small summary, also when the device trims old `.fit` files. Rides from before this version are read back from their `.fit` the first time you open the Feed, from this device or from your account. Signed in, the plan and summaries sync through your account server.
 * *intervals.icu*: with intervals.icu connected, the account server brings in your activities from there (the last 2 years, then every 15 minutes): outdoor rides, rides from other apps, and other sports. All sports count for form and weekly volume and show on the calendar with their sport; power curve, FTP and zones use cycling only. A ride recorded in Soigneur and also on intervals.icu (Soigneur's own upload, or a head unit that recorded the same ride) counts once. Missed one? *Hide this ride* in the day dialog (undo with *Show*) on any ride.
 * *Plan, both ways*: workouts planned on intervals.icu appear on the calendar (tagged *intervals.icu*) and can be ridden; workouts planned in Soigneur appear on intervals.icu. Moving or removing on either side follows on the other; when both changed, the newer change wins.
 * *Garmin*: with your own Garmin Personal API key (Garmin Connect on the web, Settings, Personal API Key), the account server brings in your health data every 15 minutes: overnight HRV, resting heart rate, sleep, Body Battery, stress, weight and VO2max, 90 days back at first. Your Garmin activities come in too (2 years back), as a second source next to intervals.icu; a ride that arrives from several sources counts once (Soigneur's own recording first, then Garmin, then imported `.fit`, then intervals.icu).
 * *Health card*: last night's HRV against your normal range (Garmin's baseline, or your own 60 days), resting heart rate against its 30-day average, sleep and Body Battery, with 60 days of HRV and resting heart rate.
 * *A load for every workout*: power when there is power; otherwise heart rate against your threshold heart rate for the sport (set it under Settings, or Garmin's is used); otherwise how hard you said it was (tap 1–10 in the day dialog); otherwise an estimate from the sport and duration. The calendar marks loads that aren't from power with **HR**, **RPE** or **est.**
-* Not available through intervals.icu: activities that came from Strava (intervals.icu's API returns them empty; the account card counts them), and possibly Garmin's (intervals.icu expects to block API access to them). *Import .fit files* on the Training page adds such rides from their `.fit` files (several at once; files already there are skipped).
+* Not available through intervals.icu: activities that came from Strava (intervals.icu's API returns them empty; the account card counts them), and possibly Garmin's (intervals.icu expects to block API access to them). *Import .fit files* on the Feed adds such rides from their `.fit` files (several at once; files already there are skipped).
 * Development: `?simulate&history` on `npm start` fills a rider with 4 months of generated rides, runs from intervals.icu and a plan.
 
-**More workout files.** Load several at once from the Workouts page:
+**More workout files.** Load several at once from Plan → Library:
 * `.zwo` Zwift workouts (also when saved as `.xml`)
 * `.erg` (watts) and `.mrc` (percent of FTP) from TrainerRoad, GoldenCheetah, PerfPRO and others, including `[COURSE TEXT]` cues
 * `.txt` intervals.icu workout text: `- 10m ramp 50-75% 85rpm`, `Main set 5x`, `200w`, `Z2`, `1m30s`, cues as free text
@@ -75,10 +77,12 @@ No trainer at hand? Open the dev server with `?simulate` (e.g. `http://localhost
 * *Ride history*: all rides on your account, with `.fit` download, upload status per service, and *Send to Strava / intervals.icu / Garmin*.
 * *Connected services* (under *Account*), per rider:
   * **Strava**: *Connect with Strava*; new rides upload automatically to the rider's own Strava. Needs one Strava API app for the server (`PUBLIC_URL`, `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`; see `.env.example`). New Strava apps start with a limit of 1 connected athlete until Strava raises it.
-  * **intervals.icu**: paste the personal API key; new rides upload automatically, and activities and planned workouts sync with the Training page (status and *Sync now* on the card).
+  * **intervals.icu**: paste the personal API key; new rides upload automatically, and activities and planned workouts sync with the Feed and the Plan calendar (status and *Sync now* on the card).
   * **Garmin Connect**: paste your Personal API key to bring in health data and activities (read-only; the key is for the account holder's own data and stays on the server; you get a warning a week before it expires). Garmin's upload API is for approved businesses only, so *Send to Garmin* downloads the `.fit` and opens Garmin's import page.
   * Uploads retry after 30 s, 5 min and 30 min; tokens and keys stay on the server.
 * *Users* (admins): create accounts, reset passwords, change roles, disable or delete accounts.
+
+**Coaches.** Athletes share their training with another account (rider menu → *Sharing*; health, plan and comment permissions are separate). A rider who also coaches picks whose training to see from a searchable athlete list (new notes first, then the latest rides), or *All athletes* for everyone's rides in one feed. An admin can also make an account a **Coach**: no Ride page or sensors, just the athletes.
 
 **AI coach (MCP).** Connect Claude Code, Gemini CLI, LM Studio or another local MCP app to your own Soigneur server (`server/mcp/index.mjs`) using a scoped access key from *Account → AI access* (`read`, or `read + plan`). The AI reads the same rides, analyses, fitness/form, health and plan numbers as the app, can run built-in *Ride debrief*, *Weekly review* and *Training plan* prompts, and every planned workout is checked by Soigneur's guardrails before it is stored. See [docs/mcp-coach.md](docs/mcp-coach.md) for setup, tools, prompts and privacy notes.
 
