@@ -9,6 +9,7 @@
 import { xf } from '../functions.js';
 import { api } from '../account/api.js';
 import { esc } from './training/format.js';
+import { isCoach } from '../coach/role.js';
 
 const PERMS = [
     ['health', 'Health', 'HRV, sleep, resting heart rate and weight'],
@@ -44,7 +45,12 @@ class SharingPanel extends HTMLElement {
         const ticks = s => PERMS.map(([k, label, title]) => `
             <label class="sharing__tick" title="${esc(title)}"><input type="checkbox" data-share="${esc(s.id)}" data-perm="${k}" ${s[k] ? 'checked' : ''}> ${label}</label>`).join('');
         const allows = s => ['training', ...PERMS.filter(([k]) => s[k]).map(([k]) => k)].join(', ');
-        this.innerHTML = `
+        // a coach account has no training of its own to share
+        const coach = isCoach();
+        this.innerHTML = `${coach ? `
+            <p class="rm--note">Athletes share their training with you from their own account (Sharing, your username). Accept their invites here.</p>
+            ${message ? `<p class="rm--note sharing__msg" role="status">${esc(message)}</p>` : ''}
+            ${received.length ? '' : '<p class="rm--empty">No athletes share with you yet.</p>'}` : `
             <p class="rm--note">Share your training with a coach, club or family member who has an account on this server. They always see your calendar, rides and trends; tick what else they get. You can change or end it at any time.</p>
             ${message ? `<p class="rm--note sharing__msg" role="status">${esc(message)}</p>` : ''}
             ${given.map(s => `
@@ -62,7 +68,7 @@ class SharingPanel extends HTMLElement {
                 <div class="sharing__ticks">${PERMS.map(([k, label, title]) =>
                     `<label class="sharing__tick" title="${esc(title)}"><input type="checkbox" name="${k}"> ${label}</label>`).join('')}</div>
                 <button type="submit" class="btn rm--btn">Share my training</button>
-            </form>
+            </form>`}
             ${received.length ? `<h4 class="rm--h sharing__h">Shared with you</h4>${received.map(s => `
             <div class="rm--service sharing__row" data-received="${esc(s.id)}">
                 <div class="rm--svc-body">

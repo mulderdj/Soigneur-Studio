@@ -47,7 +47,10 @@ Click the **rider pill** (top left) to open the rider menu. It has these parts:
 - **Sharing.** Who can see your training, and whose training you can see (see [section 9](#9-coach-club-and-family-sharing)).
 - **Sensors.** The trainer, heart-rate strap, power meter and other sensors you last used, per rider.
 - **Your rides.** Every ride on your account. You can download the `.fit`, see the upload status per service, and use *Send to Strava / intervals.icu / Garmin*.
-- **Users** (admins only). Create accounts, reset passwords, change roles, and disable or delete accounts.
+- **Users** (admins only). Create accounts, reset passwords, change roles, and disable or delete accounts. There are three roles:
+  - **Rider:** rides, records and plans their own training.
+  - **Coach:** follows the athletes who share with them, with no Ride page (see [section 9](#coach-accounts)).
+  - **Admin:** a rider who also manages accounts.
 
 ![The rider menu: profile](img/rider-profile.png)
 *The rider menu: profile*
@@ -358,7 +361,25 @@ In the rider menu under **Sharing**:
 ![Sharing in the rider menu](img/rider-sharing.png)
 *Sharing in the rider menu*
 
-**For coaches.** Once someone shares with you, the Feed, Plan and Progress pages show a **coach bar** with *Me* and one chip per athlete. While you view an athlete, a banner shows whose data it is and what the share allows. The feed, calendar, ride analysis and notes then show that athlete's data.
+**Choosing whose training you see.** Once someone shares with you, the Feed, Plan and Progress pages show a button with the name of whoever you're viewing. Tap it to open the athlete list:
+
+- **Search** by name or username.
+- **Order:** athletes with new notes (💬) first, then whoever rode most recently. Each row shows their last ride.
+- **All athletes** (with two or more athletes) mixes everyone's latest rides on the Feed, each card with its athlete's name. Tap a card to analyse that ride; Back brings you to *All athletes* again. Plan and Progress always show one athlete, so pick one there.
+- **Me** (riders only) shows your own training.
+- **Keyboard:** arrows and Enter to choose, Esc to close. On a phone the list opens from the bottom of the screen.
+
+While you view an athlete, a banner shows whose data it is and what the share allows. The feed, calendar, ride analysis and notes then show that athlete's data. Your choice is remembered on the device.
+
+### Coach accounts
+
+An admin can give an account the **Coach** role (rider menu → *Users*). A coach account is for following athletes, not for riding:
+
+- **No riding:** there is no Ride page, no ride controls or keyboard shortcuts, and no sensor or trainer settings. The app opens on the Feed.
+- **Your account:** the rider pill (your account) sits at the top left of the Feed, Plan and Progress pages.
+- **Athletes:** the Feed opens with *All athletes* (or your only athlete). Athletes share with you from their own account (*Sharing*, your username); you accept their invites under *Sharing*.
+- **What a coach can do:** with the share's permissions, plan workouts on an athlete's calendar and write notes on their rides.
+- **Not available:** a coach account has no FTP or weight of its own, no connected services, no AI access and no ride history. The server refuses ride uploads and service connections from coach accounts.
 
 ## 10. Connected services
 

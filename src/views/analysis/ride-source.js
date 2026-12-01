@@ -1,7 +1,7 @@
 //
 // Where the ride page gets a ride from (replaceable in tests):
 //   summary(id)       the ride's summary (calendar data), or null
-//   ride(id)          {ride: readRide(...)} or {reason, message}
+//   ride(id, athleteId?)  {ride: readRide(...)} or {reason, message}
 //   context(summary)  the rider's FTP, weight, W′, LTHR, the workout the
 //                     ride followed, and every summary (for records)
 //
@@ -46,8 +46,9 @@ const rideSource = {
         if(src) return athleteSource.summary(src, id);
         return (await history.summaries()).find(s => s.id === id) ?? null;
     },
-    async ride(id) {
-        const src = coachView.source();
+    // athleteId: a ride of one athlete in a coach's team feed
+    async ride(id, athleteId = null) {
+        const src = (athleteId && coachView.team()?.find(a => a.athlete.id === athleteId)?.source) || coachView.source();
         const out = src ? await src.rideFile(id) : await history.rideFile(id);
         if(!out.view) return out;
         const ride = readRide(out.view);

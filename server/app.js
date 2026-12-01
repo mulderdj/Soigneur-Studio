@@ -12,6 +12,7 @@
 
 const http = require('node:http');
 const crypto = require('node:crypto');
+const fs = require('node:fs');
 const { DatabaseSync } = require('node:sqlite');
 const { createConnections } = require('./connections.js');
 const { createIntervalsSync } = require('./intervals-sync.js');
@@ -53,6 +54,12 @@ const COMMENT_ROUTES = new Set(['GET /api/me/comments', 'POST /api/me/comments',
 const MAX_COMMENT_LEN = 1000;
 const MAX_RIDE_COMMENT_LEN = 4000;
 const MAX_SHARES = 50;
+// what only a riding account does (a coach account follows its athletes)
+const RIDER_ONLY = new Set([
+    'POST /api/me/activities', 'POST /api/me/activities/:id/upload/:service',
+    'POST /api/me/connections/strava/start', 'PUT /api/me/connections/intervals', 'PUT /api/me/connections/garmin',
+    'POST /api/me/tokens', 'POST /api/me/shares',
+]);
 const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{1,31}$/i;
 // letters, digits, - and _; or a hex id in curly braces, as older apps made
 // on pages that weren't secure
@@ -224,7 +231,7 @@ function openDatabase(path) {
             username      TEXT NOT NULL UNIQUE,
             display_name  TEXT NOT NULL,
             password_hash TEXT NOT NULL,
-            role          TEXT NOT NULL CHECK (role IN ('admin', 'rider')),
+            role          TEXT NOT NULL CHECK (role IN ('admin', 'rider', 'coach')),
             disabled      INTEGER NOT NULL DEFAULT 0,
             created_at    INTEGER NOT NULL,
             updated_at    INTEGER NOT NULL
@@ -323,8 +330,51 @@ function openDatabase(path) {
     if(!commentCols.includes('ride_id')) db.exec('ALTER TABLE comments ADD COLUMN ride_id TEXT');
     if(!commentCols.includes('source')) db.exec('ALTER TABLE comments ADD COLUMN source TEXT');
     db.exec('CREATE INDEX IF NOT EXISTS idx_comments_ride ON comments(athlete_id, ride_id)');
+    allowCoachRole(db, path);
     return db;
 }
+
+// databases made before the coach role only allow 'admin' and 'rider'. SQLite
+// can't change a CHECK, so the users table is rebuilt: a copy of the database
+// first, foreign keys off so dropping the old table cascades nothing, and
+// every row copied as it is.
+function allowCoachRole(db, path) {
+    const sql = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'").get()?.sql ?? '';
+    if(sql.includes("'coach'")) return;
+    if(path && path !== ':memory:') {
+        const backup = `${path}.before-coach-role`;
+        if(!fs.existsSync(backup)) db.exec(`VACUUM INTO '${backup.replace(/'/g, "''")}'`);
+    }
+    db.exec('PRAGMA foreign_keys = OFF');
+    try {
+        db.exec(`BEGIN;
+            CREATE TABLE users_new (
+                id            TEXT PRIMARY KEY,
+                username      TEXT NOT NULL UNIQUE,
+                display_name  TEXT NOT NULL,
+                password_hash TEXT NOT NULL,
+                role          TEXT NOT NULL CHECK (role IN ('admin', 'rider', 'coach')),
+                disabled      INTEGER NOT NULL DEFAULT 0,
+                created_at    INTEGER NOT NULL,
+                updated_at    INTEGER NOT NULL
+            );
+            INSERT INTO users_new (id, username, display_name, password_hash, role, disabled, created_at, updated_at)
+                SELECT id, username, display_name, password_hash, role, disabled, created_at, updated_at FROM users;
+            DROP TABLE users;
+            ALTER TABLE users_new RENAME TO users;
+            COMMIT;`);
+        const broken = db.prepare('PRAGMA foreign_key_check').all();
+        if(broken.length) throw new Error(`foreign keys broken after the users migration: ${broken.length}`);
+    } catch(e) {
+        try { db.exec('ROLLBACK'); } catch(_) {}
+        throw e;
+    } finally {
+        db.exec('PRAGMA foreign_keys = ON');
+    }
+}
+
+const ROLES = new Set(['admin', 'rider', 'coach']);
+const roleOf = role => (ROLES.has(role) ? role : 'rider');
 
 // --- app -------------------------------------------------------------------
 
@@ -434,8 +484,7 @@ function createApp(options = {}) {
         const t = now();
         const id = newId();
         const hash = await hashPasswordAsync(password);
-        q.insertUser.run(id, name, validDisplayName(displayName, name), hash,
-                         role === 'admin' ? 'admin' : 'rider', t, t);
+        q.insertUser.run(id, name, validDisplayName(displayName, name), hash, roleOf(role), t, t);
         return q.userById.get(id);
     }
 
@@ -1060,7 +1109,7 @@ function createApp(options = {}) {
 
     route('POST', '/api/users', async ({auth, body}) => {
         requireAdmin(auth.user);
-        const user = await createUser({...body, role: body.role === 'admin' ? 'admin' : 'rider'});
+        const user = await createUser({...body, role: roleOf(body.role)});
         return {status: 201, body: {user: publicUser(user)}};
     }, {auth: true});
 
@@ -1069,7 +1118,7 @@ function createApp(options = {}) {
         const target = q.userById.get(params.id);
         if(!target) fail(404, 'User not found.');
         const change = {
-            role: body.role === undefined ? undefined : (body.role === 'admin' ? 'admin' : 'rider'),
+            role: body.role === undefined ? undefined : roleOf(body.role),
             disabled: body.disabled === undefined ? undefined : !!body.disabled,
         };
         guardLastAdmin(target, change);
@@ -1114,6 +1163,10 @@ function createApp(options = {}) {
             const auth = r.opts.auth ? authenticate(req) : undefined;
             if(auth?.share) allowShare(auth.share, r.key);
             else if(auth?.access) allowToken(auth.access, r.key);
+            // a coach account analyses its athletes: it records no rides of its own
+            if(auth && !auth.share && auth.user.role === 'coach' && RIDER_ONLY.has(r.key)) {
+                fail(403, 'A coach account doesn\'t record rides or connect services; it follows its athletes.');
+            }
 
             const hasBody = req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH';
             if(hasBody && !String(req.headers['content-type'] ?? '').toLowerCase().startsWith('application/json')) {

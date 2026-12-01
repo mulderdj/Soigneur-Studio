@@ -7,6 +7,7 @@
 import { xf } from '../functions.js';
 import { riders } from '../riders.js';
 import { isValidAvatar, resizeAvatarFile } from '../avatar.js';
+import { isCoach, applyRole } from '../coach/role.js';
 import { models } from '../models/models.js';
 import { api, ApiError } from '../account/api.js';
 import { syncNow, status as syncStatus } from '../account/sync.js';
@@ -20,6 +21,8 @@ function esc(s) {
 function initial(name) {
     return esc(String(name ?? '?').trim().charAt(0).toUpperCase() || '?');
 }
+
+const ROLE_LABEL = {admin: 'admin', rider: 'rider', coach: 'coach'};
 
 function avatarMarkup(rider) {
     if(isValidAvatar(rider?.avatar)) return `<img class="rm--avatar-img" src="${rider.avatar}" alt="">`;
@@ -248,7 +251,7 @@ class RiderMenu extends HTMLElement {
     tabs() {
         const r = riders.current();
         const t = [['profile', 'Profile'], ['account', 'Account']];
-        if(r.account?.token) t.push(['rides', 'Ride history']);
+        if(r.account?.token && !isCoach()) t.push(['rides', 'Ride history']);
         t.push(['users', 'Users']);
         if(!t.some(([k]) => k === this.tab)) this.tab = 'profile';
         return t;
@@ -294,6 +297,7 @@ class RiderMenu extends HTMLElement {
                 </span>
                 <span class="rm--sync" data-sync="${esc(s.state)}">${esc(syncText)}</span>
             </div>
+            ${isCoach() ? `<p class="rm--note">A coach account follows its athletes: their rides, plans and progress are on the Feed, Plan and Progress pages.</p>` : `
             <h3 class="rm--h">Athlete metrics</h3>
             <form class="rm--metrics" data-form="metrics">
                 <div class="rm--metrics-grid">
@@ -309,7 +313,7 @@ class RiderMenu extends HTMLElement {
                     <span class="rm--metrics-status" role="status" aria-live="polite">${this._metricsSaved ? 'Saved' : ''}</span>
                 </div>
             </form>
-            <hr-thresholds></hr-thresholds>`;
+            <hr-thresholds></hr-thresholds>`}`;
     }
 
     render_account() {
@@ -348,7 +352,7 @@ class RiderMenu extends HTMLElement {
                     <button type="button" class="rm--avatar rm--big rm--avatar-btn" data-act="pick-avatar" data-id="${esc(r.id)}" title="Change photo" aria-label="Change photo">${avatarMarkup(r)}</button>
                     <span class="rm--who">
                         <b>${esc(r.name)}</b>
-                        <small>@${esc(r.account.username)}, ${r.account.role === 'admin' ? 'admin' : 'rider'}</small>
+                        <small>@${esc(r.account.username)}, ${ROLE_LABEL[r.account.role] ?? 'rider'}</small>
                         <span class="rm--avatar-actions">
                             <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="pick-avatar" data-id="${esc(r.id)}">Photo</button>
                             ${isValidAvatar(r.avatar) ? `<button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="remove-avatar" data-id="${esc(r.id)}">Remove photo</button>` : ''}
@@ -356,15 +360,15 @@ class RiderMenu extends HTMLElement {
                     </span>
                     <span class="rm--sync" data-sync="${esc(s.state)}">${esc(s.message || (SYNC_LABEL[s.state] ?? s.state))}</span>
                 </div>
-                <p class="rm--note">FTP, weight, W′, imported workouts and every saved ride sync to your account.</p>
+                <p class="rm--note">${isCoach() ? 'Your athletes share their training with this account; accept their invites under Sharing.' : 'FTP, weight, W′, imported workouts and every saved ride sync to your account.'}</p>
                 <div class="rm--buttons">
                     <button type="button" class="btn rm--btn rm--primary btn--primary" data-act="sync">Sync now</button>
                     <button type="button" class="btn rm--btn" data-act="signout">Sign out</button>
                 </div>
-                <h3 class="rm--h">Connected services</h3>
+                ${isCoach() ? '' : `<h3 class="rm--h">Connected services</h3>
                 <div class="rm--connections" data-k="connections"><p class="rm--empty">Loading…</p></div>
                 <h3 class="rm--h">AI access</h3>
-                <div class="rm--ai" data-k="ai-access"><p class="rm--empty">Loading…</p></div>
+                <div class="rm--ai" data-k="ai-access"><p class="rm--empty">Loading…</p></div>`}
                 <h3 class="rm--h">Sharing</h3>
                 <sharing-panel class="rm--sharing"></sharing-panel>
                 <h3 class="rm--h">Display name</h3>
@@ -378,8 +382,10 @@ class RiderMenu extends HTMLElement {
                     <label class="field">New password <input class="input" name="newPassword" type="password" autocomplete="new-password" minlength="8" required></label>
                     <button type="submit" class="btn rm--btn">Change password</button>
                 </form>`;
-            this.renderConnections();
-            this.renderAiAccess();
+            if(!isCoach()) {
+                this.renderConnections();
+                this.renderAiAccess();
+            }
             return;
         }
         const relink = r.account && !r.account.token;
@@ -634,6 +640,7 @@ class RiderMenu extends HTMLElement {
                             <td><b>${esc(u.displayName)}</b><br><small>@${esc(u.username)}${u.id === me ? ' (you)' : ''}</small></td>
                             <td><select class="input" data-change="role" data-id="${esc(u.id)}" aria-label="Role of ${esc(u.username)}">
                                 <option value="rider" ${u.role === 'rider' ? 'selected' : ''}>Rider</option>
+                                <option value="coach" ${u.role === 'coach' ? 'selected' : ''}>Coach</option>
                                 <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
                             </select></td>
                             <td>${u.disabled ? '<span class="rm--tag badge rm--off">Disabled</span>' : '<span class="rm--tag badge">Active</span>'}</td>
@@ -644,15 +651,15 @@ class RiderMenu extends HTMLElement {
                             </td>
                         </tr>`).join('')}</tbody>
                 </table></div>
-                <h3 class="rm--h">Add a rider account</h3>
+                <h3 class="rm--h">Add an account</h3>
                 <form class="rm--form rm--grid" data-form="add-user">
                     <label class="field">Username <input class="input" name="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{1,31}"></label>
                     <label class="field">Display name <input class="input" name="displayName" maxlength="64"></label>
                     <label class="field">Temporary password <input class="input" name="password" type="text" minlength="8" required autocomplete="off"></label>
-                    <label class="field">Role <select class="input" name="role"><option value="rider">Rider</option><option value="admin">Admin</option></select></label>
+                    <label class="field">Role <select class="input" name="role"><option value="rider">Rider</option><option value="coach">Coach</option><option value="admin">Admin</option></select></label>
                     <button type="submit" class="btn rm--btn rm--primary btn--primary">Create account</button>
                 </form>
-                <p class="rm--note">Give the rider their username and temporary password; they can change it under Account.</p>`;
+                <p class="rm--note">Give them their username and temporary password; they can change it under Account. A coach account has no Ride page: it follows the athletes who share their training with it.</p>`;
         } catch(e) {
             if(box.isConnected) box.innerHTML = `<p class="rm--empty">${esc(e.message)}</p>`;
         }
@@ -722,6 +729,7 @@ class RiderMenu extends HTMLElement {
                 const r = riders.current();
                 try { await api.post('/auth/logout', {}); } catch(err) {}
                 riders.unlinkAccount(r.id);
+                applyRole();
                 this.say('Signed out. The rider and their data stay on this device; another account signs in as a rider of its own.');
                 this.render();
                 break;
@@ -955,6 +963,7 @@ class RiderMenu extends HTMLElement {
         }
         const current = riders.current();
         riders.linkAccount(current.id, account);
+        applyRole();
         this.server.needsSetup = false;
         this.say(`Signed in as @${user.username}. Syncing…`);
         this.render();

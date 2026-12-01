@@ -1,6 +1,6 @@
 // @ts-check
 //
-// <ride-thumb data-id="…">: one small figure on a feed card, the ride's
+// <ride-thumb data-id="…" [data-athlete="…"]>: one small figure on a feed card, the ride's
 // route map with a line of its power (else height profile, heart rate,
 // speed) laid over its foot; without GPS the line alone.
 // It reads the ride only once the card scrolls into view, two at a time,
@@ -16,9 +16,9 @@ const waiting = [];
 let running = 0;
 const MAX_RUNNING = 2;
 
-async function load(id) {
+async function load(id, athlete) {
     try {
-        const got = await rideSource.ride(id);
+        const got = await rideSource.ride(id, athlete);
         return got.ride ? ridePreview(got.ride.samples) : null;
     } catch(e) {
         return null;
@@ -27,15 +27,15 @@ async function load(id) {
 
 function next() {
     while(running < MAX_RUNNING && waiting.length) {
-        const {id, done} = waiting.shift();
+        const {id, athlete, done} = waiting.shift();
         running++;
-        load(id).then(p => { cache.set(id, p); done(p); }).finally(() => { running--; next(); });
+        load(id, athlete).then(p => { cache.set(id, p); done(p); }).finally(() => { running--; next(); });
     }
 }
 
-function preview(id) {
+function preview(id, athlete = null) {
     if(cache.has(id)) return Promise.resolve(cache.get(id));
-    return new Promise(done => { waiting.push({id, done}); next(); });
+    return new Promise(done => { waiting.push({id, athlete, done}); next(); });
 }
 
 const COLOR = {power: 'var(--accent)', altitude: 'var(--good)', heartRate: 'var(--hr, #e5484d)', speed: 'var(--good)'};
@@ -71,7 +71,7 @@ class RideThumb extends HTMLElement {
     }
     disconnectedCallback() { this.io?.disconnect(); }
     async fetch(id) {
-        const p = await preview(id);
+        const p = await preview(id, this.dataset.athlete || null);
         if(this.isConnected && this.dataset.id === id) this.show(p);
     }
     show(p) {

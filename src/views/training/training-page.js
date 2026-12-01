@@ -12,6 +12,7 @@ import { countable } from '../../training/merge.js';
 import { importFitFiles, importMessage } from '../../training/fit-import.js';
 import { currentModel } from '../../training/rider-model.js';
 import { coachView } from '../../coach/viewing.js';
+import { isCoach } from '../../coach/role.js';
 import '../coach-bar.js';
 import { api } from '../../account/api.js';
 import { riders } from '../../riders.js';
@@ -70,6 +71,7 @@ class TrainingPage extends HTMLElement {
         this.state = {ftp: 250, weight: 75, workouts: db.workouts ?? []};
         const head = `
             <header class="page-head">
+                <span class="page-head__rider" data-rider-slot></span>
                 <h1 class="page-head__title">${VIEWS[this.view].title}</h1>
                 ${this.view === 'plan' ? `<div class="segmented" role="group" aria-label="Plan">
                     <button type="button" class="segmented__opt" aria-pressed="true">Calendar</button>
@@ -251,8 +253,18 @@ class TrainingPage extends HTMLElement {
         this.commenter = !signedIn ? null : v ? (v.comment ? createCommenter({api, athleteId: v.athlete.id}) : null) : createCommenter({api});
         if(this.$dialog) this.$dialog.commenter = this.commenter;
         this.state.comments = this.commenter ? await this.commenter.list().catch(() => this.state.comments ?? []) : [];
+        const team = coachView.team();
+        this.toggleAttribute('data-team', !!team);
+        if(team) return this.refreshTeam(team);
         if(source) return this.refreshAthlete(source);
         this.athlete = null;
+        // a coach account has no training of its own: nothing to show until an athlete is chosen
+        if(isCoach()) {
+            this.state.summaries = []; this.state.plan = []; this.state.wellness = []; this.state.comments = [];
+            if(this.$empty) this.$empty.hidden = true;
+            this.push();
+            return;
+        }
         try {
             this.state.summaries = await history.summaries();
             this.state.plan = await history.planEntries();
@@ -277,6 +289,35 @@ class TrainingPage extends HTMLElement {
         showToast({text: `${row.count} new comment${row.count === 1 ? '' : 's'} from ${row.authors.join(', ')}: see the 💬 days on the calendar.`, tone: 'info', duration: 8000});
         await markCommentsRead(api, row.athleteId);
         xf.dispatch('shares:changed', Date.now());
+    }
+
+    // all athletes at once (a coach's team): the Feed mixes their rides, each
+    // tagged with its athlete; Plan and Progress ask for one athlete
+    async refreshTeam(team) {
+        this.athlete = null;
+        if(this.$empty) this.$empty.hidden = true;
+        if(this.view !== 'feed') {
+            this.$status.hidden = false;
+            this.$status.textContent = this.view === 'plan'
+                ? 'Choose one athlete above to see and plan their calendar.'
+                : 'Choose one athlete above to see their progress.';
+            return;
+        }
+        this.$status.hidden = true;
+        const tag = (list, a) => list.map(x => ({...x, athlete: {id: a.athlete.id, name: a.athlete.displayName || a.athlete.username}}));
+        const each = await Promise.all(team.map(async a => {
+            const [summaries, comments] = await Promise.all([
+                a.source.summaries().catch(() => []),
+                a.comment ? createCommenter({api, athleteId: a.athlete.id}).list().catch(() => []) : [],
+            ]);
+            return {summaries: tag(summaries, a), comments: tag(comments, a)};
+        }));
+        if(coachView.team()?.length !== team.length) return; // switched meanwhile
+        this.state.summaries = each.flatMap(e => e.summaries);
+        this.state.comments = each.flatMap(e => e.comments);
+        this.state.plan = [];
+        this.state.wellness = [];
+        this.push();
     }
 
     async refreshAthlete(source) {
