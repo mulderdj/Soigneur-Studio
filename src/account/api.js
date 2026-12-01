@@ -1,7 +1,9 @@
 // @ts-check
 //
 // Client for the self-hosted account server (server/app.js), served on the
-// same origin under /api.
+// same origin under /api. The Android app carries its own files, so there
+// the server's address comes from the build (SOIGNEUR_API_ORIGIN, e.g.
+// https://192.168.1.116:8443).
 //
 
 import { riders } from '../riders.js';
@@ -14,6 +16,9 @@ class ApiError extends Error {
     }
 }
 
+// @ts-ignore: set by vite.config.mjs
+const ORIGIN = String(typeof __SOIGNEUR_API_ORIGIN__ === 'string' ? __SOIGNEUR_API_ORIGIN__ : '').replace(/\/+$/, '');
+
 let availability; // Promise<{available, needsSetup, signup}> or {available: false, offline: true}
 
 // is an account server behind /api? (no server -> 404/502 from the static host)
@@ -22,7 +27,7 @@ function probe(force = false) {
     availability = (async () => {
         if(navigator.onLine === false) return {available: false, offline: true};
         try {
-            const res = await fetch('/api/setup', {headers: {Accept: 'application/json'}});
+            const res = await fetch(`${ORIGIN}/api/setup`, {headers: {Accept: 'application/json'}});
             if(!res.ok || !String(res.headers.get('content-type')).includes('json')) return {available: false};
             const s = await res.json();
             return {available: true, needsSetup: !!s.needsSetup, signup: !!s.signup};
@@ -48,7 +53,7 @@ function tokenOf(rider = riders.current()) {
 async function request(method, path, {body, token = tokenOf(), raw = false, athlete} = {}) {
     let res;
     try {
-        res = await fetch(`/api${path}`, {
+        res = await fetch(`${ORIGIN}/api${path}`, {
             method,
             headers: {
                 Accept: 'application/json',

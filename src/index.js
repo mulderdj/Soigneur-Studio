@@ -1,3 +1,4 @@
+import { isNativeApp } from './native-app.js';   // first: the Android app's Bluetooth
 import { xf } from './functions.js';
 import './db.js';
 import './views/views.js';
@@ -24,7 +25,7 @@ startVoiceCoach();
 const devServer = Boolean(import.meta.env?.DEV);
 
 function startServiceWorker() {
-    if(!('serviceWorker' in navigator)) return;
+    if(!('serviceWorker' in navigator) || isNativeApp()) return;   // the Android app carries its files
     if(devServer) {
         navigator.serviceWorker.getRegistrations?.()
             .then(regs => regs.forEach(r => r.unregister())).catch(() => {});
