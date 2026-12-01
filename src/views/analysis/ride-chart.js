@@ -7,6 +7,10 @@
 // Overlay toggle. Overview plots use a dynamic rolling mean on power that
 // automatically sharpens to raw 1-second detail when zoomed in.
 //
+// The X axis runs along time or, when the ride has distance, along km
+// (Time / Distance, remembered on this device). Climbs (analysis.climbs)
+// are marked with a band; work intervals are shaded.
+//
 //   el.data = {samples, analysis, ftp}
 //
 
@@ -26,6 +30,22 @@ const exact = s => {
     return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
 };
 const num = x => Number.isFinite(x);
+const X_KEY = 'ride-chart:x';
+const savedX = () => { try { return localStorage.getItem(X_KEY) === 'distance' ? 'distance' : 'time'; } catch(e) { return 'time'; } };
+const kmLabel = km => (km >= 100 ? `${Math.round(km)}` : km >= 10 ? `${Math.round(km * 10) / 10}` : `${Math.round(km * 100) / 100}`);
+
+// km along the ride for every sample: carried forward over gaps and pauses,
+// never going back; null when the ride has no distance to speak of
+function distanceAxis(samples) {
+    if(!samples.some(s => num(s.distance))) return null;
+    const first = samples.find(s => num(s.distance)).distance;
+    let last = first;
+    const xs = samples.map(s => {
+        if(num(s.distance) && s.distance >= last) last = s.distance;
+        return last / 1000;
+    });
+    return xs[xs.length - 1] - xs[0] >= 0.1 ? xs : null;
+}
 
 // Dynamic display smoothing window (seconds) based on visible X-axis span:
 // smooth overview when zoomed out, full 1 s raw detail when zoomed in.
@@ -60,7 +80,10 @@ class RideChart extends HTMLElement {
     connectedCallback() {
         if(!this.$plot) {
             this.split = true;
+            this.xMode = savedX();
             this.innerHTML = `<div class="rc-head"><div class="rc-chips" role="group" aria-label="Series"></div>
+                <div class="rc-xaxis" role="group" aria-label="Along" hidden>
+                    <button type="button" class="rc-chip" data-x="time" aria-label="Along time" title="Along time">Time</button><button type="button" class="rc-chip" data-x="distance" aria-label="Along distance" title="Along distance">km</button></div>
                 <button type="button" class="btn btn--secondary rc-reset" hidden>Reset zoom</button>
                 <button type="button" class="btn btn--icon rc-split" aria-label="Combine charts" title="Combine charts" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/></svg></button>
                 <button type="button" class="btn btn--icon rc-full" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
@@ -76,6 +99,14 @@ class RideChart extends HTMLElement {
             this.$tip = this.querySelector('.rc-tip');
             this.tooltip = new ChartTooltip(this.$tip, {owner: this});
             this.$chips.addEventListener('click', e => this.toggle(e));
+            this.$xaxis = this.querySelector('.rc-xaxis');
+            this.$xaxis.addEventListener('click', e => {
+                const b = e.target.closest('[data-x]');
+                if(!b || b.dataset.x === this.xMode) return;
+                this.xMode = b.dataset.x;
+                try { localStorage.setItem(X_KEY, this.xMode); } catch(err) {}
+                this.build();
+            });
         }
         // page-wide listeners live as long as the chart is on the page
         this.abort = new AbortController();
@@ -205,6 +236,7 @@ class RideChart extends HTMLElement {
             speed: token(this, '--zone-2', '#4c9aff'), alt: token(this, '--muted', '#8c98a8'),
             zones: [1, 2, 3, 4, 5, 6, 7].map(i => token(this, `--zone-${i}`)),
             shade: token(this, '--band', 'rgba(76,154,255,0.10)'), muted: token(this, '--muted'), line: token(this, '--line'),
+            climb: token(this, '--warn', '#e8a33a'),
         };
     }
 
@@ -215,11 +247,23 @@ class RideChart extends HTMLElement {
         return smoothSeries(series.raw, w);
     }
 
-    applySmoothing(spanSec) {
-        const win = smoothWindow(spanSec);
+    // the x value of a sample, and an x span in seconds (for the smoothing)
+    xAt(index) {
+        const xs = this._xs ?? [];
+        return xs[Math.max(0, Math.min(xs.length - 1, Math.round(index)))];
+    }
+
+    spanSeconds(min, max) {
+        if(this._xUnit !== 'km' || !this._fullX) return max - min;
+        const [a, b] = this._fullX, secs = this._times.length;
+        return b > a ? (max - min) / (b - a) * secs : secs;
+    }
+
+    applySmoothing(span) {
+        const win = smoothWindow(this.spanSeconds(0, span));
         if(win === this._smoothWin || !this.plots?.length) return;
         this._smoothWin = win;
-        const t = this._times;
+        const t = this._xs;
         for(const p of this.plots) {
             if(!p.series.some(s => s.smooth)) continue;
             const data = [t, ...p.series.map(s => this.valuesFor(s, win))];
@@ -275,9 +319,17 @@ class RideChart extends HTMLElement {
         };
 
         const times = this._times = samples.map(s => s.t);
-        const fullMin = times[0], fullMax = times[times.length - 1];
+        const dist = distanceAxis(samples);
+        this.$xaxis.hidden = !dist;
+        const byKm = !!dist && this.xMode === 'distance';
+        for(const b of this.$xaxis.querySelectorAll('[data-x]')) b.setAttribute('aria-pressed', String(b.dataset.x === (byKm ? 'distance' : 'time')));
+        const xs = this._xs = byKm ? dist : times;
+        this._dist = dist;
+        this._xUnit = byKm ? 'km' : 's';
+        const fullMin = xs[0], fullMax = xs[xs.length - 1];
         this._fullX = [fullMin, fullMax];
-        this._smoothWin = smoothWindow(fullMax - fullMin);
+        this._smoothWin = smoothWindow(times[times.length - 1] - times[0]);
+        const xTicks = byKm ? (u, ts) => ts.map(kmLabel) : (u, ts) => ts.map(clock);
         const syncKey = `rc-${++syncSeq}`;
 
         const paneSpecs = isSplit
@@ -333,7 +385,7 @@ class RideChart extends HTMLElement {
                 }))],
                 axes: [
                     spec.showX
-                        ? {...axis, size: 18, labelSize: 0, labelGap: 0, values: (u, ts) => ts.map(clock)}
+                        ? {...axis, size: 18, labelSize: 0, labelGap: 0, values: xTicks}
                         : {...axis, show: false, size: 0, labelSize: 0, labelGap: 0, grid: {show: true, stroke: c.line, width: 1}},
                     {...axis, scale: left.scale, size: leftSize, label: null, labelSize: 0, labelGap: 0, values: (u, ts) => ts.map(t => `${Math.round(t)}`)},
                     ...(right ? [{...axis, scale: right.scale, side: 1, size: rightSize, label: null, labelSize: 0, labelGap: 0, grid: {show: false}, values: (u, ts) => ts.map(t => `${Math.round(t)}`)}] : []),
@@ -345,7 +397,7 @@ class RideChart extends HTMLElement {
                     ...(paneSpecs.length > 1 ? {sync: {key: syncKey, setSeries: false}} : {}),
                 },
                 hooks: {
-                    drawClear: [u => this.shade(u, analysis.intervals, c)],
+                    drawClear: [u => this.shade(u, analysis.intervals, c, analysis.climbs)],
                     setCursor: [u => this.tip(u)],
                     setScale: [(u, key) => {
                         if(key !== 'x' || !this._fullX) return;
@@ -363,12 +415,13 @@ class RideChart extends HTMLElement {
                             }
                         }
                         if(this.$reset) {
-                            this.$reset.hidden = !(sx.min > this._fullX[0] + 1 || sx.max < this._fullX[1] - 1);
+                            const eps = this._xUnit === 'km' ? 0.01 : 1;
+                            this.$reset.hidden = !(sx.min > this._fullX[0] + eps || sx.max < this._fullX[1] - eps);
                         }
                     }],
                 },
             };
-            const data = [times, ...spec.series.map(s => this.valuesFor(s, this._smoothWin))];
+            const data = [xs, ...spec.series.map(s => this.valuesFor(s, this._smoothWin))];
             const plot = new U(opts, data, wrap);
             this.plots.push({id: spec.id, wrap, plot, series: spec.series});
             this.bindTouch(plot, touchDevice);
@@ -438,16 +491,29 @@ class RideChart extends HTMLElement {
         if(this.$reset) this.$reset.hidden = true;
     }
 
-    // the work intervals shaded
-    shade(u, intervals = [], c) {
+    // the work intervals shaded; climbs as a light band with a line on top
+    shade(u, intervals = [], c, climbs = []) {
         const ctx = u.ctx;
         if(!ctx || !u.bbox) return;
+        const span = (a, b) => {
+            const x0 = u.valToPos(this.xAt(a), 'x', true), x1 = u.valToPos(this.xAt(b), 'x', true);
+            return [x0, Math.max(1, x1 - x0)];
+        };
         ctx.save();
+        ctx.fillStyle = c.climb;
+        for(const cl of climbs ?? []) {
+            const [x, w] = span(cl.start, cl.end);
+            ctx.globalAlpha = 0.12;
+            ctx.fillRect(x, u.bbox.top, w, u.bbox.height);
+            ctx.globalAlpha = 0.9;
+            ctx.fillRect(x, u.bbox.top, w, Math.max(2, Math.round(3 * (devicePixelRatio || 1))));
+        }
+        ctx.globalAlpha = 1;
         ctx.fillStyle = c.shade;
         for(const iv of intervals) {
             if(iv.kind === 'rest' || iv.start === null) continue;
-            const x0 = u.valToPos(iv.start, 'x', true), x1 = u.valToPos(iv.end, 'x', true);
-            ctx.fillRect(x0, u.bbox.top, Math.max(1, x1 - x0), u.bbox.height);
+            const [x, w] = span(iv.start, iv.end);
+            ctx.fillRect(x, u.bbox.top, w, u.bbox.height);
         }
         ctx.restore();
     }
@@ -468,7 +534,8 @@ class RideChart extends HTMLElement {
                 return `<div><dt><i style="background:${esc(c[s.key])}"></i>${esc(s.label)}</dt><dd>${(s.digits ? v.toFixed(s.digits) : Math.round(v))} <small>${esc(s.unit)}</small></dd></div>`;
             });
         const win = this._smoothWin > 1 ? ` <small class="rc-tip__avg">${this._smoothWin}s avg</small>` : '';
-        const html = `<div class="rc-tip__title">${exact(this._times[i])}${win}</div>${rows.length ? `<dl>${rows.join('')}</dl>` : '<p>No data here (paused)</p>'}`;
+        const at = num(this._dist?.[i]) ? ` · ${this._dist[i].toFixed(1)} km` : '';
+        const html = `<div class="rc-tip__title">${exact(this._times[i])}${at}${win}</div>${rows.length ? `<dl>${rows.join('')}</dl>` : '<p>No data here (paused)</p>'}`;
         const over = u.over?.getBoundingClientRect() ?? this.$plot.getBoundingClientRect();
         // Anchor above the top visible pane so the tooltip never covers either track
         const topPane = this.plots?.find(p => !p.wrap.hidden)?.plot?.over?.getBoundingClientRect() ?? over;
@@ -499,8 +566,8 @@ class RideChart extends HTMLElement {
     zoomTo(start, end) {
         if(!this.plots?.length || !num(start) || !num(end)) return;
         const pad = Math.max(10, Math.round((end - start) * 0.1));
-        const min = Math.max(0, start - pad);
-        const max = end + pad;
+        const min = this.xAt(Math.max(0, start - pad));
+        const max = this.xAt(end + pad);
         this._syncingX = true;
         try {
             for(const p of this.plots) p.plot?.setScale('x', {min, max});
@@ -509,7 +576,8 @@ class RideChart extends HTMLElement {
             this._syncingX = false;
         }
         if(this.$reset && this._fullX) {
-            this.$reset.hidden = !(min > this._fullX[0] + 1 || max < this._fullX[1] - 1);
+            const eps = this._xUnit === 'km' ? 0.01 : 1;
+            this.$reset.hidden = !(min > this._fullX[0] + eps || max < this._fullX[1] - eps);
         }
         const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
         this.scrollIntoView?.({behavior: reduce ? 'instant' : 'smooth', block: 'nearest'});

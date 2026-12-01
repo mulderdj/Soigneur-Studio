@@ -365,6 +365,13 @@ function createSoigneur({api, today = localToday, cacheMs = CACHE_MS, now = () =
                 avg_hr_bpm: iv.stats.avgHr, max_hr_bpm: iv.stats.maxHr, avg_cadence_rpm: iv.stats.avgCadence,
                 on_target_pct: pct(iv.stats.onTarget), fade_pct: pct(iv.stats.fade), hr_drift_bpm: iv.stats.hrDrift,
             })),
+            climbs: (a.climbs ?? []).map(c => ({
+                climb: c.climb, category: c.category, start_s: c.start, duration_s: c.stats?.duration ?? null,
+                length_m: c.length, gain_m: c.gain, avg_grade_pct: c.avgGrade, max_grade_pct: c.maxGrade,
+                at_km: r1(c.startDistance / 1000), vam_m_per_h: c.vam, w_per_kg: c.wkg,
+                avg_power_w: c.stats?.avgPower ?? null, np_w: c.stats?.np ?? null, avg_hr_bpm: c.stats?.avgHr ?? null,
+                avg_cadence_rpm: c.stats?.avgCadence ?? null, fade_pct: pct(c.stats?.fade),
+            })),
             planned_vs_done: a.reps.map(x => ({rep: x.rep, target_w: x.target, done_w: x.done, diff_pct: x.diffPct, planned_s: x.planned, ridden_s: x.duration, status: x.status})),
             efforts: reps(a, ftp).map(x => ({n: x.n, start_s: x.start, duration_s: x.end - x.start, avg_power_w: x.power, target_w: x.target, avg_hr_bpm: x.hr, max_hr_bpm: x.maxHr})),
             hr_recovery_60s: hrRecovery(ride.samples, a, ftp, ride.pauses ?? []).map(x => ({effort: x.n, hr_at_end_bpm: x.hrEnd, hr_60s_later_bpm: x.hr60, drop_bpm: x.drop})),
