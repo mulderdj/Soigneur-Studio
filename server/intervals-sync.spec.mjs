@@ -460,6 +460,24 @@ test('imported .fit rides are stored per user', async () => {
     } finally { stop(); }
 });
 
+test('a ride stored by the m3 mapping gets its kind (subSport) without asking for its power curve again', async () => {
+    const {app, call, token, userId, fake, stop} = await setup();
+    try {
+        await connect(call, token);
+        const a = activity('a1', 3, {type: 'Ride', trainer: true});
+        fake.state.activities = [a];
+        const m3 = ['m3', a.start_date_local, a.moving_time, a.elapsed_time, a.icu_training_load, a.icu_weighted_avg_watts, a.name, a.type].join('|');
+        app.db.prepare('INSERT INTO external_rides (user_id, id, summary, day, fingerprint, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+            .run(userId, 'icu-a1', JSON.stringify({id: 'icu-a1', day: a.start_date_local.slice(0, 10), source: 'intervals', sport: 'cycling', best: {1200: 271}}),
+                 a.start_date_local.slice(0, 10), m3, 1);
+        await app.intervalsSync.run(userId);
+        assert.equal(fake.log.filter(l => l.path.endsWith('/power-curve')).length, 0);
+        const ride = (await call('GET', '/api/me/external-rides', {token})).json.rides.find(r => r.id === 'icu-a1');
+        assert.equal(ride.subSport, 'indoor');
+        assert.equal(ride.best[1200], 271);
+    } finally { stop(); }
+});
+
 test('rides stored by an older mapping are mapped again (live check)', async () => {
     const {app, call, token, userId, fake, stop} = await setup();
     try {

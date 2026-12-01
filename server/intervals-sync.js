@@ -180,10 +180,10 @@ function createIntervalsSync({db, options = {}}) {
 
     // what decides "unchanged"; MAPPING changes when toSummary maps more,
     // so rides stored before are listed and mapped again on the next sync
-    const MAPPING = 'm3'; // m2: heart rate (live check, 2026-11-23); m3: best power at 21 durations (rider model)
+    const MAPPING = 'm4'; // m2: heart rate (live check, 2026-11-23); m3: best power at 21 durations (rider model); m4: subSport, elevation gain
     function fingerprint(a) {
         return [MAPPING, a.start_date_local, a.moving_time, a.elapsed_time, a.icu_training_load,
-                a.icu_weighted_avg_watts, a.name, a.type].join('|');
+                a.icu_weighted_avg_watts, a.name, a.type, a.trainer === true ? 't' : ''].join('|');
     }
 
     async function syncActivities(userId, request) {
@@ -212,7 +212,12 @@ function createIntervalsSync({db, options = {}}) {
 
             let powerCurve = null;
             const hasPower = Number(a.icu_weighted_avg_watts) > 0 || Number(a.icu_average_watts) > 0 || a.device_watts === true;
-            if(sportOf(a.type) === 'cycling' && hasPower) {
+            // stored by an older mapping, same ride: its best efforts are kept, not asked for again
+            let keptBest = null;
+            if(stored?.summary && String(stored.fingerprint ?? '').split('|').slice(1, 7).join('|') === fp.split('|').slice(1, 7).join('|')) {
+                try { const b = JSON.parse(stored.summary).best; if(b && Object.values(b).some(v => v > 0)) keptBest = b; } catch(e) {}
+            }
+            if(sportOf(a.type) === 'cycling' && hasPower && !keptBest) {
                 try {
                     powerCurve = await request('GET', `/api/v1/activity/${encodeURIComponent(a.id)}/power-curve`);
                 } catch(e) {
@@ -222,6 +227,7 @@ function createIntervalsSync({db, options = {}}) {
             }
             const auukiRideId = q.upload.get(userId, String(a.id))?.activity_id ?? null;
             let summary = toSummary(a, {powerCurve, auukiRideId});
+            if(keptBest) summary = {...summary, best: keptBest};
             if(stored?.summary) {
                 try {
                     const prev = JSON.parse(stored.summary);

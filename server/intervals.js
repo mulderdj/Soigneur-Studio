@@ -24,6 +24,18 @@ function sportOf(type) {
     return k;
 }
 
+// the kind of ride or run (see garmin.js subSportOf): from the type, and
+// trainer (indoors) for a plain Ride or Run
+const SUB_TYPES = {VirtualRide: 'virtual', GravelRide: 'gravel', MountainBikeRide: 'mtb', TrackRide: 'track', EBikeRide: 'ebike',
+                   EMountainBikeRide: 'ebike', TrailRun: 'trail', VirtualRun: 'virtual'};
+function subSportOf(a) {
+    const type = String(a?.type ?? '');
+    if(SUB_TYPES[type]) return SUB_TYPES[type];
+    if(type === 'Ride') return a.trainer === true ? 'indoor' : 'road';
+    if(type === 'Run') return a.trainer === true ? 'treadmill' : 'road';
+    return null;
+}
+
 function isStub(a) {
     if(!a || typeof a.start_date_local !== 'string') return true;
     return !Number.isFinite(a.moving_time) && !Number.isFinite(a.elapsed_time);
@@ -84,6 +96,7 @@ function toSummary(a, {powerCurve = null, auukiRideId = null} = {}) {
         id:        `icu-${a.id}`,
         source:    'intervals',
         sport,
+        subSport:  subSportOf(a),
         start,
         day:       a.start_date_local.slice(0, 10),
         name:      a.name || a.type || 'Activity',
@@ -109,4 +122,4 @@ function toSummary(a, {powerCurve = null, auukiRideId = null} = {}) {
     };
 }
 
-module.exports = { sportOf, isStub, bestFromPowerCurve, zonesFromZoneTimes, toSummary, WINDOWS, SUMMARY_VERSION };
+module.exports = { sportOf, subSportOf, isStub, bestFromPowerCurve, zonesFromZoneTimes, toSummary, WINDOWS, SUMMARY_VERSION };

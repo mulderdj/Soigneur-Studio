@@ -40,26 +40,28 @@ const VIEWS = {
     progress: {page: 'progress', title: 'Progress'},
 };
 
-// Progress's cards by topic (chips); a card can be in more than one
+// Progress's cards by topic (chips); a card can be in more than one. Each
+// card also says which sports it covers (a tag after its title): cycling,
+// running, all sports, or nothing (health)
 const TOPICS = [
-    ['all', 'All'], ['fitness', 'Fitness'], ['power', 'Power'], ['running', 'Running'], ['health', 'Health'], ['plan', 'Plan'],
+    ['all', 'All'], ['cycling', 'Cycling'], ['running', 'Running'], ['load', 'Load'], ['health', 'Health'],
 ];
 const PROGRESS_CARDS = [
-    ['form', '<form-card class="card tp-form"></form-card>', 'fitness'],
-    ['volume', '<volume-card class="card"></volume-card>', 'fitness'],
-    ['ftp', '<ftp-card class="card"></ftp-card>', 'fitness power'],
-    ['zones', '<zones-card class="card"></zones-card>', 'fitness'],
-    ['curve', '<curve-card class="card"></curve-card>', 'power'],
-    ['model', '<model-card class="card"></model-card>', 'power'],
-    ['profile', '<profile-card class="card"></profile-card>', 'power'],
-    ['durability', '<durability-card class="card"></durability-card>', 'power'],
-    ['health', '<health-card class="card tp-health" hidden></health-card>', 'health'],
-    ['readiness-perf', '<readiness-perf-card class="card"></readiness-perf-card>', 'health'],
-    ['weight', '<weight-card class="card"></weight-card>', 'health power'],
-    ['running', '<running-card class="card"></running-card>', 'fitness running'],
-    ['efficiency', '<efficiency-card class="card"></efficiency-card>', 'health fitness'],
-    ['decoupling', '<decoupling-card class="card"></decoupling-card>', 'health fitness'],
-    ['compliance', '<compliance-card class="card"></compliance-card>', 'plan'],
+    ['form', '<form-card class="card tp-form"></form-card>', 'load', 'all'],
+    ['volume', '<volume-card class="card"></volume-card>', 'load cycling running', 'all'],
+    ['ftp', '<ftp-card class="card"></ftp-card>', 'cycling', 'cycling'],
+    ['zones', '<zones-card class="card"></zones-card>', 'cycling', 'cycling'],
+    ['curve', '<curve-card class="card"></curve-card>', 'cycling', 'cycling'],
+    ['model', '<model-card class="card"></model-card>', 'cycling', 'cycling'],
+    ['profile', '<profile-card class="card"></profile-card>', 'cycling', 'cycling'],
+    ['durability', '<durability-card class="card"></durability-card>', 'cycling', 'cycling'],
+    ['health', '<health-card class="card tp-health" hidden></health-card>', 'health', ''],
+    ['readiness-perf', '<readiness-perf-card class="card"></readiness-perf-card>', 'health cycling', 'cycling'],
+    ['weight', '<weight-card class="card"></weight-card>', 'health cycling', 'cycling'],
+    ['running', '<running-card class="card"></running-card>', 'running', 'running'],
+    ['efficiency', '<efficiency-card class="card"></efficiency-card>', 'cycling', 'cycling'],
+    ['decoupling', '<decoupling-card class="card"></decoupling-card>', 'cycling', 'cycling'],
+    ['compliance', '<compliance-card class="card"></compliance-card>', 'load', 'all'],
 ];
 
 // .fit files read once per visit, whichever view opens first
@@ -121,9 +123,10 @@ class TrainingPage extends HTMLElement {
                 <div class="training training--progress">${PROGRESS_CARDS.map(([, html]) => html).join('')}</div>`;
             const grid = this.querySelector('.training');
             const cards = {};
-            PROGRESS_CARDS.forEach(([id, , topics], i) => {
+            PROGRESS_CARDS.forEach(([id, , topics, sport], i) => {
                 const el = /** @type {HTMLElement} */ (grid.children[i]);
                 el.dataset.topics = topics;
+                if(sport) el.dataset.sport = sport;
                 cards[id] = el;
             });
             this.layout = new TrainingLayout({tools: this.querySelector('.tp-tools'), bar: this.querySelector('.tp-layout'), grid, cards});

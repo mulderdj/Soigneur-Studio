@@ -17,6 +17,7 @@ import { coachView } from '../../coach/viewing.js';
 import { riders } from '../../riders.js';
 import { isValidAvatar } from '../../avatar.js';
 import { esc, fmtDuration, fmtDay, fmtTss, sportLabelFor, loadTag, loadTitle } from './format.js';
+import { familyOf, subSportName } from '../../training/sports.js';
 
 const PAGE = 20;
 const NEXT = 3;
@@ -109,11 +110,11 @@ class ActivityFeed extends HTMLElement {
         if(list.length === 0) { this.innerHTML = ''; return; }
         this.innerHTML = `<h2 class="af-title">Activities</h2>
             <ol class="af-list">${list.map(r => {
-                const sport = sportLabelFor(r);
+                const sport = subSportName(r) || sportLabelFor(r);
                 const tag = loadTag(r.loadSource);
                 const notes = notesOf(r), n = notes.length, latest = notes.at(-1);
                 const who = rider(r);
-                return `<li class="card af-item" data-analyse="${esc(r.id)}"${r.athlete ? ` data-athlete="${esc(r.athlete.id)}"` : ''}>
+                return `<li class="card af-item" data-family="${familyOf(r)}" data-analyse="${esc(r.id)}"${r.athlete ? ` data-athlete="${esc(r.athlete.id)}"` : ''}>
                     <button type="button" class="af-main" data-analyse="${esc(r.id)}" aria-label="${esc(`${r.name ?? 'Activity'}, ${fmtDay(r.day, {weekday: 'long', day: 'numeric', month: 'long'})}: analyse`)}">
                         <span class="af-head">
                             <span class="af-avatar" aria-hidden="true">${who.avatar}</span>

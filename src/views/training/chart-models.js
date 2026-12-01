@@ -13,6 +13,8 @@ import { hrvRangeOn, sortedDays } from '../../training/wellness.js';
 import { weeklyVolume, zoneTotals, powerCurve, ftpEstimates, WINDOWS, SPORT_GROUPS } from '../../training/progress.js';
 import { cpTrend } from '../../training/rider-model.js';
 import { addDays } from '../../training/dates.js';
+import { familyOf, FAMILIES, FAMILY_NAMES, subSportName } from '../../training/sports.js';
+import { weekStart as weekStartOf } from '../../training/dates.js';
 import { ZONES } from '../../analytics.js';
 import { fmtDay, fmtDuration } from './format.js';
 
@@ -56,6 +58,22 @@ function formChart(data, colors = {}) {
     const rows = [...past, ...ahead.filter(r => r.day > (past.at(-1)?.day ?? ''))];
     const split = past.length - 1;
     const load = dailyTss(data.summaries ?? []);
+    // each day's load per sport, for the read-out
+    const bySport = new Map();
+    for(const s of data.summaries ?? []) {
+        if(s.hidden || !s.day || !(s.tss > 0)) continue;
+        const d = bySport.get(s.day) ?? {cycling: 0, running: 0, other: 0};
+        d[familyOf(s)] += s.tss;
+        bySport.set(s.day, d);
+    }
+    const sportSplit = day => {
+        const d = bySport.get(day);
+        if(!d) return '';
+        const parts = FAMILIES.filter(f => d[f] > 0);
+        // a day of cycling only needs no split
+        if(parts.length === 1 && parts[0] === 'cycling') return '';
+        return parts.length ? ` (${parts.map(f => `${FAMILY_NAMES[f].toLowerCase()} ${Math.round(d[f])}`).join(' · ')})` : '';
+    };
     const plans = new Map();
     for(const e of data.plan ?? []) {
         if(e.deleted || isGoalEvent(e) || planStatus(e, data.today) !== 'planned' || e.day <= data.today) continue;
@@ -95,7 +113,7 @@ function formChart(data, colors = {}) {
         const future = i > split;
         const dayLoad = load.get(r.day);
         const goalNotes = goalsByDay.get(r.day) ?? [];
-        const baseMore = future ? (plans.get(r.day) ?? []) : (dayLoad > 0 ? [`Load that day: ${Math.round(dayLoad)} TSS`] : []);
+        const baseMore = future ? (plans.get(r.day) ?? []) : (dayLoad > 0 ? [`Load that day: ${Math.round(dayLoad)} TSS${sportSplit(r.day)}`] : []);
         return {
             title: `${longDay(r.day)}${future ? ' · forecast' : ''}`,
             rows: [
@@ -215,11 +233,24 @@ function volumeChart(data, metric = 'hours', colors = {}, sport = 'all') {
         today: daySec(data.today),
         xFormat: (t) => shortDay(new Date(t * 1000).toISOString().slice(0, 10)),
     };
+    // the kinds of ride and run in each week, for the read-out
+    const kinds = new Map();
+    for(const s of data.summaries ?? []) {
+        if(s.hidden || !s.day) continue;
+        const name = subSportName(s);
+        if(!name) continue;
+        const wk = weekStartOf(s.day);
+        const m = kinds.get(wk) ?? new Map();
+        m.set(name, (m.get(name) ?? 0) + (Number(s.duration) || 0));
+        kinds.set(wk, m);
+    }
     const readout = (i) => {
         const w = weeks[i];
         if(!w) return null;
+        const k = [...(kinds.get(w.week) ?? new Map())].sort((a, b) => b[1] - a[1]);
         return {
             title: weekTitle(w.week),
+            more: k.length ? [k.map(([name, sec]) => `${name} ${fmtDuration(sec)}`).join(' · ')] : [],
             rows: [
                 ...SPORT_GROUPS.filter(g => w.sports[g].count > 0).map(g => ({label: SPORT_NAMES[g], color: colors[g],
                     value: `${fmtDuration(w.sports[g].hours * 3600)} · ${Math.round(w.sports[g].tss)} TSS`})),
@@ -227,7 +258,6 @@ function volumeChart(data, metric = 'hours', colors = {}, sport = 'all') {
                 {label: 'kJ (cycling)', value: String(Math.round(w.kj))},
                 {label: 'Activities', value: String(w.rides)},
             ],
-            more: [],
         };
     };
     return {model, readout};
@@ -298,9 +328,9 @@ function curveDelta(rec, ref, unit) {
     return `${sign}${fmt(diff)} ${u} (${sign}${Math.abs(pct).toFixed(1)} %)`;
 }
 
-function curveChart(data, unit = 'w', colors = {}, fit = null, compare = 'all') {
+function curveChart(data, unit = 'w', colors = {}, fit = null, compare = 'all', where = 'all') {
     const cfg = CURVE_MODES[compare] ?? CURVE_MODES.all;
-    const c = powerCurve(data.summaries ?? [], data.today, {recentDays: cfg.recentDays, compare, weight: data.weight});
+    const c = powerCurve(data.summaries ?? [], data.today, {recentDays: cfg.recentDays, compare, weight: data.weight, where});
     const refBests = c[cfg.refKey] ?? c.allTime;
     const key = unit === 'wkg' ? 'wkg' : 'watts';
     const val = (v) => (v === null || v === undefined ? null : key === 'wkg' ? Math.round(v * 100) / 100 : Math.round(v));
