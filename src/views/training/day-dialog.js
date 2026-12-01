@@ -290,6 +290,8 @@ class DayDialog extends HTMLElement {
         const ro = !!this.data.readOnly;
         // someone else's rides are never changed here, even with their plan open to change
         const ridesRo = ro || !!this.data.viewing;
+        // workouts are planned today or later, not on a day that's over
+        const canPlan = !ro && !(today && this.day < today);
         const by = e => e.plannedBy?.name ? ` <span class="badge badge-coach" title="Planned by ${esc(e.plannedBy.name)}">${esc(e.plannedBy.name)}</span>` : '';
         this.$dialog.innerHTML = `
             <div class="dd-head">
@@ -326,10 +328,10 @@ class DayDialog extends HTMLElement {
                     ${e.workout && !e.rideId && !this.data.viewing ? `<button type="button" class="btn btn--primary" data-ride="${esc(e.id)}">Ride this workout</button>` : ''}
                     <button type="button" class="btn btn--danger" data-remove="${esc(e.id)}">Remove</button>`}</li>`).join('')}</ul>` : ''}
             ${this.commentsHtml()}
-            ${ro ? '' : `<h3 class="dd-sub">Plan a workout</h3>
+            ${canPlan ? `<h3 class="dd-sub">Plan a workout</h3>
             <input type="search" class="input dd-search" placeholder="Search your workouts" aria-label="Search your workouts">
-            <ul class="dd-library"></ul>`}`;
-        if(!ro) this.renderLibrary('');
+            <ul class="dd-library"></ul>` : ''}`;
+        if(canPlan) this.renderLibrary('');
     }
 
     // the day's comment thread, when comments are on (sharing)
