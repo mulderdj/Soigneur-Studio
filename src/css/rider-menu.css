@@ -598,6 +598,10 @@ a.rm--sent:hover {
     font-size: var(--text-xs);
     color: var(--muted);
 }
+/* the date field keeps its own height (the key field's flex basis is a width) */
+.rm--svc-body .rm--garmin-expiry input {
+    flex: none;
+    font-family: inherit;
 }
 
 /* sharing */
