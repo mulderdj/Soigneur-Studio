@@ -24,8 +24,9 @@
         "test:server": "node --test server/app.spec.mjs server/connections.spec.mjs server/intervals.spec.mjs server/intervals-sync.spec.mjs server/garmin.spec.mjs server/garmin-sync.spec.mjs server/zip.spec.mjs server/ride-files.spec.mjs server/access-tokens.spec.mjs server/shares.spec.mjs server/coach-role.spec.mjs server/mcp/mcp.spec.mjs",
         "check:visual": "node test/visual/check.js",
         "desktop": "vite build && node electron/write-config.cjs && electron .",
-        "desktop:dist": "vite build && node electron/write-config.cjs && electron-builder --linux AppImage",
-        "desktop:win": "vite build && node electron/write-config.cjs && electron-builder --win --x64"
+        "desktop:dist": "vite build && node electron/write-config.cjs && electron-builder --linux AppImage --publish never",
+        "desktop:win": "vite build && node electron/write-config.cjs && electron-builder --win --x64 --publish never",
+        "release": "node scripts/release.mjs"
     },
     "devDependencies": {
         "@babel/core": "^7.29.7",
@@ -63,7 +64,7 @@
         "appId": "app.soigneur.studio",
         "productName": "Soigneur Studio",
         "directories": {
-            "output": "release"
+            "output": "release/.builder"
         },
         "files": [
             "dist/**",
@@ -90,12 +91,14 @@
                 "entry": {
                     "StartupWMClass": "soigneur-studio"
                 }
-            }
+            },
+            "artifactName": "soigneur-studio-${version}-linux-x86_64.${ext}"
         },
         "rpm": {
             "depends": [
                 "bluez"
-            ]
+            ],
+            "artifactName": "soigneur-studio-${version}-linux-x86_64.${ext}"
         },
         "win": {
             "target": [
@@ -103,11 +106,13 @@
                 "zip"
             ],
             "icon": "src/images/logo/logo-512.png",
-            "executableName": "Soigneur Studio"
+            "executableName": "Soigneur Studio",
+            "artifactName": "soigneur-studio-${version}-windows-x64.${ext}"
         },
         "portable": {
-            "artifactName": "Soigneur Studio ${version} portable.${ext}"
-        }
+            "artifactName": "soigneur-studio-${version}-windows-x64-portable.${ext}"
+        },
+        "publish": null
     },
     "desktopName": "soigneur-studio.desktop",
     "author": "Soigneur Studio"

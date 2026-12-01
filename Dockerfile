@@ -6,6 +6,13 @@
 # Browsers only allow those APIs on https:// or http://localhost, which is
 # why Caddy also serves HTTPS.
 
+# the standalone server's front (docker-compose.server.yml): Caddy with
+# HTTPS for /api and the root certificate, no app files
+FROM caddy:2-alpine AS server
+COPY Caddyfile /etc/caddy/Caddyfile
+ENV SOIGNEUR_SITE=server
+EXPOSE 8080 8443
+
 FROM node:22-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -15,7 +22,9 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 
-FROM caddy:2-alpine
+# server + web app (the default target)
+FROM caddy:2-alpine AS web
 COPY Caddyfile /etc/caddy/Caddyfile
+ENV SOIGNEUR_SITE=app
 COPY --from=build /app/dist /srv
 EXPOSE 8080 8443

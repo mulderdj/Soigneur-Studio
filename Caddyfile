@@ -77,6 +77,19 @@
 	}
 }
 
+# The standalone server (docker-compose.server.yml): the account server and
+# the root certificate, no app files; the Android and desktop apps carry their own
+(server) {
+	import security_headers
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+	import root_cert
+	handle {
+		respond "Soigneur Studio server. Open it with the Soigneur Studio app (Settings > Server)." 404
+	}
+}
+
 # Plain HTTP: full app only on localhost (secure context for Bluetooth/ANT+).
 # Non-localhost LAN requests can only fetch the public root CA certificate;
 # everything else redirects to HTTPS so credentials and API keys never travel
@@ -85,7 +98,7 @@
 	import root_cert
 	@localhost host localhost 127.0.0.1 [::1]
 	handle @localhost {
-		import app
+		import {$SOIGNEUR_SITE:app}
 	}
 	handle {
 		redir https://{$SOIGNEUR_HOST:localhost}:8443{uri} 308
@@ -110,5 +123,5 @@
 		}
 	}
 	header Strict-Transport-Security "max-age=31536000"
-	import app
+	import {$SOIGNEUR_SITE:app}
 }
