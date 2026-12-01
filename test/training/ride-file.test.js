@@ -37,3 +37,30 @@ describe('a ride\'s file for the ride page', () => {
         expect(await history.rideFile('garmin-1')).toMatchObject({reason: 'no-account'});
     });
 });
+
+describe('runs read once for the running progress cards', () => {
+    test('recent unread runs are fetched; read, old, ridden and gone ones are not; a 404 isn\'t asked again', async () => {
+        const run = (id, day, extra = {}) => idb.put('externalRides', {id, sport: 'running', day, start: Date.parse(day), name: id, ...extra});
+        await run('garmin-new', '2026-11-20');
+        await run('garmin-done', '2026-11-21', {runAnalysed: 2});
+        await run('garmin-old', '2025-01-01');
+        await run('icu-gone', '2026-11-22');
+        await idb.put('externalRides', {id: 'garmin-ride', sport: 'cycling', day: '2026-11-22'});
+        const calls = [];
+        history.connect({linked: () => true, api: {raw: async path => {
+            calls.push(path);
+            if(path.includes('icu-gone')) throw new ApiError(404, 'Ride not found.', 'not-found');
+            const b = fitBytes(3); return {arrayBuffer: async () => b.buffer};
+        }}});
+        const seen = [];
+        const out = await history.backfillRuns({today: '2026-12-01', onProgress: p => seen.push(p)});
+        expect(calls.sort()).toEqual(['/me/rides/garmin-new/file', '/me/rides/icu-gone/file']);
+        expect(out).toEqual({read: 1, failed: 1});
+        expect(seen.at(-1)).toEqual({done: 2, total: 2});
+        expect((await idb.get('externalRides', 'garmin-new')).runAnalysed).toBe(2);
+        expect((await idb.get('externalRides', 'icu-gone')).runUnreadable).toBe(true);
+        calls.length = 0;
+        await history.backfillRuns({today: '2026-12-01'});
+        expect(calls).toEqual([]);
+    });
+});

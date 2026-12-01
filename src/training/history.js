@@ -21,7 +21,7 @@ import { idb } from '../storage/idb.js';
 import { uuid } from '../storage/uuid.js';
 import { rideSummary, SUMMARY_VERSION } from './summary.js';
 import { fitToSamples, readRide } from './fit-records.js';
-import { analyseRun, bestEfforts, isRunSport } from '../analysis/run.js';
+import { analyseRun, bestEfforts, isRunSport, EFFORT_DISTANCES } from '../analysis/run.js';
 import { matchRide } from './plan.js';
 import { isGoalEvent, normalizeGoalEvent, goalEventsFromPlan } from './season.js';
 import { mergeRides } from './merge.js';
@@ -457,20 +457,58 @@ const needsSteps = (e) => e.origin === 'intervals' && e.zwo && e.workout && !(e.
 
 // a run read once: its normalized graded pace (for rTSS), grade-adjusted
 // speed, climbing and best times over 1, 5, 10 km and the half marathon
-async function enrichRunFromFit(existing, view) {
-    if(existing.runAnalysed) return;
+// 1: NGP, GAP speed, best efforts; 2: best GAP speeds over durations, more
+// effort distances, pace:HR decoupling (the running progress cards)
+const RUN_VERSION = 2;
+
+async function enrichRunFromFit(existing, view, {notify = true} = {}) {
+    if((existing.runAnalysed ?? 0) >= RUN_VERSION) return;
     const read = readRide(view);
     const run = read.samples.length ? analyseRun(read.samples, {pauses: read.pauses ?? []}) : null;
     const next = {
-        ...existing, runAnalysed: 1,
+        ...existing, runAnalysed: RUN_VERSION,
         ...(run ? {
             ngp: Math.round(run.ngp * 1000) / 1000, gapSpeed: Math.round(run.gapSpeed * 1000) / 1000,
+            movingSeconds: run.movingSeconds,
             elevationGain: Number.isFinite(existing.elevationGain) ? existing.elevationGain : run.gain,
-            bestEfforts: bestEfforts(read.samples),
+            bestEfforts: bestEfforts(read.samples, EFFORT_DISTANCES),
+            bestGap: run.bestGap,
+            runDecoupling: run.decoupling,
         } : {}),
     };
     await idb.put(EXTERNAL, next);
-    changed();
+    if(notify) changed();
+}
+
+// runs from the last `days` days whose file hasn't been read for the
+// running progress cards yet: read now, one at a time, through the account
+// server (which fetches them from Garmin or intervals.icu). Never throws.
+async function backfillRuns({today = new Date().toISOString().slice(0, 10), days = 365, onProgress = () => {}} = {}) {
+    if(!remote.linked() || !remote.api) return {read: 0, failed: 0};
+    const from = new Date(Date.parse(today) - days * 86400000).toISOString().slice(0, 10);
+    const todo = (await externalRides()).filter(r => /^(garmin|icu)-/.test(r.id) && isRunSport(r.sport) &&
+        (r.runAnalysed ?? 0) < RUN_VERSION && !r.runUnreadable && String(r.day ?? '') >= from);
+    let done = 0, read = 0, failed = 0;
+    onProgress({done, total: todo.length});
+    for(const r of todo) {
+        try {
+            const res = await remote.api.raw(`/me/rides/${encodeURIComponent(r.id)}/file`);
+            const view = new DataView(await res.arrayBuffer());
+            const existing = await idb.get(EXTERNAL, r.id);
+            if(existing && !existing.deleted) await enrichRunFromFit(existing, view, {notify: false});
+            read++;
+        } catch(e) {
+            failed++;
+            // a file the server refuses (gone at the source) isn't asked for again
+            if(e?.status === 404) {
+                try { const existing = await idb.get(EXTERNAL, r.id); if(existing) await idb.put(EXTERNAL, {...existing, runUnreadable: true}); } catch(_) {}
+            }
+        }
+        done++;
+        onProgress({done, total: todo.length});
+    }
+    if(read > 0) changed();
+    return {read, failed};
 }
 
 async function enrichExternalFromFit(id, view) {
@@ -706,6 +744,7 @@ const history = Object.freeze({
     saveSummary,
     summaryFor,
     backfill,
+    backfillRuns,
     recordRide,
     planEntries,
     goalEvents,
