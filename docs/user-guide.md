@@ -246,7 +246,7 @@ Below them are your rides, newest first. Each card shows:
 
 Tap a card to open the [ride analysis](#7-ride-analysis). On a wide screen the preview sits next to the text and more of the latest note is shown.
 
-**Import .fit files** at the top adds rides from files, several at a time. Files already in the app are skipped. Use it for rides that intervals.icu can't hand over, such as rides that came from Strava.
+**Import .fit files** (the upload icon next to the gear on Feed) adds rides from files, several at a time. Files already in the app are skipped. Use it for rides that intervals.icu can't hand over, such as rides that came from Strava.
 
 ### Plan
 
