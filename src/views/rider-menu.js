@@ -608,7 +608,7 @@ class RiderMenu extends HTMLElement {
                         <small>${r.account ? `Account @${esc(r.account.username)}${r.account.token ? '' : ', signed out'}` : 'This device only'}</small>
                     </span>
                     <span class="rm--actions">
-                        ${r.current ? '<span class="rm--tag badge">Riding now</span>' :
+                        ${r.current ? '<span class="rm--tag badge">Active</span>' :
                           `<button type="button" class="btn rm--btn" data-act="switch" data-id="${esc(r.id)}">Switch</button>`}
                         <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="rename" data-id="${esc(r.id)}">Rename</button>
                         ${!r.current && r.id !== riders.DEFAULT_ID ?

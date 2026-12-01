@@ -18,14 +18,14 @@ const rides = [
 
 describe('weekly volume', () => {
     test('per week, oldest first, ending this week', () => {
-        expect(weeklyVolume(rides, today, 3)).toEqual([
+        expect(weeklyVolume(rides, today, 3)).toMatchObject([
             {week: '2026-11-09', rides: 0, hours: 0,   tss: 0,   kj: 0},
             {week: '2026-11-16', rides: 3, hours: 3.5, tss: 160, kj: 1900},
             {week: '2026-11-23', rides: 2, hours: 1.5, tss: 100, kj: 1100},
         ]);
     });
     test('this week against the same days of last week', () => {
-        expect(weekCompare(rides, today)).toEqual({
+        expect(weekCompare(rides, today)).toMatchObject({
             current:  {rides: 2, hours: 1.5, tss: 100, kj: 1100},
             previous: {rides: 2, hours: 2.5, tss: 90,  kj: 1100},
         });
@@ -100,6 +100,17 @@ describe('other sports', () => {
         expect(week.hours).toBeCloseTo(without.hours + 2);
         expect(week.tss).toBe(without.tss + 80);
         expect(weekCompare(withRun, today).current.tss).toBe(weekCompare(rides, today).current.tss + 80);
+    });
+
+    test('the week is split by sport, and kJ counts cycling only', () => {
+        const walk = {...ride('2026-11-24', 1800, 10, 0, z(), best()), id: 'walk', sport: 'walk'};
+        const runWithPower = {...run, kj: 900};
+        const week = weeklyVolume([...rides, runWithPower, walk], today, 1)[0];
+        expect(week.sports.running).toEqual({count: 1, hours: 2, tss: 80});
+        expect(week.sports.other).toEqual({count: 1, hours: 0.5, tss: 10});
+        expect(week.sports.cycling).toEqual({count: 2, hours: 1.5, tss: 100});
+        expect(week.rides).toBe(4);
+        expect(week.kj).toBe(1100);                        // the run's 900 kJ of running power left out
     });
 
     test('but not to zones, power curve or FTP estimates', () => {

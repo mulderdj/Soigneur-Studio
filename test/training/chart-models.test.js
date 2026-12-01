@@ -138,12 +138,24 @@ describe('weekly volume and time in zones', () => {
     test('volume: bars of the chosen metric over 52 weeks, opening on 12', () => {
         const {model} = volumeChart(data, 'hours', {accent: '#00f'});
         expect(model.x).toHaveLength(52);
-        expect(model.series).toHaveLength(1);
+        expect(model.series.map(s => s.label)).toEqual(['Other', 'Running', 'Cycling']);   // stacked, the top first
         expect(model.series[0].kind).toBe('bars');
         expect(model.series[0].values.at(-1)).toBeCloseTo(2.5);
+        expect(volumeChart(data, 'hours', {}, 'running').model.series.map(s => s.label)).toEqual(['Running']);
+        expect(volumeChart(data, 'kj', {}).model.series.map(s => s.label)).toEqual(['Cycling']);
         expect(model.ranges.map(x => x[0])).toEqual(['12w', '1y']);
         expect(model.defaultRange).toBe('12w');
         expect(volumeChart(data, 'tss', {}).model.series[0].values.at(-1)).toBe(100);
+    });
+
+    test('volume: a run stacks on the rides; one sport shows only its own', () => {
+        const withRun = {...data, summaries: [...data.summaries, {...r('2026-11-24', 1, 70, 900, [0, 0, 0, 0, 0, 0, 0]), sport: 'run'}]};
+        const {model} = volumeChart(withRun, 'hours', {});
+        const [, running, cycling] = model.series;
+        expect(cycling.values.at(-1)).toBeCloseTo(2.5);
+        expect(running.values.at(-1)).toBeCloseTo(3.5);         // cycling + running
+        expect(volumeChart(withRun, 'hours', {}, 'running').model.series[0].values.at(-1)).toBeCloseTo(1);
+        expect(volumeChart(withRun, 'kj', {}).model.series[0].values.at(-1)).toBe(1100);
     });
 
     test('volume read-out: the week, hours, TSS, kJ and rides; no day to open', () => {
@@ -151,7 +163,7 @@ describe('weekly volume and time in zones', () => {
         const o = readout(model.x.length - 1);
         expect(o.title).toMatch(/23/);
         expect(o.title).toMatch(/29/);
-        expect(o.rows.map(x => [x.label, x.value])).toEqual([['Hours', '2:30'], ['TSS', '100'], ['kJ', '1100'], ['Rides', '2']]);
+        expect(o.rows.map(x => [x.label, x.value])).toEqual([['Cycling', '2:30 · 100 TSS'], ['Total', '2:30 · 100 TSS'], ['kJ (cycling)', '1100'], ['Activities', '2']]);
         expect(o.day).toBeUndefined();
     });
 

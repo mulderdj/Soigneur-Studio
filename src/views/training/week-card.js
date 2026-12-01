@@ -42,10 +42,10 @@ class WeekCard extends HTMLElement {
         this.innerHTML = `
             <h2 class="card__title">This week</h2>
             <dl class="wc-grid">
-                <div><dt>Rides</dt><dd>${c.rides}</dd>${delta(c.rides, p.rides)}</div>
+                <div><dt>Activities</dt><dd>${c.rides}</dd>${delta(c.rides, p.rides)}</div>
                 <div><dt>Hours</dt><dd>${fmtHours(c.hours)}</dd>${delta(c.hours, p.hours, fmtHours)}</div>
                 <div><dt>TSS</dt><dd>${Math.round(c.tss)}</dd>${delta(c.tss, p.tss)}</div>
-                <div><dt>kJ</dt><dd>${Math.round(c.kj)}</dd>${delta(c.kj, p.kj)}</div>
+                <div><dt>kJ</dt><dd>${Math.round(c.kj)}</dd>${delta(c.kj, p.kj)}<small class="wc-note">cycling</small></div>
             </dl>${notes}`;
     }
 }

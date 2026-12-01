@@ -52,11 +52,36 @@ class ToggleCard extends UPlotCard {
     }
 }
 
+const VOLUME_SPORTS = [['all', 'All'], ['cycling', 'Cycling'], ['running', 'Running'], ['other', 'Other']];
+
+// hours or TSS per sport (stacked for All) and kJ, which is cycling only
 class VolumeCard extends ToggleCard {
     get title() { return 'Weekly volume'; }
     get defaultOption() { return 'hours'; }
     get options() { return [['hours', 'Hours'], ['tss', 'TSS'], ['kj', 'kJ']]; }
-    chart() { return volumeChart(this.data, this.option, {accent: token(this, '--accent')}); }
+    sportColors() {
+        return {accent: token(this, '--accent'), cycling: token(this, '--accent'), running: token(this, '--good'), other: token(this, '--muted')};
+    }
+    head() {
+        this.option = this.option ?? this.defaultOption;
+        this.sport = this.sport ?? 'all';
+        const sportSeg = this.option === 'kj' ? '' : `<div class="segmented" role="group" aria-label="Sport">${VOLUME_SPORTS.map(([k, label]) =>
+            `<button type="button" class="segmented__opt" data-sport="${k}" aria-pressed="${k === this.sport}">${label}</button>`).join('')}</div>`;
+        return `<h2 class="card__title">${this.title}</h2><div class="mc-toggles">${sportSeg}${segmented(this.title, this.options, this.option)}</div>`;
+    }
+    onHeadClick(e) {
+        const sp = e.target.closest('[data-sport]');
+        if(sp) { this.sport = sp.dataset.sport; this.rebuild(); return; }
+        super.onHeadClick(e);
+    }
+    foot() {
+        if(this.option === 'kj') return '<p class="card__note">kJ is the work done on the pedals, so only cycling counts.</p>';
+        if(this.sport !== 'all') return '';
+        const c = this.sportColors();
+        return `<p class="card__note pc-legend">${VOLUME_SPORTS.slice(1).map(([k, label]) =>
+            `<span class="pc-key" style="background:${esc(c[k])}"></span> ${label}`).join(' ')}</p>`;
+    }
+    chart() { return volumeChart(this.data, this.option, this.sportColors(), this.option === 'kj' ? 'cycling' : this.sport ?? 'all'); }
 }
 
 const CURVE_LEGEND = {

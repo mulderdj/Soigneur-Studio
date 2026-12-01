@@ -453,7 +453,8 @@ function createSoigneur({api, today = localToday, cacheMs = CACHE_MS, now = () =
             .filter(w => w.pct !== null)
             .map(w => ({week_of: w.week, watts: w.watts, fresh_90d_w: w.fresh, retained_pct: w.pct, ride: w.from?.name ?? null, day: w.from?.day ?? null}));
         const cmp = weekCompare(list, t);
-        const vol = v => ({rides: v.rides, hours: r1(v.hours), tss: r0(v.tss), kj: r0(v.kj)});
+        const vol = v => ({activities: v.rides, hours: r1(v.hours), tss: r0(v.tss), cycling_kj: r0(v.kj),
+            by_sport: Object.fromEntries(Object.entries(v.sports).map(([g, x]) => [g, {activities: x.count, hours: r1(x.hours), tss: r0(x.tss)}]))});
         return {
             today: t,
             weekly_volume: weeklyVolume(list, t, weeks).map(w => ({week_of: w.week, ...vol(w)})),
