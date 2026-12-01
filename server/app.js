@@ -5,7 +5,7 @@
 // node:http + node:sqlite (Node 22.13+) + node:crypto.
 //
 // All routes live under /api and are served from the same origin as the app
-// (Caddy or the Parcel dev server proxies /api here), so no CORS is needed.
+// (Caddy or the Vite dev server proxies /api here), so no CORS is needed.
 //
 
 'use strict';

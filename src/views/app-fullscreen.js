@@ -5,7 +5,7 @@
 // bar while keeping Android's status/notification bar visible).
 // On desktop, enters browser Fullscreen API while keeping the ride controls bar.
 // Every change is announced as `app:fullscreen` (detail: true/false); the
-// Android app hides its system bars on it (native-app.js).
+// Android app hides its system bars on it (src/platform/android/index.js).
 //
 
 const ICON_ENTER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';

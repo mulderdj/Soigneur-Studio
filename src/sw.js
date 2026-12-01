@@ -1,7 +1,7 @@
 //
 // Service worker: the app works without a connection.
 //
-// - install: caches every file of this build (Parcel's manifest) under a
+// - install: caches every file of this build (the manifest vite.config.mjs writes) under a
 //   cache named after the build's version
 // - the page (navigations): network first, the cached page when the server
 //   doesn't answer within NAV_TIMEOUT (so online you always get the newest
