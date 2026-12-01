@@ -81,10 +81,16 @@ const TRAINING_CARDS = [
     {id: 'compliance',     name: 'Plan compliance',     sizes: CARD, size: 'narrow'},
     {id: 'durability',     name: 'Durability',          sizes: CARD, size: 'full'},
     {id: 'weight',         name: 'Weight & W/kg',       sizes: CARD, size: 'narrow'},
+    {id: 'running',        name: 'Running',             sizes: CARD, size: 'wide'},
+    {id: 'run-fitness',    name: 'Running fitness',     sizes: CARD, size: 'wide'},
+    {id: 'pace-curve',     name: 'Pace curve',          sizes: CARD, size: 'narrow'},
+    {id: 'run-efficiency', name: 'Running efficiency',  sizes: CARD, size: 'wide'},
+    {id: 'run-load',       name: 'Running load',        sizes: CARD, size: 'narrow'},
 ];
 
 // cards an update adds that a saved layout should show (not hide): at their default place
-const ADDED_VISIBLE = new Set(['readiness', 'model', 'profile', 'efficiency', 'readiness-perf', 'decoupling', 'compliance', 'durability', 'weight']);
+const ADDED_VISIBLE = new Set(['readiness', 'model', 'profile', 'efficiency', 'readiness-perf', 'decoupling', 'compliance', 'durability', 'weight',
+    'running', 'run-fitness', 'pace-curve', 'run-efficiency', 'run-load']);
 
 const RIDE_BY_ID = new Map(RIDE_TILES.map(t => [t.id, t]));
 const CARD_BY_ID = new Map(TRAINING_CARDS.map(c => [c.id, c]));

@@ -16,6 +16,7 @@ import { plannedTss, planStatus } from '../../src/training/plan.js';
 import { isGoalEvent, normalizeGoalEvent, goalEventsFromPlan, weeklyPhases, eventTypeLabel } from '../../src/training/season.js';
 import { weeklyVolume, weekCompare, powerCurve, ftpEstimates } from '../../src/training/progress.js';
 import { readiness } from '../../src/training/readiness.js';
+import * as runProgress from '../../src/training/run-progress.js';
 import { currentModel, powerProfile, meanMaximal } from '../../src/training/rider-model.js';
 import { hrvRangeOn, hrvState, restingTrend, sortedDays } from '../../src/training/wellness.js';
 import { localDay, today as localToday, addDays, daysBetween, weekStart } from '../../src/training/dates.js';
@@ -477,6 +478,42 @@ function createSoigneur({api, today = localToday, cacheMs = CACHE_MS, now = () =
                 after_3000_kj: {best_5min: durFor(3000, 300), best_20min: durFor(3000, 1200)},
             },
             zones: 'easy = Z1–Z2, middle = Z3–Z5, hard = Z6–Z7 (power zones from FTP).',
+            running: runningProgress(list, t, weeks),
+        };
+    }
+
+    // running progress from run summaries (pace-curve fields only where the
+    // app has read the run's file; here mostly pace, heart rate and load)
+    function runningProgress(list, t, weeks) {
+        const since = addDays(t, -7 * weeks);
+        const vd = runProgress.vdotTrend(list, t, {weeks});
+        const latest = [...vd.points].reverse().find(p => p.vdot !== null)?.vdot ?? null;
+        const shape = runProgress.marathonShape(list, t, latest);
+        const eff = runProgress.efficiencyTrend(list).filter(p => p.day >= since);
+        const load = runProgress.runLoad(list, t, 7 * weeks).filter((r, i, a) => i === a.length - 1 || i % 7 === 6);
+        const sp = runProgress.spikes(list, t, 7 * weeks);
+        const cs = runProgress.csTrend(list, t, {weeks}).filter(w => w.cs !== null);
+        return {
+            vdot: {
+                explain: 'Jack Daniels VDOT per week: each run\'s pace against its average heart rate (as % of the year\'s max heart rate), duration-weighted over 30 days, corrected by the best all-out run; best_effort = fastest effort (≥ 1 mile) of the 90 days before, as VDOT.',
+                max_hr_bpm: vd.hrMax, correction: vd.factor,
+                weeks: vd.points.map(p => ({week_of: p.week, vdot: p.vdot, best_effort: p.effort ? {vdot: p.effort.vdot, metres: p.effort.metres, time_s: p.effort.seconds, day: p.effort.day} : null})),
+            },
+            race_predictions: runProgress.predictions(latest, shape?.shape ?? null).map(p => ({race: p.label, time_s: p.seconds, trained_for_it_pct: p.ready === null ? null : Math.round(p.ready * 100)})),
+            marathon_shape: shape ? {pct: Math.round(shape.shape * 100), weekly_km_26w: shape.weeklyKm, weekly_km_target: shape.weeklyTarget, long_runs_pct: Math.round(shape.long * 100), long_run_target_km: shape.longTarget,
+                explain: 'After Runalyze: 2/3 weekly km over 26 weeks against VDOT^1.135, 1/3 long runs (> 13 km, last 70 days); 100 % = trained for a marathon, 42.5 % half, 17 % 10 km.'} : null,
+            critical_speed: cs.map(w => ({week_of: w.week, pace_s_per_km: w.pace, d_prime_m: w.dprime})),
+            efficiency: {
+                explain: 'ef = grade-adjusted speed (m/min) ÷ average heart rate; score_pct = heart rate the runs of the 42 days before predict for this pace ÷ actual (> 100 = easier than usual).',
+                runs: eff.map(p => ({day: p.day, name: p.name, ef: p.ef, score_pct: p.score, rolling_28_days_score_pct: p.scoreRolling})),
+            },
+            load: load.map(r => ({day: r.day, run_fitness: r.ctl, run_fatigue: r.atl})),
+            distance_spikes: {
+                explain: 'Runs more than 10 % longer than the longest run of the 30 days before (Nielsen et al., BJSM: more overuse injuries).',
+                runs: sp.runs.filter(r => r.spike).map(r => ({day: r.day, name: r.name, km: r.km, longest_30d_km: r.longest, pct: r.pct})),
+                longest_30d_km: sp.longest30, within_10_pct_km: sp.cap,
+            },
+            consistency: runProgress.consistency(list, t, weeks),
         };
     }
 

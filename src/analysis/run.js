@@ -25,6 +25,10 @@ const ROLL = 30;
 const SPLIT = 1000;
 const LAST_SPLIT_MIN = 100;
 const DECOUPLING_MIN = 30 * 60;
+// durations (s) for a run's best grade-adjusted speeds: the pace curve and critical speed
+const RUN_DURATIONS = [60, 120, 180, 300, 420, 600, 720, 900, 1200, 1800, 2700, 3600, 5400, 7200];
+// distances (m) for best efforts kept with a run
+const EFFORT_DISTANCES = [400, 1000, 1609, 3000, 5000, 10000, 21097, 42195];
 
 const num = x => typeof x === 'number' && Number.isFinite(x);
 const mean = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
@@ -141,6 +145,7 @@ function analyseRun(samples = [], {pauses = [], thresholdSpeed = null} = {}) {
         avgHr: round(mean(hrs)), maxHr: hrs.length ? Math.max(...hrs) : null,
         avgPower: powers.length ? round(mean(powers)) : null,
         dynamics, decoupling,
+        bestGap: bestMeans(gapSpeeds),
         splits: splitsOf(samples, {speed, gap, grade, moving}),
         series: {speed, gap, grade},
     };
@@ -174,6 +179,21 @@ function splitsOf(samples, {speed, gap, grade, moving}) {
     const lastDistance = [...samples].reverse().find(s => num(s.distance))?.distance ?? from;
     if(lastDistance - from >= LAST_SPLIT_MIN && acc.seconds > 0) splits.push(closeSplit(acc, splits.length + 1, lastDistance - from, samples.length));
     return splits;
+}
+
+// the best mean of `values` (moving GAP speeds, m/s) over each duration;
+// {seconds: m/s}, durations longer than the run left out
+function bestMeans(values = [], durations = RUN_DURATIONS) {
+    const prefix = new Float64Array(values.length + 1);
+    for(let i = 0; i < values.length; i++) prefix[i + 1] = prefix[i] + (num(values[i]) ? values[i] : 0);
+    const out = {};
+    for(const d of durations) {
+        if(values.length < d) continue;
+        let best = 0;
+        for(let i = d; i <= values.length; i++) { const s = prefix[i] - prefix[i - d]; if(s > best) best = s; }
+        if(best > 0) out[d] = round(best / d, 3);
+    }
+    return out;
 }
 
 function newSplit(start) {
@@ -215,4 +235,4 @@ function bestEfforts(samples = [], distances = [1000, 5000, 10000, 21097]) {
     return out;
 }
 
-export { analyseRun, bestEfforts, gapFactor, paceOf, fmtPace, isRunSport, isOnFoot };
+export { analyseRun, bestEfforts, bestMeans, gapFactor, paceOf, fmtPace, isRunSport, isOnFoot, RUN_DURATIONS, EFFORT_DISTANCES };
