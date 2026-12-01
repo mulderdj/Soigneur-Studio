@@ -98,22 +98,33 @@ class CurveCard extends ToggleCard {
         this.option = this.option ?? this.defaultOption;
         this.compare = this.compare ?? 'all';
         const unitSeg = segmented(this.title, this.options, this.option);
+        this.where = this.where ?? 'all';
         const cmpSeg = `<div class="segmented" role="group" aria-label="Compare">${[['all', 'All time'], ['90d', '90 days'], ['prior', 'Prior season']].map(([k, label]) =>
             `<button type="button" class="segmented__opt" data-compare="${k}" aria-pressed="${k === this.compare}">${label}</button>`).join('')}</div>`;
-        return `<h2 class="card__title">${this.title}</h2><div class="mc-toggles">${cmpSeg}${unitSeg}</div>`;
+        // indoor (virtual and trainer rides) and outdoor power, apart or together
+        const whereSeg = `<div class="segmented" role="group" aria-label="Where">${[['all', 'All rides'], ['outdoor', 'Outdoor'], ['indoor', 'Indoor']].map(([k, label]) =>
+            `<button type="button" class="segmented__opt" data-where="${k}" aria-pressed="${k === this.where}">${label}</button>`).join('')}</div>`;
+        return `<h2 class="card__title">${this.title}</h2><div class="mc-toggles">${cmpSeg}${unitSeg}${whereSeg}</div>`;
     }
     onHeadClick(e) {
         const cmp = e.target.closest('[data-compare]');
         if(cmp) { this.compare = cmp.dataset.compare; this.rebuild(); return; }
+        const wh = e.target.closest('[data-where]');
+        if(wh) { this.where = wh.dataset.where; this.rebuild(); return; }
         super.onHeadClick(e);
     }
     foot() {
         const [rec, ref] = CURVE_LEGEND[this.compare ?? 'all'] ?? CURVE_LEGEND.all;
+        const model = modelFit?.ok && (this.where ?? 'all') === 'all';
+        const where = this.where === 'indoor' ? '<p class="card__note">Indoor: virtual rides and rides on a trainer, including those recorded in Soigneur.</p>'
+            : this.where === 'outdoor' ? '<p class="card__note">Outdoor: every ride not marked virtual or indoor.</p>' : '';
         return `<p class="card__note pc-legend"><span class="pc-key pc-key--recent"></span> ${rec} <span class="pc-key pc-key--all"></span> ${ref}${
-            modelFit?.ok ? ' <span class="pc-key pc-key--model"></span> Model' : ''}</p>`;
+            model ? ' <span class="pc-key pc-key--model"></span> Model' : ''}</p>${where}`;
     }
     chart() {
-        return curveChart(this.data, this.option, {accent: token(this, '--accent'), muted: token(this, '--muted'), model: token(this, '--good')}, modelFit, this.compare ?? 'all');
+        const where = this.where ?? 'all';
+        return curveChart(this.data, this.option, {accent: token(this, '--accent'), muted: token(this, '--muted'), model: token(this, '--good')},
+            where === 'all' ? modelFit : null, this.compare ?? 'all', where);
     }
 }
 

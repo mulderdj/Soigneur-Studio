@@ -6,6 +6,7 @@
 //
 
 import { addDays, weekStart } from './dates.js';
+import { paceComparable } from './sports.js';
 
 const isRun = s => !s.hidden && /run/.test(String(s.sport ?? ''));
 const DISTANCES = [[1000, '1 km'], [5000, '5 km'], [10000, '10 km'], [21097, 'Half marathon']];
@@ -43,7 +44,8 @@ function bestRuns(summaries = [], {today, days = 90}) {
     return DISTANCES.map(([metres, label]) => {
         let recent = null, ever = null;
         for(const s of summaries) {
-            const t = isRun(s) ? s.bestEfforts?.[metres] : null;
+            // road and track runs only: trail, treadmill and virtual pace don't compare
+            const t = isRun(s) && paceComparable(s) ? s.bestEfforts?.[metres] : null;
             if(!(t > 0)) continue;
             const entry = {seconds: t, day: s.day, id: s.id, name: s.name};
             if(!ever || t < ever.seconds) ever = entry;

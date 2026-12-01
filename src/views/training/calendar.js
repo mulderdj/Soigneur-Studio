@@ -12,6 +12,7 @@ import { planStatus, plannedTss, isGoalEvent } from '../../training/plan.js';
 import { goalEventsFromPlan, eventTypeLabel, phaseForWeek } from '../../training/season.js';
 import { currentLayout, isPhone } from '../layout.js';
 import { esc, fmtDuration, fmtDay, fmtMonth, fmtTss, sportLabelFor, loadTag, loadTitle } from './format.js';
+import { familyOf, subSportName } from '../../training/sports.js';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -111,10 +112,10 @@ class TrainingCalendar extends HTMLElement {
                     </li>`;
         }).join('');
         const rideHtml = rides.filter(r => !matched.has(r.id)).map(r => {
-            const sport = sportLabelFor(r);
+            const sport = subSportName(r) || sportLabelFor(r);
             const load = loadTag(r.loadSource);
             return `
-                    <li class="cal-item cal-ride">
+                    <li class="cal-item cal-ride" data-family="${familyOf(r)}">
                         <span class="cal-item__name">${esc(r.name)}</span>
                         <span class="cal-item__meta">${sport ? `<span class="badge cal-sport">${esc(sport)}</span> ` : ''}${load ? `<span class="badge cal-load" title="${esc(loadTitle(r.loadSource))}">${load}</span> ` : ''}${fmtDuration(r.duration)} · ${fmtTss(r.tss)} TSS</span>
                     </li>`;

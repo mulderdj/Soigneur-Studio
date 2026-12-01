@@ -10,6 +10,7 @@
 import { xf } from '../../functions.js';
 import { analyseRide } from '../../analysis/ride.js';
 import { analyseRun, isRunSport, fmtPace } from '../../analysis/run.js';
+import { subSportName } from '../../training/sports.js';
 import { esc, fmtDuration, fmtDay, sportLabel } from '../training/format.js';
 import { openRide, rideFromHash } from './open-ride.js';
 import { confirmAction } from '../confirm.js';
@@ -187,7 +188,7 @@ class RidePage extends HTMLElement {
                 <div class="rp-titles">
                     <h1 class="rp-title">${esc(s.name ?? 'Ride')}</h1>
                     <p class="rp-sub">${esc(fmtDay(s.day, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}))}${when ? ` · ${esc(when)}` : ''}
-                        · ${esc(sportLabel(s.sport) || 'Ride')} <span class="badge rp-source">${esc(sourceOf(s))}</span></p>
+                        · ${esc(subSportName(s) || sportLabel(s.sport) || 'Ride')} <span class="badge rp-source">${esc(sourceOf(s))}</span></p>
                 </div>
                 <button type="button" class="btn btn--icon btn--danger rp-delete" data-rp-delete aria-label="Delete ride" title="Delete ride">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" fill="currentColor" stroke="none"/></svg>

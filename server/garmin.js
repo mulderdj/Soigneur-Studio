@@ -43,13 +43,31 @@ function sportOf(typeKey) {
     return k;
 }
 
+// the kind of ride or run (subSport): road, gravel, mtb, cx, track, virtual,
+// indoor, ebike for cycling; road, trail, track, treadmill, virtual for
+// running; null when Garmin's type says no more than the sport
+/** @type {Array<[RegExp, string]>} */
+const SUB = [
+    [/virtual_ride|zwift/, 'virtual'], [/indoor_cycling|indoor_hand|spin/, 'indoor'], [/gravel/, 'gravel'],
+    [/mountain|downhill|enduro_mtb|bmx/, 'mtb'], [/cyclocross/, 'cx'], [/track_cycling/, 'track'], [/e_bike/, 'ebike'],
+    [/road_biking/, 'road'],
+    [/trail_running|ultra_run/, 'trail'], [/treadmill|indoor_running/, 'treadmill'], [/track_running/, 'track'],
+    [/virtual_run/, 'virtual'], [/street_running|^running$/, 'road'],
+];
+function subSportOf(typeKey) {
+    const k = String(typeKey ?? '').toLowerCase();
+    return SUB.find(([re]) => re.test(k))?.[1] ?? null;
+}
+
 function toSummary(a) {
     if(!a || typeof a !== 'object') return null;
     const id = a.activityId ?? a.activityID ?? a.id;
     const day = dayOf(a.startTimeLocal) ?? dayOf(a.startTimeGMT);
     if(id == null || !day) return null;
 
-    const sport = sportOf(a.activityType?.typeKey ?? a.activityTypeDTO?.typeKey ?? a.activityType);
+    const typeKey = a.activityType?.typeKey ?? a.activityTypeDTO?.typeKey ?? a.activityType;
+    const sport = sportOf(typeKey);
+    const subSport = sport === 'cycling' || sport === 'run' ? subSportOf(typeKey) : null;
     const duration = Math.round(first(a.movingDuration, a.duration, a.elapsedDuration) ?? 0);
     const cycling = sport === 'cycling';
     const avgPower = cycling ? first(a.avgPower, a.averagePower) : null;
@@ -67,6 +85,7 @@ function toSummary(a) {
         id: `garmin-${id}`,
         source: 'garmin',
         sport,
+        subSport,
         start,
         day,
         name: typeof a.activityName === 'string' && a.activityName.trim() ? a.activityName : 'Activity',
@@ -154,4 +173,4 @@ function thresholdsFrom(zones) {
     return {cycling: of('CYCLING') ?? def, running: of('RUNNING') ?? def};
 }
 
-module.exports = { sportOf, toSummary, wellnessFrom, thresholdsFrom, utcMs, WINDOW_DAYS };
+module.exports = { sportOf, subSportOf, toSummary, wellnessFrom, thresholdsFrom, utcMs, WINDOW_DAYS };

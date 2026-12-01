@@ -276,12 +276,14 @@ Planned workouts show as planned, done (planned against actual TSS) or missed.
 
 ### Progress
 
-Progress shows your long-term trends as cards. Use the chips at the top (*All*, *Fitness*, *Power*, *Health*, *Plan*) to filter them. **Edit layout** lets you move, resize, add or remove cards.
+Progress shows your long-term trends as cards. Use the chips at the top (*All*, *Cycling*, *Running*, *Load*, *Health*) to filter them. Each card carries a coloured tag saying what it covers: *Cycling* (blue), *Running* (green) or *All sports* (grey). The same colours mark activities on the Feed and the calendar. **Edit layout** lets you move, resize, add or remove cards.
+
+**Kinds of rides and runs.** Soigneur keeps the kind of each activity from Garmin and intervals.icu (road, gravel, mountain bike, cyclo-cross, track, virtual or indoor ride; road, trail, track, treadmill or virtual run) and shows it on the Feed, the calendar and the activity page. Rides recorded in Soigneur are indoor rides. Models and load treat all rides as cycling and all runs as running (your CP, FTP and thresholds don't change with the bike), but where the kind changes what can be compared, it is used: the power curve can show *All rides*, *Outdoor* or *Indoor*, and running best times and the threshold-pace estimate leave trail, treadmill and virtual runs out (their pace doesn't compare with road pace).
 
 | Card | What it shows |
 |---|---|
-| **Form** | Fitness (42 days), fatigue (7 days) and form over 3 months, a year or all your history, plus a 4-week forecast from your plan |
-| **Weekly volume** | Hours, TSS or kJ per week |
+| **Form** | Fitness (42 days), fatigue (7 days) and form over 3 months, a year or all your history, plus a 4-week forecast from your plan. All sports count; the read-out splits a day's load by sport |
+| **Weekly volume** | Hours or TSS per week for all sports (stacked: cycling, running, other) or one sport, and kJ (cycling). The read-out lists the kinds of activity that week |
 | **FTP trend** | FTP estimated from your best 20 and 60 minutes, with an *Update FTP* button when it is more than 5 % off |
 | **Time in zones** | Per week or month |
 | **Power curve** | Your best power from 1 s to 2 h for a chosen period (for example 90 days or the previous one), with an all-time-best line, in W or W/kg |

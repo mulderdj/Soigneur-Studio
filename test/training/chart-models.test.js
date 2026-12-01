@@ -35,6 +35,10 @@ describe('form chart', () => {
         expect(r.rows.map(x => x.label)).toEqual(['Fitness', 'Fatigue', 'Form']);
         expect(r.rows[2].note).toMatch(/fresh|neutral|building|tired|transition|optimal/i);
         expect(r.more).toEqual(['Load that day: 80 TSS']);
+        // a day with a run too: the load per sport
+        const mixed = formChart({...data, summaries: [...data.summaries, {id: 'run', day: data.summaries[0].day, sport: 'run', tss: 30, duration: 2400}]}, {});
+        const m = mixed.readout(mixed.model.x.indexOf(Date.parse('2026-11-20T12:00:00Z') / 1000));
+        expect(m.more[0]).toMatch(/\(cycling \d+ · running 30\)/);
         expect(r.day).toBe('2026-11-20');
     });
 

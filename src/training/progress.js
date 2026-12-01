@@ -6,6 +6,7 @@
 
 import { addDays, daysBetween, weekStart, monthStart } from './dates.js';
 import { isCycling } from './merge.js';
+import { isWhere } from './sports.js';
 
 // volume counts every sport, split into cycling, running and other; kJ
 // (pedal work) only cycling; power curve, FTP and zones only cycling
@@ -105,8 +106,9 @@ function envelope(b) {
     return b;
 }
 
-function powerCurve(all, today, {recentDays = RECENT_DAYS, compare = 'all', weight = null} = {}) {
-    const summaries = all.filter(isCycling);
+// where: 'all', 'indoor' (virtual and trainer rides) or 'outdoor'
+function powerCurve(all, today, {recentDays = RECENT_DAYS, compare = 'all', weight = null, where = 'all'} = {}) {
+    const summaries = all.filter(s => isCycling(s) && isWhere(s, where));
     const seasonStart = `${String(today).slice(0, 4)}-01-01`;
     const recent = envelope(bests(between(summaries, addDays(today, -(recentDays - 1)), today), weight));
     const allTime = envelope(bests(summaries.filter(s => s.day <= today), weight));

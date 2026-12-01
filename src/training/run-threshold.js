@@ -9,6 +9,8 @@
 // heart rate no more than EXTRAPOLATE bpm above the hardest run.
 //
 
+import { paceComparable } from './sports.js';
+
 const DAYS = 120;
 const MIN_RUNS = 5;
 const MIN_R2 = 0.3;
@@ -28,7 +30,7 @@ function estimateThresholdPace(summaries = [], {lthr, today}) {
     const from = Date.parse(today) - DAYS * 86400000;
     const pts = [];
     for(const s of summaries) {
-        if(s.hidden || !/run/.test(String(s.sport ?? '')) || !(Date.parse(s.day) >= from)) continue;
+        if(s.hidden || !/run/.test(String(s.sport ?? '')) || !paceComparable(s) || !(Date.parse(s.day) >= from)) continue;
         if(!(s.duration >= MIN_SECONDS) || !(s.avgHr > 0)) continue;
         let speed = num(s.gapSpeed) && s.gapSpeed > 0 ? s.gapSpeed : null;
         if(speed === null && s.distance > 0) {

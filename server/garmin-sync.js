@@ -23,7 +23,7 @@ const HEALTH_OVERLAP_DAYS = 3;
 const ACTIVITY_FIRST_DAYS = 1461;   // 4 years
 const ACTIVITY_OVERLAP_DAYS = 7;
 // stored with each ride; when toSummary maps more, rides stored before are listed again
-const MAPPING = 'g1';     // g1: best power at 21 durations (rider model)
+const MAPPING = 'g2';     // g1: best power at 21 durations (rider model); g2: subSport, elevation gain
 const PAGE = 100;
 const MAX_RATE_LIMITS = 3;
 const RENEW_BEFORE_S = 3600;
