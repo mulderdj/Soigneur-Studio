@@ -515,3 +515,5 @@ ride-cards {
     gap: var(--space-2);
 }
 .rn-form .btn { justify-self: end; }
+/* wider or narrower, never taller or shorter */
+.rn-form textarea { resize: horizontal; max-width: 100%; }
