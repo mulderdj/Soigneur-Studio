@@ -46,6 +46,9 @@ This guide is for people who work on Soigneur Studio's code. It explains how the
                                  AI app ── stdio ── server/mcp/index.mjs
 ```
 
+![The Ride page: tiles from tiles.js, the live chart and the workout graph](img/ride-desktop.png)
+*The Ride page: tiles from tiles.js, the live chart and the workout graph*
+
 - **Frontend.** Plain JavaScript (ES modules, partly `// @ts-check`) with custom elements. There is no framework. Charts use [uPlot](https://github.com/leeoniya/uPlot). Vite 8 (rolldown) builds it.
 - **Account server.** A Node 22 HTTP server with a small router of its own and `node:sqlite`. It has no runtime npm dependencies (`server/Dockerfile` copies only `*.js`).
 - **MCP server.** A stdio server (`@modelcontextprotocol/sdk`, `zod`) that talks to the account server over its REST API using an access token.
@@ -260,6 +263,12 @@ On save, `models.js` encodes the ride with `localActivity.encode()` (`src/fit/lo
    - `interval-table.js`: compact rows with an accordion; `openAt(index)`; emits `interval-zoom`.
    - `ride-insights.js` and `ride-cards.js`.
 
+![ride-chart.js: power with the workout target, heart rate and W′bal](img/analysis-chart.png)
+*ride-chart.js: power with the workout target, heart rate and W′bal*
+
+![interval-table.js: compact rows, one opened](img/analysis-intervals.png)
+*interval-table.js: compact rows, one opened*
+
 ## 10. Layouts, tiles and pages
 
 `src/layout/tiles.js` declares:
@@ -274,6 +283,9 @@ On save, `models.js` encodes the ride with `localActivity.encode()` (`src/fit/lo
 - `layouts:saved`, which pushes the profile to the account.
 
 Each page saves only its own section. A layout that arrives from the account while an edit is open waits until the edit ends. The editor is `views/layout-editor.js`.
+
+![Edit layout (training-layout.js) on the Progress page](img/progress-edit.png)
+*Edit layout (training-layout.js) on the Progress page*
 
 Ride indicators (`views/ride-indicator.js`) are zone bars and gauges with a `category` (`power`, `power3s`, `hr`, `cadence`, `speed`, `wbal`, `grade`), each subscribed to its own `db:*` event.
 
@@ -403,6 +415,9 @@ See [section 13](#13-authentication-tokens-and-sharing).
   - `add_ride_comment` (either scope);
   - `plan_workout`, `move_planned`, `remove_planned`, `set_goal_event`, `remove_goal_event`, `propose_plan` and `apply_plan` (`plan` scope only).
 - **Prompts:** `ride_debrief`, `weekly_review`, `training_plan`.
+
+![An AI note saved through add_ride_comment, shown by ride-notes.js](img/analysis-notes.png)
+*An AI note saved through add_ride_comment, shown by ride-notes.js*
 
 The `.dockerignore` must keep `server/mcp/plan.js` and `server/mcp/zwo.js`, because the frontend build imports them. There's more in [mcp-coach.md](mcp-coach.md).
 

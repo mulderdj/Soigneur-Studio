@@ -49,6 +49,12 @@ Click the **rider pill** (top left) to open the rider menu. It has these parts:
 - **Your rides.** Every ride on your account. You can download the `.fit`, see the upload status per service, and use *Send to Strava / intervals.icu / Garmin*.
 - **Users** (admins only). Create accounts, reset passwords, change roles, and disable or delete accounts.
 
+![The rider menu: profile](img/rider-profile.png)
+*The rider menu: profile*
+
+![The Account tab: sync and connected services](img/rider-account.png)
+*The Account tab: sync and connected services*
+
 **Your numbers.** Set your FTP, weight and W′ in the rider menu. FTP drives the power zones, targets and training load. Soigneur never changes your FTP by itself; it only offers an update when your rides show a clearly different value.
 
 ## 3. Connecting sensors
@@ -75,6 +81,9 @@ The Ride page is what you look at while riding.
 - **Other tiles.** A grid with heart rate, cadence, speed, time, load and more (see the [tile list](#tiles) below).
 - **Bottom bar.** The ride controls, plus the pages: Ride, Feed, Plan and Progress. The ⚙ button opens Settings.
 
+![The Ride page during a workout, on a desktop](img/ride-desktop.png)
+*The Ride page during a workout, on a desktop*
+
 ### Control modes
 
 | Mode | What the trainer does | Key |
@@ -94,6 +103,9 @@ Use the ↑ / ↓ keys or the on-screen buttons to change the target.
 ### Screens
 
 Swipe between Ride screens (or use the dots, or ← →). Three screens come ready-made:
+
+![The Big numbers screen](img/ride-big-numbers.png)
+*The Big numbers screen*
 
 - **Ride:** power, target and the main tiles.
 - **Big numbers:** a few large tiles.
@@ -123,6 +135,9 @@ Swipe between Ride screens (or use the dots, or ← →). Three screens come rea
   - *Time in zone*.
   - *Best efforts*.
   - *Anaerobic reserve*: live W′bal, time until W′ runs out, and matches burned.
+
+![The Ride page on a phone](img/ride-phone.png)
+*The Ride page on a phone*
 
 ### Fuelling
 
@@ -196,6 +211,9 @@ Click **Load workouts** and pick one or more files:
 
 If a file can't be read, it is listed in an error message and the other files still load. Imported workouts sync to your account.
 
+![Plan → Library: the workout library and file loader](img/library-desktop.png)
+*Plan → Library: the workout library and file loader*
+
 ## 6. Feed, Plan and Progress
 
 Three pages in the bottom bar show your training: **Feed**, **Plan** and **Progress**. The ⚙ button in each page header opens Settings.
@@ -214,6 +232,12 @@ Below them are your rides, newest first. Each card shows:
 - **Notes:** the latest note, if there is one, and how many notes it has (💬).
 - **A preview:** the route map with the power line over it, or the height profile when there is no power.
 - **A zone bar** across the bottom.
+
+![The Feed on a desktop: readiness, next up and your rides](img/feed-desktop.png)
+*The Feed on a desktop: readiness, next up and your rides*
+
+![The Feed on a phone](img/feed-phone.png)
+*The Feed on a phone*
 
 Tap a card to open the [ride analysis](#7-ride-analysis). On a wide screen the preview sits next to the text and more of the latest note is shown.
 
@@ -237,6 +261,12 @@ Tap a day in the calendar to:
 
 Planned workouts show as planned, done (planned against actual TSS) or missed.
 
+![Plan → Calendar](img/plan-desktop.png)
+*Plan → Calendar*
+
+![A day in the calendar](walkthrough/img/day-dialog.png)
+*A day: its rides, plan and comments*
+
 **Riding the plan.** On a day with a planned workout, the Ride page selects that workout when the app opens. It won't replace a workout you picked yourself that day, and it never changes the workout during a ride. A saved ride is matched to that day's plan.
 
 ### Progress
@@ -258,6 +288,15 @@ Progress shows your long-term trends as cards. Use the chips at the top (*All*, 
 | **Weight & W/kg** | Weight and power-to-weight over time |
 | **Aerobic efficiency**, **Aerobic decoupling** | How your aerobic engine develops |
 | **Plan compliance** | Planned against done |
+
+![The Progress page](img/progress-desktop.png)
+*The Progress page*
+
+![The power curve with the all-time-best line](img/progress-curve.png)
+*The power curve with the all-time-best line*
+
+![Edit layout on the Progress page](img/progress-edit.png)
+*Edit layout on the Progress page*
 
 Hover over or touch a chart to see the values and the ride behind them. Drag to zoom, and click a day to open it. The Form and Health charts share one cursor.
 
@@ -283,6 +322,12 @@ Open any ride (from Soigneur, Garmin, intervals.icu or an imported `.fit`) from 
 - **Intervals.** One compact line per interval: time, average against target, and a status (*On target*, *Cut short*, *Skipped*, …). Tap a line for its details: NP, % of FTP, difference from target, time on target, fade, heart rate, HR drift and cadence. Tap the magnifier to zoom the chart to that interval. Recoveries are hidden until you tap *Show recoveries*. Without a workout, Soigneur finds the intervals from your power, or uses your laps.
 - **Insights and cards.** Decoupling, efficiency, W′bal with each match, durability, best efforts and time in zones.
 
+![Ride analysis: header, facts and the whole ride](img/analysis-desktop.png)
+*Ride analysis: header, facts and the whole ride*
+
+![The compact interval table, one interval opened](img/analysis-intervals.png)
+*The compact interval table, one interval opened*
+
 **Which workout is compared?** The workout stored in the ride's own `.fit` file wins. Otherwise Soigneur uses the plan entry linked to the ride, or the library workout with the same id or name. This keeps the target line right even if you stopped the workout early.
 
 ## 8. Notes and comments
@@ -291,6 +336,9 @@ Every ride has a **Notes & analysis** card. You need an account to use it.
 
 - **Who writes.** The athlete, their coaches (if the share allows comments), and an AI (through [AI access](#11-ai-coach)). Each note shows a badge: *Athlete*, *Coach* or *AI*.
 - **Writing.** Notes can be up to 4000 characters. You can delete your own notes; AI notes on your rides count as yours.
+![Notes & analysis: a note from the athlete and an analysis written by an AI](img/analysis-notes.png)
+*Notes & analysis: a note from the athlete and an analysis written by an AI*
+
 - **Day comments.** Comments written on the day (in the day dialog) appear below the ride's notes, marked *on the day*.
 - **Visibility.** All notes are visible to everyone who can see the ride. There are no private notes.
 - **Feed and unread.** The feed card shows the latest note. Unread comments, including AI notes, show as a badge on the coach bar.
@@ -306,6 +354,9 @@ In the rider menu under **Sharing**:
 
   You can change these ticks or remove the share at any time.
 - **Training shared with you.** Accept or decline invites, or leave a share.
+
+![Sharing in the rider menu](img/rider-sharing.png)
+*Sharing in the rider menu*
 
 **For coaches.** Once someone shares with you, the Feed, Plan and Progress pages show a **coach bar** with *Me* and one chip per athlete. While you view an athlete, a banner shows whose data it is and what the share allows. The feed, calendar, ride analysis and notes then show that athlete's data.
 
@@ -371,6 +422,9 @@ You can remove a key at any time. Full details, including all tools and privacy 
 | **Ride & Trainer** | Sound volume, Power Match, Fuelling Reminder (off / 15 / 20 / 30 min), Auto Start, Auto Pause, simulation, voice coach (chattiness, tone, voice), threshold heart rate per sport |
 | **Appearance** | Theme (dark, light), palette (default or Material You), map style, units (metric or imperial) |
 | **About** | Version and licence |
+
+![Settings](img/settings-desktop.png)
+*Settings*
 
 ## 13. Phones, tablets and TV
 
