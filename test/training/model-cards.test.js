@@ -53,7 +53,7 @@ describe('the CP and W′ card', () => {
         expect(modelSettings.get().mode).toBe('auto');
         changed(model());
         expect(el.querySelector('[data-mc="use"]')).toBeNull();
-        expect(el.querySelector('[data-mode="auto"]').getAttribute('aria-pressed')).toBe('true');
+        expect(el.querySelector('[data-mode="auto"]').selected).toBe(true);
     });
     test('no fit: what is missing', () => {
         const el = mount('model-card');
@@ -125,7 +125,7 @@ describe('the power profile card', () => {
         changed(model());
         el.querySelector('[data-table="women"]').click();
         expect(modelSettings.get().table).toBe('women');
-        expect(el.querySelector('[data-table="women"]').getAttribute('aria-pressed')).toBe('true');
+        expect(el.querySelector('[data-table="women"]').selected).toBe(true);
     });
     test('no weight: where to set it', () => {
         const el = mount('profile-card', {weight: null});

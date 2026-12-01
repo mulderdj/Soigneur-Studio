@@ -198,11 +198,14 @@ class RiderMenu extends HTMLElement {
 
         api.probe().then(s => { this.server = s; this.renderPill(); });
         // back online: ask the server again, so the Account tab shows the account
-        window.addEventListener('online', () => api.probe(true).then(s => {
+        // ...and after Settings -> Server points the app at another server
+        const reprobe = () => api.probe(true).then(s => {
             this.server = s;
             this.renderPill();
             if(this.$dialog.open) this.render();
-        }), signal);
+        });
+        window.addEventListener('online', reprobe, signal);
+        window.addEventListener('account:server-changed', reprobe, signal);
         this.renderPill();
 
         if(connectReturn) {
@@ -234,11 +237,14 @@ class RiderMenu extends HTMLElement {
 
     // --- dialog ---
 
+    // opens at once with what is known; the server's answer redraws it
     async open() {
-        this.server = await api.probe(true);
         this.flash = '';
+        const shown = JSON.stringify(this.server);
         this.render();
         if(!this.$dialog.open) this.$dialog.showModal();
+        this.server = await api.probe(true);
+        if(JSON.stringify(this.server) !== shown && this.$dialog.open) this.render();
     }
 
     say(text, level = 'good') {
