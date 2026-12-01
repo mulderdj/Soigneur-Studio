@@ -1,6 +1,7 @@
 // @ts-check
 import { xf } from '../functions.js';
 import './connection-switch.js';
+import { startTermTips } from './term-tips.js';
 import './device-list.js';
 import './data-views.js';
 import './effect-views.js';
@@ -92,6 +93,8 @@ if(typeof window !== 'undefined') {
 
 function start() {
     console.log('start views.');
+    // a tap on a figure's label explains it (glossary.js)
+    if(typeof document !== 'undefined') startTermTips(document);
 }
 
 start();

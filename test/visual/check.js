@@ -102,8 +102,11 @@ function inspect({isPhone, longValues}) {
             if(!visible(el) || el.closest('[data-check-ignore]')) continue;
             // links inside running text are exempt (WCAG 2.5.8 inline exception)
             if(el.localName === 'a' && getComputedStyle(el).display === 'inline') continue;
-            const r = el.getBoundingClientRect();
-            if(r.bottom < 0 || r.top > window.innerHeight) continue; // only what's on screen
+            const box = el.getBoundingClientRect();
+            if(box.bottom < 0 || box.top > window.innerHeight) continue; // only what's on screen
+            // a figure's label (.term) is tapped through its larger ::before hit area
+            const hit = el.classList.contains('term') ? getComputedStyle(el, '::before') : null;
+            const r = hit ? {width: Math.max(box.width, parseFloat(hit.width) || 0), height: Math.max(box.height, parseFloat(hit.height) || 0)} : box;
             if(r.width < 44 - 0.5 || r.height < 44 - 0.5) {
                 problems.push(`tap target ${Math.round(r.width)}×${Math.round(r.height)}: ${label(el)}`);
             }
