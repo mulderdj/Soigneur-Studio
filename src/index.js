@@ -1,3 +1,4 @@
+import { platform, startPlatform } from './platform/index.js';
 import { xf } from './functions.js';
 import './db.js';
 import './views/views.js';
@@ -24,7 +25,7 @@ startVoiceCoach();
 const devServer = Boolean(import.meta.env?.DEV);
 
 function startServiceWorker() {
-    if(!('serviceWorker' in navigator)) return;
+    if(!('serviceWorker' in navigator) || platform.native) return;   // the apps carry their files
     if(devServer) {
         navigator.serviceWorker.getRegistrations?.()
             .then(regs => regs.forEach(r => r.unregister())).catch(() => {});
@@ -47,7 +48,8 @@ function stop() {
     xf.dispatch('app:stop');
 }
 
-start();
+// the platform's patch (Android: native Bluetooth, GPS) first, then the app
+startPlatform().then(start);
 
 // Development only: ?simulate feeds a simulated rider into the app
 // (src/dev/simulator.js). import.meta.env.DEV is statically replaced with false

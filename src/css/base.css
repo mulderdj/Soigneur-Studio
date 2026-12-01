@@ -375,13 +375,14 @@ svg {
 }
 
 /* On phones, full screen hides the bottom bar; on desktop, OS fullscreen
-   hides browser chrome while keeping the ride controls bar visible. */
+   hides browser chrome while keeping the ride controls bar visible. The
+   Android app keeps the bottom bar: there full screen hides Android's bars. */
 @media (pointer: coarse), (max-width: 599px) {
-    body.is-app-full {
+    html:not(.is-native-app) body.is-app-full {
         --app-bar-h: 0px;
     }
 
-    body.is-app-full .app-bar {
+    html:not(.is-native-app) body.is-app-full .app-bar {
         display: none;
     }
 }
