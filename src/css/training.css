@@ -1149,8 +1149,14 @@ uplot-card, .uc-card { position: relative; overflow: visible; }
     font-size: var(--text-l);
 }
 
-.page-head__gear svg {
+.page-head__gear svg,
+.page-head__layout svg {
     fill: currentColor;
+}
+
+.page-head__layout[aria-pressed="true"] {
+    background-color: var(--surface-2);
+    color: var(--accent);
 }
 
 .page-head__import svg {

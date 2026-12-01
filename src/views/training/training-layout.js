@@ -4,9 +4,10 @@
 // back, Reset, Cancel, Done. A phone has its own layout (every card full
 // width by default).
 //
-//   new TrainingLayout({tools, bar, grid, cards: {form: el, week: el, …}})
+//   new TrainingLayout({button, tools, bar, grid, cards: {form: el, week: el, …}})
 //
-// tools: where the Edit layout button goes; bar: where the edit bar goes;
+// button: the Edit layout button (the header's layout icon); without it, one
+// is made in tools; bar: where the edit bar goes;
 // grid: the cards' container. Cards not in the layout are kept detached.
 //
 
@@ -19,14 +20,17 @@ import { confirmAction } from '../confirm.js';
 import { esc } from './format.js';
 
 class TrainingLayout {
-    constructor({tools, bar, grid, cards}) {
+    constructor({button, tools, bar, grid, cards}) {
         this.$grid = grid;
         this.cards = cards;
         this.editing = false;
         for(const [id, el] of Object.entries(cards)) el.dataset.tile = id;
 
-        tools.insertAdjacentHTML('afterbegin', `<button type="button" class="btn btn--secondary" data-tl-edit>Edit layout</button>`);
-        this.$button = tools.querySelector('[data-tl-edit]');
+        if(!button) {
+            tools.insertAdjacentHTML('afterbegin', `<button type="button" class="btn btn--secondary" data-tl-edit>Edit layout</button>`);
+            button = tools.querySelector('[data-tl-edit]');
+        }
+        this.$button = button;
         bar.innerHTML = `
             <div class="tl-edit" hidden>
                 <p class="tl-edit__note"></p>
