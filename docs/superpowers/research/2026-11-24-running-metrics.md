@@ -89,6 +89,21 @@ The session also holds averages (power, normalized power, GCT, VO, VR, step leng
 
 Open questions: which GAP model to trust on steep trail descents (check on the rider's trail runs); whether to show Garmin's power at all (device-specific); the threshold pace source until CS can be fitted.
 
+## 4. Progress over weeks and months (added 2026-12-01)
+
+What the Progress page tracks for running, and why (src/training/run-progress.js).
+
+- **Aerobic fitness at a fixed heart rate.** Efficiency factor (NGP or GAP speed in m/min ÷ average heart rate) per run with a 28-day mean (TrainingPeaks). A per-run **efficiency score** after COROS: a line of heart rate against GAP speed through the runs of the 42 days before predicts the heart rate for this run's pace; score = predicted ÷ actual × 100 (above 100: easier than usual). Heat, illness and fatigue lower it without fitness lost, so read the 28-day line. A separate MAF test isn't needed: the score covers it on every easy run.
+- **Performance estimate.** Effective VDOT per run (Runalyze): Daniels' oxygen cost of the run's GAP pace, `VO2 = −4.60 + 0.182258 v + 0.000104 v²` (v in m/min), divided by the share of VO2max its heart rate stands for, `(HR/HRmax − 0.2812) ÷ 0.7085` (Swain et al. 1994); HRmax = the highest run maximum of the year. Weekly value = duration-weighted mean over 30 days, × a correction from the best all-out run of the year (best effort VDOT ÷ that run's effective VDOT, kept within 0.85–1.10). VDOT of an effort: `VO2(v) ÷ (0.8 + 0.1894393 e^(−0.012778 t) + 0.2989558 e^(−0.1932605 t))`, t in minutes (Daniels & Gilbert 1979); race predictions invert it.
+- **Critical speed and D′ over time** from best GAP efforts of 3–20 min in a rolling 8-week window (d = CS·t + D′); only with efforts spanning 3–10 min and a plausible D′ (30–600 m), so easy running alone gives none. **Pace curve**: best GAP speed per duration, last 6 weeks against ever (intervals.icu does the same).
+- **Threshold-pace prompt** on the Running card when the estimate (heart rate against GAP at the running threshold heart rate) is more than 3 % from the set pace, as the FTP card does for cycling (TrainingPeaks suggests a new threshold when the best 45-min pace beats it). Threshold pace drives rTSS, so a stale one skews running load.
+- **Race readiness: marathon shape** (Runalyze; no science behind it, they say so): 2/3 weekly km over 26 weeks against VDOT^1.135, 1/3 long runs over 13 km in the last 70 days against `12·ln(VDOT/4) − 5` km. Needed: 17 % for 10 km, 42.5 % half, 100 % marathon. Shown as "trained for it %" beside each prediction rather than slowing the prediction.
+- **Durability:** pace:HR decoupling on runs of 45 min or more, as a trend (under 5 % is good; lower decoupling went with better marathons in Strava data, Sports Med 2022).
+- **Load and injury risk.** Running fitness and fatigue (42/7-day) from run load only. **Single-run spike** (Nielsen et al., BJSM, 5,205 runners): a run more than 10 % longer than the longest of the 30 days before raised overuse injuries by 64 %; better evidence than the 10 % weekly rule or the acute:chronic workload ratio (Damsted et al. review: very limited evidence for either). **Consistency:** weeks with a run, runs a week, longest break (Runalyze: 7+ days off cost 5–8 % on marathon time).
+- **Form trends at a matched pace.** Cadence and ground contact change with speed, so each run's value is moved along the line all runs of the year draw against speed, to the median speed; the 28-day mean then shows form changing, not pace. Garmin's colour bands (section 2) say where you stand against other runners, not whether you improve; the card shows the band of the current 28-day value. Garmin's own Running Economy needs a Forerunner 970 and HRM 600.
+
+Not built: hot-day flags (no weather data yet), late-run pace against the first 30 minutes (decoupling covers most of it).
+
 ## Sources
 - Minetti et al. 2002, J Appl Physiol 93(3):1039–1046 (cost of running on slopes); summaries: fellrnr.com/wiki/Grade_Adjusted_Pace, aaron-schroeder.github.io/reverse-engineering/grade-adjusted-pace.html.
 - Strava Engineering, "Improving Grade Adjusted Pace" (2017) and "An Improved GAP Model" (medium.com/strava-engineering).
@@ -97,3 +112,9 @@ Open questions: which GAP model to trust on steep trail descents (check on the r
 - "The Measurement and Application of Critical Speed and D′ in Running: A Scoping Review" (PMC13388421); intervals.icu forum, "Towards Grade Adjusted Best Paces and CS/D′ Computation".
 - Garmin Forerunner 965 manual, "Running Dynamics" (definitions and colour bands).
 - intervals.icu forum, "Working on advanced running metrics (GCT, VO, VR, step length)".
+- TrainingPeaks, "The Efficiency Factor in Running"; "Aerobic Endurance and Decoupling"; "Determining Functional Threshold Pace".
+- COROS, "How to use the Efficiency Score"; Garmin, "Running Economy" (Forerunner 970 / HRM 600).
+- Runalyze glossary and blog: "Marathon shape", "Understanding the calculations" (effective VO2max, prognosis).
+- Daniels & Gilbert, Oxygen Power (1979) (VDOT); Swain et al. 1994, Med Sci Sports Exerc 26(1):112 (%HRmax and %VO2max).
+- Sports Med 2022, doi:10.1007/s40279-022-01680-5 (critical speed, D′ and decoupling from Strava marathon training data).
+- Nielsen et al., BJSM (single-session spikes and running injury, Garmin-RUNSAFE); Damsted et al. 2018, IJSPT (review: training load change and injury); Dutch cohort, Sports Med 2021 (ACWR).

@@ -1,6 +1,6 @@
 import {
     paceCurve, criticalSpeed, csTrend, vdot, raceTime, vdotTrend, effectiveVdot, effortVdot,
-    marathonShape, predictions, efficiencyTrend, decouplingTrend, runLoad, spikes, consistency, runSpeed,
+    marathonShape, predictions, efficiencyTrend, decouplingTrend, runLoad, spikes, consistency, runSpeed, formTrend, formBand,
 } from '../../src/training/run-progress.js';
 import { bestMeans } from '../../src/analysis/run.js';
 import { addDays } from '../../src/training/dates.js';
@@ -144,4 +144,31 @@ test('bestMeans: the best mean over each duration', () => {
     expect(b[60]).toBe(5);
     expect(b[120]).toBe(4);
     expect(b[600]).toBeUndefined();
+});
+
+describe('running form', () => {
+    test('Garmin bands: higher cadence, lower contact and vertical ratio are better', () => {
+        expect(formBand('cadence', 185)).toBe('purple');
+        expect(formBand('cadence', 168)).toBe('green');
+        expect(formBand('stanceTime', 230)).toBe('blue');
+        expect(formBand('verticalRatio', 11)).toBe('red');
+        expect(formBand('stepLength', 1.1)).toBeNull();
+    });
+
+    test('each run moved to the usual pace: a faster run\'s higher cadence isn\'t progress', () => {
+        // cadence rises 10 spm per m/s, the same form throughout; then a better form at the end
+        const list = [];
+        for(let i = 0; i < 12; i++) {
+            const v = 2.8 + (i % 4) * 0.2;
+            list.push(run(addDays(TODAY, -60 + i * 4), {avgSpeed: v, dynamics: {cadence: 150 + 10 * v}}));
+        }
+        list.push(run(TODAY, {avgSpeed: 3.6, dynamics: {cadence: 150 + 10 * 3.6 + 4}}));
+        const t = formTrend(list, 'cadence', TODAY);
+        expect(t.runs).toHaveLength(13);
+        const flat = t.runs.slice(0, 12).map(p => p.value);
+        expect(Math.max(...flat) - Math.min(...flat)).toBeLessThan(2);      // speed taken out (the last run tilts the line a little)
+        expect(t.runs.at(-1).value - flat[0]).toBeGreaterThan(2);           // the real change stays
+        expect(t.pace).toBeGreaterThan(250);
+        expect(formTrend([], 'cadence', TODAY).runs).toEqual([]);
+    });
 });

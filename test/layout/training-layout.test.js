@@ -73,7 +73,7 @@ describe('editing the Training cards', () => {
         expect(saved.find(c => c.id === 'week')).toMatchObject({w: 9, h: 2});
         expect(saved.find(c => c.id === 'zones').hidden).toBe(true);
         // the cards that came later (efficiency, readiness-perf, decoupling, compliance, durability) stay after the moved one
-        expect(saved.filter(c => !c.hidden && !['efficiency', 'readiness-perf', 'decoupling', 'compliance', 'durability', 'weight', 'running', 'run-fitness', 'pace-curve', 'run-efficiency', 'run-load'].includes(c.id)).map(c => c.id).slice(-2)).toEqual(['ftp', 'profile']);
+        expect(saved.filter(c => !c.hidden && !['efficiency', 'readiness-perf', 'decoupling', 'compliance', 'durability', 'weight', 'running', 'run-fitness', 'pace-curve', 'run-efficiency', 'run-load', 'run-form'].includes(c.id)).map(c => c.id).slice(-2)).toEqual(['ftp', 'profile']);
         expect(grid.classList.contains('is-editing')).toBe(false);
     });
 
