@@ -482,6 +482,7 @@ function standoutEffort(summaries, from, to, period) {
 // morning weigh-ins (Garmin wellness), else the median of the weight stored
 // with that week's rides; W/kg is the week's fitted CP (90 days of best
 // efforts) over that weight, else FTP over it
+/** @param {{summaries?: any[], wellness?: any[], today?: string, ftp?: number, weeks?: number}} [opts] */
 function weightTrend({summaries = [], wellness = [], today, ftp = 0, weeks = 26} = {}) {
     if(!today || !(weeks > 0)) return [];
     const cp = new Map(cpTrend(summaries, today, weeks).map(r => [r.week, r.cp]));

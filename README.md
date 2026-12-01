@@ -86,6 +86,14 @@ No trainer at hand? Open the dev server with `?simulate` (e.g. `http://localhost
 
 **AI coach (MCP).** Connect Claude Code, Gemini CLI, LM Studio or another local MCP app to your own Soigneur server (`server/mcp/index.mjs`) using a scoped access key from *Account → AI access* (`read`, or `read + plan`). The AI reads the same rides, analyses, fitness/form, health and plan numbers as the app, can run built-in *Ride debrief*, *Weekly review* and *Training plan* prompts, and every planned workout is checked by Soigneur's guardrails before it is stored. See [docs/mcp-coach.md](docs/mcp-coach.md) for setup, tools, prompts and privacy notes.
 
+## Apps: Android, Linux and Windows
+
+One code base for every platform: the web app is the app, and each platform adds only a thin patch.
+
+* `src/platform/index.js` tells the web, the Android app and the desktop app apart and loads only that platform's patch; the rest of the app asks `platform.native` / `platform.android`.
+* **Android** (Capacitor, `android/`, patch in `src/platform/android/`: native Bluetooth, GPS in the background, the camera hole, the screen kept on). `npm run android:apk` builds a debug APK with the account server from `.env` `SOIGNEUR_HOST`; Settings → Server changes it in the app.
+* **Linux and Windows** (Electron, `electron/main.cjs`): the same build served as `app://soigneur`, `/api` passed on to the account server (whose own certificate is trusted for it only), Web Bluetooth with a device chooser. `npm run desktop` runs it; `npm run desktop:dist` builds an AppImage and `npm run desktop:win` a portable `.exe` and a zip, in `release/`. Another server: `SOIGNEUR_SERVER=https://host:8443`, or `server.json` (`{"origin": "…"}`) in the app's data folder.
+
 ## Run with Docker
 
 The container only serves the web page. Bluetooth and ANT+ still run in Chrome or Edge on the computer you ride with, so Docker does not affect them. Your trainer, heart-rate strap and ANT+ USB stick connect to that computer, not to the Docker host. The browser only allows Bluetooth and USB on a secure page: `https://…` or `http://localhost`.

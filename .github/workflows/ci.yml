@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# the desktop app's Electron isn't needed to build and test the app
+env:
+  ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+
 jobs:
   test:
     name: Build, Unit & Server Tests
