@@ -16,7 +16,15 @@ function span(s) {
     return [start, start + Math.max(0, Number(s.duration) || 0) * 1000];
 }
 
-const sportKey = s => s?.sport || 'cycling';
+// sport families, so 'trailrun' (stored from intervals.icu before its names
+// followed Garmin's) and Garmin's 'run' are one activity
+function sportKey(s) {
+    const k = String(s?.sport || 'cycling').toLowerCase();
+    if(/ride$|cycling|biking/.test(k)) return 'cycling';
+    if(/run(ning)?$/.test(k)) return 'run';
+    if(/swim(ming)?$/.test(k)) return 'swim';
+    return k;
+}
 
 function sameRide(a, b) {
     if(sportKey(a) !== sportKey(b)) return false;

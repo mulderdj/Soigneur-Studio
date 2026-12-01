@@ -40,6 +40,16 @@ describe('several outside sources', () => {
     const g = (id, start, minutes) => ext(id, start, minutes, {source: 'garmin'});
     const f = (id, start, minutes) => ext(id, start, minutes, {source: 'fit'});
 
+    test('a trail run named "run" by Garmin and "trailrun" by intervals.icu is one run', () => {
+        const out = mergeRides([], [ext('icu-2', T, 35, {sport: 'trailrun'}), ext('garmin-2', T, 35, {source: 'garmin', sport: 'run'})]);
+        expect(out.map(s => s.id)).toEqual(['garmin-2']);
+    });
+
+    test('a run and a ride at the same time stay two', () => {
+        const out = mergeRides([], [ext('icu-3', T, 35, {sport: 'run'}), ext('garmin-3', T, 35, {source: 'garmin', sport: 'cycling'})]);
+        expect(out).toHaveLength(2);
+    });
+
     test('a ride on Garmin and on intervals.icu: the Garmin copy is kept', () => {
         const out = mergeRides([], [ext('icu-1', T + 30000, 60), g('garmin-1', T, 61)]);
         expect(out.map(s => s.id)).toEqual(['garmin-1']);

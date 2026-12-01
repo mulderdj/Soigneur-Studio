@@ -13,9 +13,15 @@ const { DURATIONS: WINDOWS } = require('./durations.js');
 const CYCLING = new Set(['Ride', 'VirtualRide', 'GravelRide', 'MountainBikeRide', 'EBikeRide', 'TrackRide']);
 const SWEET_SPOT_ZONE = 3; // Auuki's Z4 "Sweet Spot"
 
+// the same names as Garmin's sportOf (server/garmin.js), so one activity from
+// both sources is recognised as one: TrailRun, VirtualRun -> run, OpenWaterSwim -> swim
 function sportOf(type) {
     if(!type) return 'other';
-    return CYCLING.has(type) ? 'cycling' : String(type).toLowerCase();
+    if(CYCLING.has(type)) return 'cycling';
+    const k = String(type).toLowerCase();
+    if(/run$/.test(k)) return 'run';
+    if(/swim$/.test(k)) return 'swim';
+    return k;
 }
 
 function isStub(a) {

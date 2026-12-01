@@ -18,7 +18,9 @@ const curve = {secs: [1, 5, 60, 300, 1200, 3600], watts: [1000, 900, 450, 320, 2
 
 test('sport', () => {
     for(const t of ['Ride', 'VirtualRide', 'GravelRide', 'MountainBikeRide', 'EBikeRide', 'TrackRide']) assert.equal(sportOf(t), 'cycling');
-    assert.equal(sportOf('Run'), 'run');
+    for(const t of ['Run', 'TrailRun', 'VirtualRun']) assert.equal(sportOf(t), 'run', t);
+    for(const t of ['Swim', 'OpenWaterSwim']) assert.equal(sportOf(t), 'swim', t);
+    assert.equal(sportOf('Walk'), 'walk');
     assert.equal(sportOf('WeightTraining'), 'weighttraining');
     assert.equal(sportOf(undefined), 'other');
 });
