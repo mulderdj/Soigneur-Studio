@@ -10,7 +10,7 @@
 // own, so this one waits a few seconds for devices and asks.
 //
 
-const { app, BrowserWindow, protocol, net, session, dialog, shell } = require('electron');
+const { app, BrowserWindow, protocol, net, session, dialog, shell, ipcMain } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
@@ -65,20 +65,48 @@ function chainsTo(cert, root, host) {
     return last.fingerprint256 === root.fingerprint256 || last.verify(root.publicKey);
 }
 
-function trustServer(origin) {
-    if(!origin) return;
-    const host = new URL(origin).hostname;
+// the server in use; Settings > Server changes it (server:set)
+let origin = '';
+
+function trustServer() {
     const root = bundledRoot();
     session.defaultSession.setCertificateVerifyProc((req, done) => {
         if(req.verificationResult === 'net::OK') return done(0);
+        const host = origin ? new URL(origin).hostname : null;
         if(req.hostname !== host || !root) return done(-3);   // the browser's own verdict
         done(chainsTo(req.certificate, root, host) ? 0 : -2);
     });
 }
 
+// "192.168.1.20:8443" -> "https://192.168.1.20:8443"; "" -> ""; else throws
+function normalizeOrigin(text) {
+    const t = String(text ?? '').trim().replace(/\/+$/, '');
+    if(!t) return '';
+    const url = new URL(/^[a-z]+:\/\//i.test(t) ? t : `https://${t}`);
+    if(!/^https?:$/.test(url.protocol)) throw new Error('Use an http(s) address.');
+    return url.origin;
+}
+
+// only the app's own page may read or change the server
+const fromApp = e => String(e.senderFrame?.url ?? '').startsWith(`${SCHEME}://${HOST}/`);
+
+function serverSetting() {
+    ipcMain.handle('server:get', e => (fromApp(e) ? origin : null));
+    ipcMain.handle('server:set', (e, text) => {
+        if(!fromApp(e)) throw new Error('Not allowed.');
+        const next = normalizeOrigin(text);
+        const file = path.join(app.getPath('userData'), 'server.json');
+        // empty: back to the one the app was built with
+        if(next) fs.writeFileSync(file, JSON.stringify({origin: next}, null, 2) + '\n');
+        else fs.rmSync(file, {force: true});
+        origin = serverOrigin();
+        return origin;
+    });
+}
+
 const HOP = new Set(['origin', 'referer', 'host', 'connection', 'content-length']);
 
-function serve(origin) {
+function serve() {
     protocol.handle(SCHEME, async req => {
         const url = new URL(req.url);
         if(url.pathname === '/api' || url.pathname.startsWith('/api/')) {
@@ -159,7 +187,7 @@ function createWindow() {
         icon: path.join(__dirname, 'icon.png'),
         backgroundColor: '#111111',
         autoHideMenuBar: true,
-        webPreferences: {contextIsolation: true, sandbox: true},
+        webPreferences: {contextIsolation: true, sandbox: true, preload: path.join(__dirname, 'preload.cjs')},
     });
     if(saved.maximized) win.maximize();
     const keep = () => {
@@ -187,9 +215,10 @@ if(!app.requestSingleInstanceLock()) {
         if(win) { if(win.isMinimized()) win.restore(); win.focus(); }
     });
     app.whenReady().then(() => {
-        const origin = serverOrigin();
-        trustServer(origin);
-        serve(origin);
+        origin = serverOrigin();
+        trustServer();
+        serverSetting();
+        serve();
         const win = createWindow();
         // SOIGNEUR_SMOKE=1: load, ask the account server through /api, print, quit (a build check)
         if(process.env.SOIGNEUR_SMOKE) {
@@ -200,7 +229,7 @@ if(!app.requestSingleInstanceLock()) {
                     // a POST with a body: a wrong login is refused, not lost on the way
                     const post = await fetch('/api/auth/login', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({email: 'smoke@invalid', password: 'x'})})
                         .then(async r => r.status + ' ' + (await r.text()).slice(0, 60)).catch(e => 'error ' + e.message);
-                    return {api, post, title: document.title, app: !!document.querySelector('body > *'), bluetooth: 'bluetooth' in navigator};
+                    return {api, post, title: document.title, app: !!document.querySelector('body > *'), bluetooth: 'bluetooth' in navigator, server: await window.soigneurDesktop?.server()};
                 })()`);
                 console.log(`smoke: server=${origin} ${JSON.stringify(out)}`);
                 if(process.env.SOIGNEUR_SMOKE === 'bluetooth') {
