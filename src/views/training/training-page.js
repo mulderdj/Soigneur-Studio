@@ -30,6 +30,7 @@ import './readiness-card.js';
 import './model-cards.js';
 import './insight-cards.js';
 import './running-card.js';
+import './run-progress-cards.js';
 import './feed.js';
 
 // the three views of training: what happened (feed), what's next (plan) and
@@ -59,6 +60,11 @@ const PROGRESS_CARDS = [
     ['readiness-perf', '<readiness-perf-card class="card"></readiness-perf-card>', 'health cycling', 'cycling'],
     ['weight', '<weight-card class="card"></weight-card>', 'health cycling', 'cycling'],
     ['running', '<running-card class="card"></running-card>', 'running', 'running'],
+    ['run-fitness', '<run-fitness-card class="card"></run-fitness-card>', 'running', 'running'],
+    ['pace-curve', '<pace-curve-card class="card"></pace-curve-card>', 'running', 'running'],
+    ['run-efficiency', '<run-efficiency-card class="card"></run-efficiency-card>', 'running', 'running'],
+    ['run-load', '<run-load-card class="card"></run-load-card>', 'running load', 'running'],
+    ['run-form', '<run-form-card class="card"></run-form-card>', 'running', 'running'],
     ['efficiency', '<efficiency-card class="card"></efficiency-card>', 'cycling', 'cycling'],
     ['decoupling', '<decoupling-card class="card"></decoupling-card>', 'cycling', 'cycling'],
     ['compliance', '<compliance-card class="card"></compliance-card>', 'load', 'all'],
@@ -217,6 +223,14 @@ class TrainingPage extends HTMLElement {
                     if(total === 0) return;
                     this.$status.hidden = done >= total;
                     this.$status.textContent = `Reading ${done} of ${total} rides…`;
+                },
+            });
+            // runs: their files read once for the running progress cards
+            await history.backfillRuns({
+                onProgress: ({done, total}) => {
+                    if(total === 0) return;
+                    this.$status.hidden = done >= total;
+                    this.$status.textContent = `Reading ${done} of ${total} runs…`;
                 },
             });
             backfill.done = true;
