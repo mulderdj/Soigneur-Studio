@@ -64,6 +64,7 @@ const PROGRESS_CARDS = [
     ['pace-curve', '<pace-curve-card class="card"></pace-curve-card>', 'running', 'running'],
     ['run-efficiency', '<run-efficiency-card class="card"></run-efficiency-card>', 'running', 'running'],
     ['run-load', '<run-load-card class="card"></run-load-card>', 'running load', 'running'],
+    ['run-form', '<run-form-card class="card"></run-form-card>', 'running', 'running'],
     ['efficiency', '<efficiency-card class="card"></efficiency-card>', 'cycling', 'cycling'],
     ['decoupling', '<decoupling-card class="card"></decoupling-card>', 'cycling', 'cycling'],
     ['compliance', '<compliance-card class="card"></compliance-card>', 'load', 'all'],

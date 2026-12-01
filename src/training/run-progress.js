@@ -390,8 +390,58 @@ function consistency(summaries = [], today, weeks = 12) {
     };
 }
 
+// --- form (running dynamics) ----------------------------------------------
+
+// Garmin's reference bands (percentiles of Garmin runners, Forerunner 965
+// manual): purple > 95 %, blue 70–95 %, green 30–69 %, orange 5–29 %, red < 5 %;
+// `up`: higher is better
+const FORM_METRICS = {
+    cadence:       {label: 'Cadence', unit: 'spm', digits: 0, up: true,  bands: [183, 174, 164, 153]},
+    stanceTime:    {label: 'Ground contact', unit: 'ms', digits: 0, up: false, bands: [218, 248, 277, 308]},
+    verticalRatio: {label: 'Vertical ratio', unit: '%', digits: 1, up: false, bands: [6.1, 7.4, 8.6, 10.1]},
+    stepLength:    {label: 'Step length', unit: 'm', digits: 2, up: true,  bands: null},
+};
+const BANDS = ['purple', 'blue', 'green', 'orange', 'red'];
+
+/** Garmin's colour band for a value of a form metric, or null */
+function formBand(metric, value) {
+    const m = FORM_METRICS[metric];
+    if(!m?.bands || !num(value)) return null;
+    const i = m.bands.findIndex(b => (m.up ? value > b : value < b));
+    return BANDS[i === -1 ? 4 : i];
+}
+
+/**
+ * A form metric per run, at the rider's usual pace: cadence and ground
+ * contact change with speed, so each run's value is moved along the line
+ * that all runs in the window draw against speed (8 runs or more) to the
+ * median speed. {pace (s/km), runs: [{day, value, raw, speed, rolling}]}
+ */
+function formTrend(summaries = [], metric = 'cadence', today, {days = 365} = {}) {
+    const from = addDays(today, -(days - 1));
+    const list = runs(summaries).filter(s => groundPace(s) && s.day >= from && s.day <= today && num(s.dynamics?.[metric]) && s.dynamics[metric] > 0)
+        .map(s => ({s, v: s.dynamics[metric], speed: num(s.avgSpeed) && s.avgSpeed > 0 ? s.avgSpeed : (s.distance > 0 && s.duration > 0 ? s.distance / s.duration : null)}))
+        .filter(p => p.speed !== null && p.speed > 1.5 && p.speed < 7);
+    if(!list.length) return {pace: null, slope: null, runs: []};
+    const speeds = list.map(p => p.speed).sort((a, b) => a - b);
+    const ref = speeds[Math.floor(speeds.length / 2)];
+    let slope = 0;
+    if(list.length >= 8) {
+        const n = list.length;
+        const mx = list.reduce((a, p) => a + p.speed, 0) / n, my = list.reduce((a, p) => a + p.v, 0) / n;
+        let sxx = 0, sxy = 0;
+        for(const p of list) { sxx += (p.speed - mx) ** 2; sxy += (p.speed - mx) * (p.v - my); }
+        slope = sxx > 0 ? sxy / sxx : 0;
+    }
+    const d = FORM_METRICS[metric]?.digits ?? 1;
+    const out = list.map(p => ({day: p.s.day, id: p.s.id, name: p.s.name ?? null, value: round(p.v - slope * (p.speed - ref), d + 1), raw: p.v, speed: p.speed}));
+    const r = rolling(out, p => p.value);
+    return {pace: Math.round(1000 / ref), slope, runs: out.map((p, i) => ({...p, rolling: round(r[i], d + 1)}))};
+}
+
 export {
     runs, runSpeed, paceCurve, criticalSpeed, csTrend, vdot, raceTime, vdotTrend, effectiveVdot, effortVdot,
     marathonShape, predictions, efficiencyTrend, decouplingTrend, runLoad, spikes, consistency,
+    formTrend, formBand, FORM_METRICS,
     RACES, SHAPE_NEEDED, SPIKE,
 };

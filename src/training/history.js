@@ -458,8 +458,9 @@ const needsSteps = (e) => e.origin === 'intervals' && e.zwo && e.workout && !(e.
 // a run read once: its normalized graded pace (for rTSS), grade-adjusted
 // speed, climbing and best times over 1, 5, 10 km and the half marathon
 // 1: NGP, GAP speed, best efforts; 2: best GAP speeds over durations, more
-// effort distances, pace:HR decoupling (the running progress cards)
-const RUN_VERSION = 2;
+// effort distances, pace:HR decoupling (the running progress cards);
+// 3: running dynamics and moving speed (the running form card)
+const RUN_VERSION = 3;
 
 async function enrichRunFromFit(existing, view, {notify = true} = {}) {
     if((existing.runAnalysed ?? 0) >= RUN_VERSION) return;
@@ -474,6 +475,8 @@ async function enrichRunFromFit(existing, view, {notify = true} = {}) {
             bestEfforts: bestEfforts(read.samples, EFFORT_DISTANCES),
             bestGap: run.bestGap,
             runDecoupling: run.decoupling,
+            avgSpeed: Math.round(run.avgSpeed * 1000) / 1000,
+            dynamics: run.dynamics,
         } : {}),
     };
     await idb.put(EXTERNAL, next);

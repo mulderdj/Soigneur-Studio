@@ -86,11 +86,12 @@ const TRAINING_CARDS = [
     {id: 'pace-curve',     name: 'Pace curve',          sizes: CARD, size: 'narrow'},
     {id: 'run-efficiency', name: 'Running efficiency',  sizes: CARD, size: 'wide'},
     {id: 'run-load',       name: 'Running load',        sizes: CARD, size: 'narrow'},
+    {id: 'run-form',       name: 'Running form',        sizes: CARD, size: 'wide'},
 ];
 
 // cards an update adds that a saved layout should show (not hide): at their default place
 const ADDED_VISIBLE = new Set(['readiness', 'model', 'profile', 'efficiency', 'readiness-perf', 'decoupling', 'compliance', 'durability', 'weight',
-    'running', 'run-fitness', 'pace-curve', 'run-efficiency', 'run-load']);
+    'running', 'run-fitness', 'pace-curve', 'run-efficiency', 'run-load', 'run-form']);
 
 const RIDE_BY_ID = new Map(RIDE_TILES.map(t => [t.id, t]));
 const CARD_BY_ID = new Map(TRAINING_CARDS.map(c => [c.id, c]));

@@ -12,6 +12,7 @@ import { token } from './uplot-chart.js';
 import { daySec, weekTitle, shortDay } from './chart-models.js';
 import { weeklyRunning, bestRuns } from '../../training/running.js';
 import { thresholds } from '../../training/rider-thresholds.js';
+import { estimateThresholdPace } from '../../training/run-threshold.js';
 import { fmtPace } from '../../analysis/run.js';
 import { esc, fmtDuration } from './format.js';
 
@@ -49,6 +50,15 @@ function runningChart(data, metric = 'km', colors = {}) {
     return {model, readout, weeks};
 }
 
+// the estimated threshold pace to offer: none set, or more than 3 % away from the set one
+const PACE_NUDGE = 0.03;
+function paceNudge(summaries, today, pace) {
+    if(!today) return null;
+    const est = estimateThresholdPace(summaries, {lthr: thresholds.effective().running ?? null, today});
+    if(!est) return null;
+    return !pace || Math.abs(est.pace - pace) / pace > PACE_NUDGE ? est : null;
+}
+
 class RunningCard extends ToggleCard {
     get title() { return 'Running'; }
     get defaultOption() { return 'km'; }
@@ -62,8 +72,21 @@ class RunningCard extends ToggleCard {
             <td>${clock(b.ever.seconds)} <small>${esc(shortDay(b.ever.day))}</small></td></tr>`).join('');
         const table = rows ? `<table class="rc-table" data-k="best"><thead><tr><th></th><th scope="col">90 days</th><th scope="col">Best</th></tr></thead><tbody>${rows}</tbody></table>
             <p class="card__note">Fastest times within your runs, from runs you have opened (that reads their file).</p>` : '';
-        const th = `<p class="card__note" data-k="threshold">${pace ? `<span data-term="thresholdPace">Threshold pace</span>: ${fmtPace(pace)} /km.` : 'Set your running threshold pace in Settings for the load of runs (rTSS).'}</p>`;
+        const offer = paceNudge(this.data?.summaries ?? [], this.data?.today, pace);
+        const th = offer ?
+            `<p class="card__note pc-nudge" data-k="threshold">Your runs suggest a <span data-term="thresholdPace">threshold pace</span> of ${fmtPace(offer.pace)} /km (${pace ? `set: ${fmtPace(pace)}` : 'none set'}; from ${offer.runs} runs).
+                <button type="button" class="btn btn--secondary" data-use-pace="${offer.pace}">Use ${fmtPace(offer.pace)}</button></p>` :
+            `<p class="card__note" data-k="threshold">${pace ? `<span data-term="thresholdPace">Threshold pace</span>: ${fmtPace(pace)} /km.` : 'Set your running threshold pace in Settings for the load of runs (rTSS).'}</p>`;
         return table + th;
+    }
+    onHeadClick(e) {
+        const use = e.target.closest('[data-use-pace]');
+        if(use) {
+            thresholds.setOwn({...thresholds.own(), runningPace: Number(use.dataset.usePace)});
+            this.rebuild();
+            return;
+        }
+        super.onHeadClick(e);
     }
     chart() {
         this.result = runningChart(this.data, this.option ?? this.defaultOption, {accent: token(this, '--accent')});
@@ -73,4 +96,4 @@ class RunningCard extends ToggleCard {
 
 customElements.define('running-card', RunningCard);
 
-export { RunningCard, runningChart };
+export { RunningCard, runningChart, paceNudge };

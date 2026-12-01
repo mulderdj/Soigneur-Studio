@@ -4,6 +4,7 @@
 //   <run-fitness-card>     VDOT or critical speed per week, race predictions, marathon shape
 //   <run-efficiency-card>  heart rate against pace (score), speed per heartbeat (EF), decoupling
 //   <run-load-card>        running fitness and fatigue, distance spikes, consistency
+//   <run-form-card>        cadence, ground contact, vertical ratio, step length at the usual pace
 //
 // data = {today, summaries}
 //
@@ -13,7 +14,7 @@ import { token } from './uplot-chart.js';
 import { daySec, shortDay, durationLabel } from './chart-models.js';
 import {
     paceCurve, criticalSpeed, csTrend, vdotTrend, marathonShape, predictions,
-    efficiencyTrend, decouplingTrend, runLoad, spikes, consistency,
+    efficiencyTrend, decouplingTrend, runLoad, spikes, consistency, formTrend, formBand, FORM_METRICS,
 } from '../../training/run-progress.js';
 import { fmtPace } from '../../analysis/run.js';
 import { esc } from './format.js';
@@ -269,9 +270,61 @@ class RunLoadCard extends ToggleCard {
     chart() { return runLoadChart(this.data, colors(this)); }
 }
 
+// --- form -----------------------------------------------------------------------
+
+const BAND_NAMES = {purple: 'purple (top 5 %)', blue: 'blue (top 30 %)', green: 'green (middle)', orange: 'orange (bottom 30 %)', red: 'red (bottom 5 %)'};
+
+function runFormChart(data, metric = 'cadence', c = {}) {
+    const t = formTrend(data.summaries ?? [], metric, data.today);
+    const m = FORM_METRICS[metric];
+    if(!t.runs.length) return {...empty(), trend: t};
+    const show = v => (num(v) ? `${v.toFixed(m.digits)} ${m.unit}` : '–');
+    const model = {
+        x: t.runs.map(p => daySec(p.day)),
+        series: [
+            {label: 'Run', color: c.accent, kind: 'points', values: t.runs.map(p => p.value)},
+            {label: '28 days', color: c.good, values: t.runs.map(p => p.rolling), width: 2},
+        ],
+        ranges: TRENDS, defaultRange: '1y', today: daySec(data.today),
+        yFormat: v => v.toFixed(m.digits),
+    };
+    const readout = i => {
+        const p = t.runs[i];
+        return p ? {title: shortDay(p.day), day: p.day, rows: [
+            {label: `At ${fmtPace(t.pace)} /km`, color: c.accent, value: show(p.value), note: p.name},
+            {label: '28-day mean', color: c.good, value: show(p.rolling)},
+            {label: 'Measured', value: show(p.raw), note: `at ${paceText(p.speed)}`},
+        ], more: []} : null;
+    };
+    return {model, readout, trend: t};
+}
+
+const num = x => typeof x === 'number' && Number.isFinite(x);
+
+class RunFormCard extends ToggleCard {
+    get title() { return 'Running form'; }
+    get defaultOption() { return 'cadence'; }
+    get options() { return [['cadence', 'Cadence'], ['stanceTime', 'Contact'], ['verticalRatio', 'Vert. ratio'], ['stepLength', 'Step']]; }
+    emptyText() { return 'Runs with running dynamics (a Garmin watch; ground contact and vertical ratio need a chest strap or pod) show up here.'; }
+    foot() {
+        const metric = this.option ?? this.defaultOption;
+        const t = this.result?.trend;
+        const m = FORM_METRICS[metric];
+        const last = t?.runs?.at(-1);
+        const band = last ? formBand(metric, last.rolling) : null;
+        const now = last && num(last.rolling) ? `<p class="card__note" data-k="form-now">Last 28 days: ${last.rolling.toFixed(m.digits)} ${m.unit} at ${fmtPace(t.pace)} /km${band ? `, Garmin's ${BAND_NAMES[band]}` : ''}.</p>` : '';
+        return `${now}<p class="card__note">Each run's value moved to your usual pace (${t?.pace ? `${fmtPace(t.pace)} /km` : 'the median of the year'}), since ${m.label.toLowerCase()} changes with speed: the line shows your form changing, not your pace. ${m.up ? 'Higher' : 'Lower'} is usually better, within reason.</p>`;
+    }
+    chart() {
+        this.result = runFormChart(this.data, this.option ?? this.defaultOption, colors(this));
+        return this.result;
+    }
+}
+
 customElements.define('pace-curve-card', PaceCurveCard);
+customElements.define('run-form-card', RunFormCard);
 customElements.define('run-fitness-card', RunFitnessCard);
 customElements.define('run-efficiency-card', RunEfficiencyCard);
 customElements.define('run-load-card', RunLoadCard);
 
-export { PaceCurveCard, RunFitnessCard, RunEfficiencyCard, RunLoadCard, paceCurveChart, runFitnessChart, runEfficiencyChart, runLoadChart };
+export { PaceCurveCard, RunFitnessCard, RunEfficiencyCard, RunLoadCard, RunFormCard, paceCurveChart, runFitnessChart, runEfficiencyChart, runLoadChart, runFormChart };
