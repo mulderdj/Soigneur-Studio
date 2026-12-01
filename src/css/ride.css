@@ -367,6 +367,39 @@
     gap: var(--space-2);
 }
 
+.sp-log__list {
+    max-height: 12rem;
+    overflow-y: auto;
+    margin: 0 0 var(--space-2);
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-s);
+    font-variant-numeric: tabular-nums;
+}
+
+.sp-log__entry,
+.sp-log__empty {
+    padding: 2px 0;
+    overflow-wrap: anywhere;
+}
+
+.sp-log__entry time,
+.sp-log__empty {
+    color: var(--muted);
+}
+
+.sp-log__entry[data-kind="error"],
+.sp-log__entry[data-kind="drop"] {
+    color: var(--danger);
+}
+
+.sp-log__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+}
+
 .hdr-icon__dot {
     position: absolute;
     top: 4px;
