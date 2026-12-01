@@ -129,7 +129,8 @@ class TrainingPage extends HTMLElement {
                 </div>
                 ${status}
                 <div class="tp-layout"></div>
-                <div class="training training--progress">${PROGRESS_CARDS.map(([, html]) => html).join('')}</div>`;
+                <div class="training training--progress">${PROGRESS_CARDS.map(([, html]) => html).join('')}</div>
+                <day-dialog></day-dialog>`;
             const grid = this.querySelector('.training');
             const cards = {};
             PROGRESS_CARDS.forEach(([id, , topics, sport], i) => {

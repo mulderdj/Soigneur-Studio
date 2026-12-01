@@ -156,6 +156,17 @@ describe('day dialog', () => {
         expect(el.querySelector('[data-delete-ride]')).toBeNull();
     });
 
+    test('a day that is over has no workout picker; today still has', () => {
+        document.body.innerHTML = '<day-dialog></day-dialog>';
+        const el = document.querySelector('day-dialog');
+        el.actions = {addPlanEntry: jest.fn()};
+        el.open('2026-11-24', data);
+        expect(el.querySelector('.dd-search')).toBeNull();
+        expect(el.querySelector('.dd-library')).toBeNull();
+        el.open(today, data);
+        expect(el.querySelector('.dd-pick')).not.toBeNull();
+    });
+
     test('picking a workout plans it on that day', async () => {
         const el = dialog();
         el.querySelector('.dd-pick[data-id="a"]').click();
