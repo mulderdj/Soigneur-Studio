@@ -1419,6 +1419,25 @@ body.role-coach .settings__devices,
 body.role-coach .settings__ride,
 body.role-coach [data-import-fit] { display: none !important; }
 
+/* a coach's bottom bar holds only Feed, Plan and Progress: spread evenly on
+   phones, centred in the bar on larger screens */
+body.role-coach .app-bar {
+    grid-template-columns: minmax(0, 1fr);
+}
+body.role-coach .app-bar__tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    justify-self: stretch;
+}
+@media (min-width: 600px) {
+    body.role-coach .app-bar__tabs {
+        display: flex;
+        justify-content: center;
+        justify-self: center;
+        gap: var(--space-2);
+    }
+}
+
 /* the rider pill in a Training page's header (coach accounts) */
 .page-head__rider:empty { display: none; }
 .page-head__rider { display: flex; align-items: center; }
