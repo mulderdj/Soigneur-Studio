@@ -202,9 +202,9 @@ class RidePage extends HTMLElement {
         this.querySelector('.rp-body').innerHTML = `
             ${workout}
             <section class="card rp-chart"><ride-chart></ride-chart></section>
+            <section class="rp-intervals"></section>
             ${hasRoute ? '<section class="card rp-route"><div class="card__head"><h2 class="card__title">Route</h2></div><route-map class="rp-map"></route-map></section>' : ''}
             <ride-notes class="card rp-notes" hidden></ride-notes>
-            <section class="rp-intervals"></section>
             <ride-insights class="rp-insights"></ride-insights>
             <section class="rp-cards"></section>`;
         this.$chart = this.querySelector('ride-chart');
