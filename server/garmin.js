@@ -73,6 +73,7 @@ function toSummary(a) {
         workoutId: null,
         duration,
         distance: first(a.distance),
+        elevationGain: first(a.elevationGain, a.totalElevationGain),
         tss: p(first(a.trainingStressScore)),
         if: p(first(a.intensityFactor)),
         np: p(first(a.normPower, a.normalizedPower)),

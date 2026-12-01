@@ -65,8 +65,9 @@ function garminCounts(sync) {
 }
 
 // where a workout's load came from, when it isn't power
-const LOAD_TAGS = {hr: 'HR', rpe: 'RPE', estimate: 'est.'};
+const LOAD_TAGS = {pace: 'pace', hr: 'HR', rpe: 'RPE', estimate: 'est.'};
 const LOAD_TITLES = {
+    pace: 'Load from pace against your threshold pace (rTSS)',
     hr: 'Load from heart rate',
     rpe: 'Load from how hard you said it was',
     estimate: 'Estimated load: rate the workout in its day to improve it',

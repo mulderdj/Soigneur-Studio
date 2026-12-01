@@ -478,6 +478,23 @@ ride-cards {
 .rc-table th:first-child { text-align: left; font-weight: var(--weight-medium); }
 .rc-table td { font-family: var(--font-num); }
 .rc-table small { color: var(--muted); }
+
+/* a run's splits: the km number zooms the chart to it */
+.rs-scroll { overflow-x: auto; }
+.rs-km {
+    min-width: 36px;
+    min-height: 32px;
+    padding: 0 var(--space-2);
+    border: var(--line-w) solid var(--line);
+    border-radius: var(--radius-s);
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-family: var(--font-num);
+    cursor: pointer;
+}
+.rs-km:hover { background-color: var(--surface-2); }
+@media (pointer: coarse) { .rs-km { min-width: var(--tap); min-height: var(--tap); } }
 }
 
 /* notes & analysis: the athlete's, coaches' and an AI's, with the day's below */

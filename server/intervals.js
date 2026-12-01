@@ -90,6 +90,7 @@ function toSummary(a, {powerCurve = null, auukiRideId = null} = {}) {
         workoutId: null,
         duration,
         distance:  num(a.distance),
+        elevationGain: num(a.total_elevation_gain),
         tss:       num(a.icu_training_load),
         if:        num(a.icu_intensity) !== null ? a.icu_intensity / 100 : null,
         np,

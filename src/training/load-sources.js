@@ -4,6 +4,9 @@
 //
 //   power     the summary's own TSS (power, or a source's own load such as
 //             intervals.icu's, which already falls back to heart rate)
+//   pace      a run against the rider's threshold pace (rTSS): normalized
+//             graded pace (ngp, from the run's file) when known, else the
+//             average pace of a run that is flat enough (≤ 10 m up per km)
 //   hr        heart rate against the rider's threshold heart rate for the
 //             sport: IF = (avg − rest) / (threshold − rest), TSS = h × IF² × 100
 //   rpe       how hard the rider said it was (1–10): empirically calibrated
@@ -34,6 +37,9 @@ function effectiveLoad(summary, {rating = null, thresholds = null, restingHr = n
     if(Number.isFinite(summary?.tss) && summary.tss > 0) return {tss: summary.tss, loadSource: 'power'};
     const hours = Math.max(0, Number(summary?.duration) || 0) / 3600;
 
+    const pace = paceLoad(summary, thresholds, hours);
+    if(pace !== null) return {tss: pace, loadSource: 'pace'};
+
     const threshold = thresholdFor(summary?.sport, thresholds);
     const avgHr = pos(summary?.avgHr);
     const rest = pos(restingHr) ?? DEFAULT_REST;
@@ -48,11 +54,28 @@ function effectiveLoad(summary, {rating = null, thresholds = null, restingHr = n
     return {tss: round1(hours * perHour), loadSource: 'estimate'};
 }
 
+// rTSS for a run: hours × (speed ÷ threshold speed)² × 100, or null
+function paceLoad(summary, thresholds, hours) {
+    if(!/run/.test(String(summary?.sport ?? '')) || !(hours > 0)) return null;
+    const thresholdPace = pos(thresholds?.runningPace);
+    if(!thresholdPace) return null;
+    let speed = pos(summary?.ngp);
+    if(!speed) {
+        const km = (Number(summary?.distance) || 0) / 1000;
+        const gain = Number(summary?.elevationGain);
+        if(km > 0 && Number.isFinite(gain) && gain / km <= 10) speed = km * 1000 / (hours * 3600);
+    }
+    if(!speed) return null;
+    const intensity = Math.min(MAX_IF, speed / (1000 / thresholdPace));
+    return round1(hours * intensity * intensity * 100);
+}
+
 // the rider's own setting wins, per sport; Garmin's fills the rest
 function mergeThresholds(own, garmin) {
     return {
         cycling: pos(own?.cycling) ?? pos(garmin?.cycling),
         running: pos(own?.running) ?? pos(garmin?.running),
+        runningPace: pos(own?.runningPace),
     };
 }
 
@@ -69,4 +92,4 @@ function restingHrOn(day, days) {
     return null;
 }
 
-export { effectiveLoad, mergeThresholds, restingHrOn, thresholdFor, PER_HOUR };
+export { effectiveLoad, mergeThresholds, restingHrOn, thresholdFor, paceLoad, PER_HOUR };

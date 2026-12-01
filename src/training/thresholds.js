@@ -1,7 +1,9 @@
 //
 // Threshold heart rate per sport (cycling, running): the rider's own
 // setting, and Garmin's from the account server. The rider's wins per
-// sport. Kept per rider on this device; the own values also travel with
+// sport. Also the running threshold pace (seconds per km), the rider's own
+// only, for pace-based running load (rTSS).
+// Kept per rider on this device; the own values also travel with
 // the profile when signed in (src/account/sync.js).
 //
 
@@ -14,8 +16,14 @@ function clean(v) {
     return v !== '' && v !== null && Number.isFinite(n) && n >= MIN && n <= MAX ? Math.round(n) : null;
 }
 
+// 2:30 to 15:00 per km
+function cleanPace(v) {
+    const n = Number(v);
+    return v !== '' && v !== null && Number.isFinite(n) && n >= 150 && n <= 900 ? Math.round(n) : null;
+}
+
 function normal(t) {
-    return {cycling: clean(t?.cycling), running: clean(t?.running)};
+    return {cycling: clean(t?.cycling), running: clean(t?.running), runningPace: cleanPace(t?.runningPace)};
 }
 
 function createThresholds({key = k => k, onChange = () => {}} = {}) {
@@ -30,7 +38,7 @@ function createThresholds({key = k => k, onChange = () => {}} = {}) {
         garmin: () => read(GARMIN),
         effective() {
             const o = read(OWN), g = read(GARMIN);
-            return {cycling: o.cycling ?? g.cycling, running: o.running ?? g.running};
+            return {cycling: o.cycling ?? g.cycling, running: o.running ?? g.running, runningPace: o.runningPace};
         },
         setOwn(v, {silent = false} = {}) {
             const n = normal(v);

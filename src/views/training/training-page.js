@@ -29,6 +29,7 @@ import { TrainingLayout } from './training-layout.js';
 import './readiness-card.js';
 import './model-cards.js';
 import './insight-cards.js';
+import './running-card.js';
 import './feed.js';
 
 // the three views of training: what happened (feed), what's next (plan) and
@@ -41,7 +42,7 @@ const VIEWS = {
 
 // Progress's cards by topic (chips); a card can be in more than one
 const TOPICS = [
-    ['all', 'All'], ['fitness', 'Fitness'], ['power', 'Power'], ['health', 'Health'], ['plan', 'Plan'],
+    ['all', 'All'], ['fitness', 'Fitness'], ['power', 'Power'], ['running', 'Running'], ['health', 'Health'], ['plan', 'Plan'],
 ];
 const PROGRESS_CARDS = [
     ['form', '<form-card class="card tp-form"></form-card>', 'fitness'],
@@ -55,6 +56,7 @@ const PROGRESS_CARDS = [
     ['health', '<health-card class="card tp-health" hidden></health-card>', 'health'],
     ['readiness-perf', '<readiness-perf-card class="card"></readiness-perf-card>', 'health'],
     ['weight', '<weight-card class="card"></weight-card>', 'health power'],
+    ['running', '<running-card class="card"></running-card>', 'fitness running'],
     ['efficiency', '<efficiency-card class="card"></efficiency-card>', 'health fitness'],
     ['decoupling', '<decoupling-card class="card"></decoupling-card>', 'health fitness'],
     ['compliance', '<compliance-card class="card"></compliance-card>', 'plan'],
