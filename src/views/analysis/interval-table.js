@@ -3,7 +3,9 @@
 // file's laps, or found from power — one compact line each (time, average
 // against target, status); a tap opens its details below it and zooms the
 // chart to it ('interval-zoom' {start, end}, bubbles). Recoveries stay
-// folded away behind a toggle.
+// folded away behind a toggle. Climbs (src/analysis/climbs.js) follow in a
+// list of their own, with the same details plus length, height, gradient,
+// VAM and W/kg.
 //
 //   el.data = {analysis, ftp}
 //   el.openAt(index)   open the interval holding that sample (a click on the chart)
@@ -20,6 +22,8 @@ const STATUS = {'done': 'Done', 'cut-short': 'Cut short', 'skipped': 'Skipped'};
 const num = x => Number.isFinite(x);
 const w = x => (num(x) ? `${Math.round(x)}` : '–');
 const pct = x => (num(x) ? `${Math.round(x * 100)} %` : '–');
+const km = m => (num(m) ? (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`) : '–');
+const grade = g => (num(g) ? `${g.toFixed(1)} %` : '–');
 const signed = (x, unit = '') => {
     if(!num(x)) return '–';
     const r = Math.round(x);
@@ -46,7 +50,8 @@ class IntervalTable extends HTMLElement {
             if(t.closest('[data-rests]')) { this.showRests = !this.showRests; this.render(); return; }
             const b = t.closest('[data-toggle]');
             if(!b) return;
-            const i = Number(b.getAttribute('data-toggle'));
+            const key = b.getAttribute('data-toggle');
+            const i = key.startsWith('c') ? key : Number(key);
             this.open = this.open === i ? null : i;
             this.render();
             const zoom = b.getAttribute('data-zoom');
@@ -65,7 +70,15 @@ class IntervalTable extends HTMLElement {
     openAt(index) {
         const list = this._data?.analysis?.intervals ?? [];
         const i = list.findIndex(iv => iv.start !== null && index >= iv.start && index < iv.end);
-        if(i < 0) return false;
+        if(i < 0) {
+            // not in an interval: the climb holding it, if any
+            const c = (this._data?.analysis?.climbs ?? []).findIndex(cl => index >= cl.start && index < cl.end);
+            if(c < 0) return false;
+            this.open = `c${c}`;
+            this.render();
+            this.querySelector(`[data-climb="${c}"]`)?.scrollIntoView?.({block: 'nearest', behavior: 'smooth'});
+            return true;
+        }
         if(list[i].kind === 'rest') this.showRests = true;
         this.open = i;
         this.render();
@@ -92,15 +105,64 @@ class IntervalTable extends HTMLElement {
         return `<dl class="it-detail">${items.map(([k, v]) => `<div><dt>${k}</dt><dd data-l="${k}">${v}</dd></div>`).join('')}</dl>`;
     }
 
+    climbDetails(cl, power) {
+        const s = cl.stats;
+        const items = [
+            ['Length', km(cl.length)],
+            ['Height', `${cl.gain} m`],
+            ['Gradient', `${grade(cl.avgGrade)} avg, ${grade(cl.maxGrade)} max`],
+            ['VAM', num(cl.vam) ? `${cl.vam} m/h` : '–'],
+            ...(power ? [['W/kg', num(cl.wkg) ? cl.wkg.toFixed(2) : '–'], ['NP', `${w(s?.np)} W`], ['% FTP', num(s?.pctFtp) ? `${Math.round(s.pctFtp)} %` : '–'],
+                ['Fade', num(s?.fade) ? signed(s.fade * 100, ' %') : '–']] : []),
+            ['HR', num(s?.avgHr) ? `${s.avgHr}${num(s.maxHr) ? ` / ${s.maxHr}` : ''} bpm` : '–'],
+            ['HR drift', num(s?.hrDrift) ? `${signed(s.hrDrift)} bpm` : '–'],
+            ['Cadence', num(s?.avgCadence) ? `${w(s.avgCadence)} rpm` : '–'],
+            ['From', `${cl.startAlt} m to ${cl.topAlt} m, at km ${(cl.startDistance / 1000).toFixed(1)}`],
+        ];
+        return `<dl class="it-detail">${items.map(([k, v]) => `<div><dt>${k}</dt><dd data-l="${k}">${v}</dd></div>`).join('')}</dl>`;
+    }
+
+    climbRows(climbs, power) {
+        return climbs.map((cl, c) => {
+            const s = cl.stats;
+            const open = this.open === `c${c}`;
+            const name = esc(`Climb ${cl.climb}`);
+            const cat = cl.category ? `${cl.category === 'HC' ? 'HC' : `Cat ${cl.category}`} · ` : '';
+            const main = power
+                ? `<span class="it-avg"><b>${w(s?.avgPower)}</b> W</span>`
+                : `<span class="it-avg"><b>${num(s?.avgHr) ? s.avgHr : '–'}</b> bpm</span>`;
+            return `<li class="it-row is-climb${open ? ' is-open' : ''}" data-climb="${c}">
+                <button type="button" class="it-sum" data-toggle="c${c}" data-zoom="${cl.start},${cl.end}"
+                    aria-expanded="${open}" aria-label="${name}: ${open ? 'hide' : 'show'} details and zoom the chart to it">
+                    <span class="it-name">${name}</span>
+                    <span class="it-time" data-l="Time">${clock(s?.duration)}</span>
+                    ${main}
+                    <span class="it-state it-climb">${cat}${km(cl.length)} · ${grade(cl.avgGrade)}</span>
+                    <span class="it-chev" aria-hidden="true"></span>
+                </button>
+                ${open ? this.climbDetails(cl, power) : ''}
+            </li>`;
+        }).join('');
+    }
+
+    climbSection(climbs, power) {
+        if(!climbs.length) return '';
+        return `<div class="it-head it-climbs-head"><h2 class="card__title">Climbs</h2></div>
+            <p class="card__note it-source">At least 500 m long, 25 m up and 3 % on average.</p>
+            <ul class="it-list it-climbs">${this.climbRows(climbs, power)}</ul>`;
+    }
+
     render() {
         if(!this._data || !this.isConnected) return;
         const {analysis} = this._data;
         const list = analysis.intervals ?? [];
+        const climbs = analysis.climbs ?? [];
         if(!list.length) {
             this.innerHTML = `<div class="card it"><h2 class="card__title">Intervals</h2>
                 <p class="card__note">${analysis.hasPower ?
                     'No intervals in this ride: no workout, no laps, and no efforts of 30 s or more at 88 % of FTP.' :
-                    'No intervals in this ride: no workout or laps, and no power to find efforts from.'}</p></div>`;
+                    'No intervals in this ride: no workout or laps, and no power to find efforts from.'}</p>
+                ${this.climbSection(climbs, analysis.hasPower)}</div>`;
             return;
         }
         const planned = analysis.intervalSource === 'workout';
@@ -138,6 +200,7 @@ class IntervalTable extends HTMLElement {
             </div>
             <p class="card__note it-source">${esc(SOURCE[analysis.intervalSource] ?? '')} Tap an interval, here or on the chart, for its details.</p>
             <ul class="it-list">${rows}</ul>
+            ${this.climbSection(climbs, power)}
         </div>`;
     }
 }

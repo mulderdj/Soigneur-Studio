@@ -11,6 +11,7 @@
 import { SessionStats, ZONES, BEST_WINDOWS } from '../analytics.js';
 import { decouplingOf, DECOUPLING_MIN, DECOUPLING_SKIP, STEADY_VI, DURABILITY_KJ } from '../training/summary.js';
 import { pickIntervals } from './intervals.js';
+import { detectClimbs } from './climbs.js';
 
 const SHORT = 20;                         // s: below this, averages only
 const RECENT_DAYS = 42;
@@ -159,6 +160,16 @@ function analyseRide({samples = [], pauses = [], laps = [], workout = null, ftp 
     const picked = pickIntervals({workout, laps, samples, pauses, ftp});
     const intervals = picked.intervals.map(iv => ({...iv, stats: intervalStats(samples, iv, ftp, picked.target)}));
     const reps = picked.source === 'workout' ? plannedVsActual(picked.intervals, samples) : [];
+    // climbs, analysed like intervals, plus how fast they went up (VAM, m/h)
+    const climbs = detectClimbs(samples).map(cl => {
+        const stats = intervalStats(samples, cl, ftp);
+        const hours = stats?.duration > 0 ? stats.duration / 3600 : null;
+        return {
+            ...cl, stats,
+            vam: hours ? Math.round(cl.gain / hours) : null,
+            wkg: num(stats?.avgPower) && weight > 0 ? round(stats.avgPower / weight, 2) : null,
+        };
+    });
 
     let wbal = null, powerZones = null, bests = [], np = null, vi = 0;
     if(hasPower) {
@@ -188,6 +199,7 @@ function analyseRide({samples = [], pauses = [], laps = [], workout = null, ftp 
     return {
         hasPower, hasHr,
         intervalSource: picked.source, intervals, reps, target: picked.target,
+        climbs,
         wbal, powerZones,
         hrZones: hasHr ? hrZonesOf(active, lthr) : null,
         bests,
