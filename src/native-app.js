@@ -7,8 +7,10 @@
 
 import { KeepAwake } from '@capacitor-community/keep-awake';
 import { installNativeBluetooth, isNativeApp } from './ble/native-bluetooth.js';
+import { installNativeGeolocation } from './gps-native.js';
 
 if(installNativeBluetooth()) {
+    installNativeGeolocation();   // GPS from the phone, kept going in the background
     KeepAwake.keepAwake().catch(e => console.warn(':native :keep-awake', e));
 }
 
