@@ -32,12 +32,12 @@ function calendar(layout) {
 }
 
 describe('the day dialog and ride analysis', () => {
-    test('every ride has Analyse ride, which opens its page', () => {
+    test('every activity has Analyse, which opens its page', () => {
         document.body.innerHTML = '<day-dialog></day-dialog>';
         const el = document.querySelector('day-dialog');
         el.open('2026-11-24', data);
         const b = el.querySelector('[data-analyse="r1"]');
-        expect(b.textContent).toMatch(/Analyse ride/);
+        expect(b.textContent).toMatch(/Analyse/);
         b.click();
         expect(location.hash).toBe('#ride=r1');
     });
