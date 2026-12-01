@@ -33,6 +33,8 @@ This guide covers everything you can do in the app. For screenshots of every pag
 
 **Install as an app.** In Chrome's menu, choose *Install app*. The app then opens in its own window and also works offline.
 
+**What does a figure mean?** Tap any label with a dotted underline, such as TSS or IF, for a short explanation (see the [Glossary](#glossary)).
+
 **Offline.** After the first visit the app is stored on the device. Rides, plan changes, ratings and settings stay on the device and sync once you are back online. The rider menu shows *Offline* and how many rides are waiting. Two things need the server: opening Garmin or intervals.icu rides for analysis, and fetching new data from those services.
 
 ## 2. Riders and your account
@@ -510,6 +512,8 @@ Open the app, click the rider pill and create the first account under *Account*.
 | Saved sensors don't reconnect | Enable Chrome's persistent Bluetooth permissions flag (see [section 3](#3-connecting-sensors)) |
 
 ## Glossary
+
+**In the app:** a figure's label with a dotted underline (TSS, IF, NP, Form, VAM, …) explains itself. Tap or click it, or focus it and press Enter, for a short popup; tap elsewhere or press Escape to close it.
 
 | Term | Meaning |
 |---|---|

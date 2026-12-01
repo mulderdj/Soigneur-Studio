@@ -254,6 +254,8 @@ ride-chart:fullscreen { background-color: var(--surface); }
 @media (pointer: coarse) {
     .rc-chip {
         min-height: var(--tap);
+        min-width: var(--tap);
+        justify-content: center;
         padding: 0 var(--space-3);
     }
 }

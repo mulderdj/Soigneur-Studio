@@ -108,6 +108,7 @@ class IntervalTable extends HTMLElement {
     climbDetails(cl, power) {
         const s = cl.stats;
         const items = [
+            ['Category', cl.category ? (cl.category === 'HC' ? 'HC' : `Cat ${cl.category}`) : 'None'],
             ['Length', km(cl.length)],
             ['Height', `${cl.gain} m`],
             ['Gradient', `${grade(cl.avgGrade)} avg, ${grade(cl.maxGrade)} max`],
