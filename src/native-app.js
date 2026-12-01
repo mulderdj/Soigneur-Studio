@@ -10,9 +10,11 @@ import { SystemBars } from '@capacitor/core';
 import { KeepAwake } from '@capacitor-community/keep-awake';
 import { installNativeBluetooth, isNativeApp } from './ble/native-bluetooth.js';
 import { installNativeGeolocation } from './gps-native.js';
+import { startCutout } from './native-cutout.js';
 
 if(installNativeBluetooth()) {
     installNativeGeolocation();   // GPS from the phone, kept going in the background
+    startCutout();                // full screen: the header beside the camera hole, not below it
     KeepAwake.keepAwake().catch(e => console.warn(':native :keep-awake', e));
     // Full screen hides Android's status and navigation bars too (a swipe from the edge shows them for a moment)
     window.addEventListener('app:fullscreen', e => {

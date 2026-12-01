@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(CutoutPlugin.class);   // where the camera hole is (native-app.js)
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }
