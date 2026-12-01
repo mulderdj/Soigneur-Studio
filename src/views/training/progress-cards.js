@@ -12,6 +12,7 @@ import { volumeChart, zonesChart, curveChart, ftpChart } from './chart-models.js
 import { polarisedChart } from '../charts/insight-models.js';
 import { classifyIntensity } from '../../analysis/insights.js';
 import { esc } from './format.js';
+import { chipSelect } from './chip-select.js';
 
 const NUDGE = 0.05;
 
@@ -32,10 +33,7 @@ function ftpNudge(estimate, ftp) {
 
 const zoneColors = el => [1, 2, 3, 4, 5, 6, 7].map(i => token(el, `--zone-${i}`));
 
-function segmented(name, options, value) {
-    return `<div class="segmented" role="group" aria-label="${esc(name)}">${options.map(([k, label]) =>
-        `<button type="button" class="segmented__opt" data-opt="${k}" aria-pressed="${k === value}">${label}</button>`).join('')}</div>`;
-}
+const segmented = (name, options, value) => chipSelect(name, 'opt', options, value);
 
 // a chart card whose header has a toggle (data-opt): the metric or the unit
 class ToggleCard extends UPlotCard {
@@ -65,8 +63,7 @@ class VolumeCard extends ToggleCard {
     head() {
         this.option = this.option ?? this.defaultOption;
         this.sport = this.sport ?? 'all';
-        const sportSeg = this.option === 'kj' ? '' : `<div class="segmented" role="group" aria-label="Sport">${VOLUME_SPORTS.map(([k, label]) =>
-            `<button type="button" class="segmented__opt" data-sport="${k}" aria-pressed="${k === this.sport}">${label}</button>`).join('')}</div>`;
+        const sportSeg = this.option === 'kj' ? '' : chipSelect('Sport', 'sport', VOLUME_SPORTS, this.sport);
         return `<h2 class="card__title">${this.title}</h2><div class="mc-toggles">${sportSeg}${segmented(this.title, this.options, this.option)}</div>`;
     }
     onHeadClick(e) {
@@ -99,11 +96,9 @@ class CurveCard extends ToggleCard {
         this.compare = this.compare ?? 'all';
         const unitSeg = segmented(this.title, this.options, this.option);
         this.where = this.where ?? 'all';
-        const cmpSeg = `<div class="segmented" role="group" aria-label="Compare">${[['all', 'All time'], ['90d', '90 days'], ['prior', 'Prior season']].map(([k, label]) =>
-            `<button type="button" class="segmented__opt" data-compare="${k}" aria-pressed="${k === this.compare}">${label}</button>`).join('')}</div>`;
+        const cmpSeg = chipSelect('Compare', 'compare', [['all', 'All time'], ['90d', '90 days'], ['prior', 'Prior season']], this.compare);
         // indoor (virtual and trainer rides) and outdoor power, apart or together
-        const whereSeg = `<div class="segmented" role="group" aria-label="Where">${[['all', 'All rides'], ['outdoor', 'Outdoor'], ['indoor', 'Indoor']].map(([k, label]) =>
-            `<button type="button" class="segmented__opt" data-where="${k}" aria-pressed="${k === this.where}">${label}</button>`).join('')}</div>`;
+        const whereSeg = chipSelect('Where', 'where', [['all', 'All rides'], ['outdoor', 'Outdoor'], ['indoor', 'Indoor']], this.where);
         return `<h2 class="card__title">${this.title}</h2><div class="mc-toggles">${cmpSeg}${unitSeg}${whereSeg}</div>`;
     }
     onHeadClick(e) {

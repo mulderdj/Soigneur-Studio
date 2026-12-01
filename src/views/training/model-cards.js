@@ -18,6 +18,7 @@ import { modelNow } from '../../training/rider-model-wiring.js';
 import { UPlotCard, token } from './uplot-chart.js';
 import { durationLabel, cpTrendChart } from './chart-models.js';
 import { esc, fmtDay } from './format.js';
+import { chipSelect, listenChips } from './chip-select.js';
 
 let latest = null;
 const cards = new Set();
@@ -43,10 +44,7 @@ xf.sub('db:watchStatus', s => {
 
 const kj = w => `${(w / 1000).toFixed(1)} kJ`;
 
-function segmented(name, attr, options, value) {
-    return `<div class="segmented" role="group" aria-label="${esc(name)}">${options.map(([k, label]) =>
-        `<button type="button" class="segmented__opt" data-${attr}="${k}" aria-pressed="${k === value}">${label}</button>`).join('')}</div>`;
-}
+const segmented = chipSelect;
 
 class ModelCardBase extends HTMLElement {
     set data(d) { this._data = d; this.render(); }
@@ -56,6 +54,7 @@ class ModelCardBase extends HTMLElement {
         if(!this.listening) {
             this.listening = true;
             this.addEventListener('click', e => this.onClick(e));
+            listenChips(this, e => this.onClick(e));
         }
         this.render();
     }

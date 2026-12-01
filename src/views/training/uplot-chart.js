@@ -28,6 +28,7 @@
 
 import uPlot from 'uplot';
 import { esc, fmtDay } from './format.js';
+import { chipSelect, listenChips } from './chip-select.js';
 import { ChartTooltip } from '../charts/tooltip.js';
 
 const DAY = 86400;
@@ -82,6 +83,7 @@ class UPlotCard extends HTMLElement {
             this.$tip = this.querySelector('.uc-tip');
             this.tooltip = new ChartTooltip(this.$tip, {owner: this});
             this.addEventListener('click', e => this.onClick(e));
+            listenChips(this, e => this.onClick(e));
         }
         if(typeof ResizeObserver === 'function') {
             this.resize = new ResizeObserver(() => this.plot?.setSize(this.size()));
@@ -133,8 +135,7 @@ class UPlotCard extends HTMLElement {
 
     rangeButtons(model) {
         if(!model.ranges?.length) return '';
-        return `<div class="segmented uc-ranges" role="group" aria-label="Period">${model.ranges.map(([k, label]) =>
-            `<button type="button" class="segmented__opt" data-range="${k}" aria-pressed="${k === this.range}">${label}</button>`).join('')}</div>`;
+        return chipSelect('Period', 'range', model.ranges, this.range);
     }
 
     rebuild() {
