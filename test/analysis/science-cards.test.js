@@ -182,7 +182,7 @@ describe('<curve-card> comparison toggle', () => {
 
         el.querySelector('[data-compare="prior"]').click();
         expect(calls).toHaveLength(2);
-        expect(el.querySelector('[data-compare="prior"]').getAttribute('aria-pressed')).toBe('true');
+        expect(el.querySelector('[data-compare="prior"]').selected).toBe(true);
         expect(el.querySelector('.pc-legend').textContent).toContain('Prior season');
     });
 });
