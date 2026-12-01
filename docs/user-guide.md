@@ -323,7 +323,7 @@ Open any ride (from Soigneur, Garmin, intervals.icu or an imported `.fit`) from 
 - **Intervals.** One compact line per interval: time, average against target, and a status (*On target*, *Cut short*, *Skipped*, …). Tap a line for its details: NP, % of FTP, difference from target, time on target, fade, heart rate, HR drift and cadence. Tap the magnifier to zoom the chart to that interval. Recoveries are hidden until you tap *Show recoveries*. Without a workout, Soigneur finds the intervals from your power, or uses your laps.
 - **Climbs.** Under the intervals, every climb Soigneur finds from the ride's altitude: at least 500 m long, 25 m up and 3 % on average, with short dips inside a climb counted as part of it. Each line shows the climb's category (*Cat 4* to *HC*, from length × gradient), time, average power and length · gradient. Tap it for the same details as an interval plus height, average and maximum gradient, VAM (metres climbed per hour) and W/kg, and the chart zooms to it.
 - **Route.** The map. Moving over the chart moves a marker along the route.
-- **Notes & analysis.** See [section 8](#8-notes-and-comments). The text box can be dragged wider or narrower.
+- **Notes & analysis.** See [section 8](#8-notes-and-comments). The text box can be dragged taller or shorter.
 - **Insights and cards.** Decoupling, efficiency, W′bal with each match, durability, best efforts and time in zones.
 
 ![Ride analysis: header, facts and the whole ride](img/analysis-desktop.png)
