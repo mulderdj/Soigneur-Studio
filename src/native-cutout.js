@@ -31,9 +31,14 @@ function overlaps(a, b) {
            a.top < b.bottom + MARGIN && a.bottom > b.top - MARGIN;
 }
 
+// the header's icons in its row: not the hidden or floating ones (the screen hint)
 /** @param {HTMLElement} header */
 function items(header) {
-    return /** @type {HTMLElement[]} */ ([...header.children]).filter(el => el.getBoundingClientRect().width > 0);
+    return /** @type {HTMLElement[]} */ ([...header.children]).filter(el => {
+        const cs = getComputedStyle(el);
+        return el.getBoundingClientRect().width > 0 && cs.position !== 'absolute' && cs.position !== 'fixed' &&
+               cs.visibility !== 'hidden' && cs.display !== 'none';
+    });
 }
 
 /** @param {HTMLElement} header @param {Box[]} holes */

@@ -50,6 +50,16 @@ describe('camera cutout', () => {
         expect(h.style.paddingTop).toBe('');
     });
 
+    test('the hidden screen hint over the middle does not count', () => {
+        const h = header([10, 60, 110, 300]);
+        const hint = document.createElement('div');
+        hint.style.cssText = 'position: absolute; visibility: hidden';
+        hint.getBoundingClientRect = () => ({left: 150, right: 250, top: 10, bottom: 50, width: 100, height: 40});
+        h.append(hint);
+        expect(fitAroundHoles(h, [{left: 185, top: 0, right: 215, bottom: 30}])).toBe('clear');
+        expect(h.style.paddingTop).toBe('');
+    });
+
     test('no room beside it: the header goes just below the hole', () => {
         const h = header([10, 60, 110, 160, 210, 260, 310, 355], {autoAt: 5});
         expect(fitAroundHoles(h, [{left: 165, top: 0, right: 195, bottom: 30}])).toBe('below');
