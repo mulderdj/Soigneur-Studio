@@ -4,6 +4,8 @@
 
 Indoor and outdoor cycling and training, on your own server. Ride structured workouts on a smart trainer in the browser over Bluetooth or WebUSB ANT+, record outdoor GPS rides with interactive maps, and keep your training, health data and plan together for you and your household. One interface for every screen (phone, portrait or on the handlebars in landscape, tablet, laptop, PC and TV), in dark, light, and Material You themes.
 
+**Documentation**: the [user guide](docs/user-guide.md) (everything the app does, set-up and troubleshooting) and the [developer guide](docs/developer-guide.md) (architecture, API, testing, deployment).
+
 **Walkthrough**: [a tour of every page with screenshots](docs/walkthrough/README.md) and a [44-second screencast](docs/walkthrough/walkthrough.mp4).
 
 <a href="docs/walkthrough/README.md"><img src="docs/walkthrough/img/walkthrough.gif" alt="Riding a workout, then the Training page: form, calendar, planning, progress" width="560"></a>

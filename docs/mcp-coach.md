@@ -9,7 +9,7 @@ Soigneur does all the calculations (using the exact same modules as the Ride, Tr
 1. Open Soigneur Studio and click your **rider pill** (top left).
 2. Go to the **Account** tab (you must be signed in to your self-hosted account server).
 3. Under **AI access**, enter a name (for example `Claude Code on my PC`), choose a scope, and click **Create a key**:
-   - **read my training** (`read` scope): lets the AI read your profile, rides, ride analyses, fitness/form, progress, health data, plan and workout library. It cannot change anything.
+   - **read my training** (`read` scope): lets the AI read your profile, rides, ride analyses, fitness/form, progress, health data, plan and workout library, and write its analysis as a note on a ride. It cannot change anything else.
    - **read my training and change my plan** (`plan` scope): everything above, plus adding, moving and removing planned workouts. It still cannot delete rides, change your FTP/settings/password, touch connected services or manage accounts.
 4. Copy the key (`sst_…`) right away — it is shown only once. Keys are stored SHA-256 hashed on the server (up to 20 per rider) and can be revoked at any time with **Remove** (disabling a rider account also revokes AI access immediately).
 
@@ -99,6 +99,13 @@ All dates are `YYYY-MM-DD` in the rider's time zone. Units are encoded in key na
 | `get_health` | `from?`, `to?` | Nightly Garmin health metrics (default last 14 days): HRV vs normal range, resting HR and trend, sleep, and Body Battery. |
 | `get_plan` | `from?`, `to?` | Planned workouts (`entries`: id, day, name, status, origin, planned TSS, duration, steps), season `goal_events` (`A` / `B` / `C` priority, event type, target duration/TSS, notes), and derived weekly training `phases` (`base`, `build`, `peak`, `taper`, `mini_taper`). |
 | `list_workouts` | `query?` | Built-in workouts, built-in tests, and your own library: id, name, source, category, duration, planned TSS, and description. |
+
+### Ride notes (`read` or `plan` scope)
+
+| Tool | Inputs | Does |
+|---|---|---|
+| `list_ride_comments` | `ride_id` | The notes and analyses on a ride, oldest first: the athlete's, their coaches' and earlier AI notes, with role, author and time. `ride_id` may be `"latest"`. |
+| `add_ride_comment` | `ride_id`, `text` | Saves a note (up to 4000 characters) on the ride, shown with an *AI* badge on the ride page and in the feed. |
 
 ### Write tools (`plan` scope only)
 
