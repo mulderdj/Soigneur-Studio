@@ -205,7 +205,9 @@ Other projects looked at:
 
 None is a better browser engine than the current one.
 
-### 13. Running (future)
+### 13. Running
+Status (2026-12-01): **13a (outdoor runs) merged in `main`:** the activity page knows a run (pace, GAP, NGP, rTSS, splits per km, running dynamics, pace:HR decoupling, pace for intervals and climbs, chart along pace), a running threshold pace (Settings, with an estimate from heart rate against GAP), pace-based load before heart rate, a Running card on Progress (weekly km, best 1/5/10 km and half), glossary entries and the AI coach's run block. Still to come: 13b indoor running (treadmill FTMS, foot pods, Stryd, run workouts), only if the rider runs indoors.
+
 - **Why:** the rider also runs; Garmin already brings the runs in, and load, readiness and heart-rate zones (with the running threshold) already count them.
 - **Outdoor runs, analysed:** pace and grade-adjusted pace, cadence, stride length, ground contact time and vertical oscillation (where the watch or HRM-Pro records them), running power (Stryd or Garmin), heart-rate zones from the running threshold, splits per km and laps, decoupling of pace against heart rate. The ride page (subproject 7) becomes an activity page that knows the sport.
 - **Running load:** pace-based load (rTSS from threshold pace) next to the heart-rate load already used; a running threshold pace and power in the rider model (6).

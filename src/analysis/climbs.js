@@ -173,4 +173,31 @@ function detectClimbs(samples = []) {
     return climbs;
 }
 
-export { detectClimbs, categoryOf, MIN_LENGTH, MIN_GAIN, MIN_GRADE };
+/**
+ * The gradient under every sample (a fraction, e.g. 0.05 = 5 %), from the
+ * same smoothed profile as the climbs: over `span` m centred on the sample.
+ * null where the ride has no distance and altitude there.
+ *
+ * @param {Array<{distance?: number | null, altitude?: number | null}>} samples
+ * @param {number} [span]
+ * @returns {Array<number | null>}
+ */
+function gradeAlong(samples = [], span = 50) {
+    const out = new Array(samples.length).fill(null);
+    const track = trackOf(samples);
+    if(track.length < 2 || track[track.length - 1].d - track[0].d < span) return out;
+    const {d0, alt} = profileOf(track);
+    const half = Math.max(1, Math.round(span / STEP / 2));
+    let last = null;
+    samples.forEach((s, i) => {
+        if(!num(s?.distance)) { out[i] = last; return; }
+        const k = Math.round((s.distance - d0) / STEP);
+        if(k < 0 || k >= alt.length) { out[i] = last; return; }
+        const lo = Math.max(0, k - half), hi = Math.min(alt.length - 1, k + half);
+        last = hi > lo ? (alt[hi] - alt[lo]) / ((hi - lo) * STEP) : 0;
+        out[i] = last;
+    });
+    return out;
+}
+
+export { detectClimbs, gradeAlong, categoryOf, MIN_LENGTH, MIN_GAIN, MIN_GRADE };

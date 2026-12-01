@@ -291,6 +291,7 @@ Progress shows your long-term trends as cards. Use the chips at the top (*All*, 
 | **Health** | Last night's HRV against your range, resting heart rate, sleep and Body Battery, with 60-day trends |
 | **Readiness and rides** | How your rides went on *Ready*, *Take care* and *Rest* days |
 | **Weight & W/kg** | Weight and power-to-weight over time |
+| **Running** | Kilometres or hours of running per week, your fastest 1 km, 5 km, 10 km and half marathon (last 90 days and ever, from runs you have opened), and your threshold pace. The *Running* chip shows it on its own |
 | **Aerobic efficiency**, **Aerobic decoupling** | How your aerobic engine develops |
 | **Plan compliance** | Planned against done |
 
@@ -310,9 +311,10 @@ Hover over or touch a chart to see the values and the ride behind them. Drag to 
 Each activity gets a load from the first source that is available:
 
 1. Power.
-2. Heart rate against your threshold heart rate for that sport. Set it under Settings; otherwise Garmin's value is used.
-3. Your rating of how hard it felt (1–10).
-4. An estimate from the sport and the duration.
+2. For runs, pace against your running threshold pace (rTSS): the run's normalized graded pace once you have opened it, otherwise its average pace when the run is flat enough (at most 10 m up per km). Set the threshold pace under Settings (*Threshold pace, running*, as minutes:seconds per km); after five runs with heart rate, Settings suggests one, worked out from your heart rate against grade-adjusted pace at your running threshold heart rate.
+3. Heart rate against your threshold heart rate for that sport. Set it under Settings; otherwise Garmin's value is used.
+4. Your rating of how hard it felt (1–10).
+5. An estimate from the sport and the duration.
 
 The calendar marks loads that don't come from power with **HR**, **RPE** or **est.**
 
@@ -323,6 +325,7 @@ Open any ride (from Soigneur, Garmin, intervals.icu or an imported `.fit`) from 
 - **Header.** Name, date, sport, source and the main facts (time, distance, TSS, IF, NP, average HR). The bin icon deletes the ride.
 - **Chart.** The whole ride. Drag to zoom. The dashed line is the workout target. Climbs are marked with a light band and a line along the top. Click a point to open the interval or climb that holds it in the table right below. *Time* / *Distance* picks what the chart runs along (seconds or km); the choice is remembered on this device, and *Distance* only shows for rides with distance.
 - **Intervals.** One compact line per interval: time, average against target, and a status (*On target*, *Cut short*, *Skipped*, …). Tap a line for its details: NP, % of FTP, difference from target, time on target, fade, heart rate, HR drift and cadence. Tap the magnifier to zoom the chart to that interval. Recoveries are hidden until you tap *Show recoveries*. Without a workout, Soigneur finds the intervals from your power, or uses your laps.
+- **Runs.** A run's page knows it is a run. The facts show moving time, distance, pace, grade-adjusted pace (GAP) and the load. The chart shows pace (faster at the top) instead of speed, with GAP, cadence in steps per minute, ground contact, vertical oscillation and step length to switch on. Below the intervals: a **Pace** card (pace, GAP, NGP, rTSS against your threshold pace, metres up and down, pace:HR decoupling on runs of 30 minutes or more, running power if your watch or pod records it), **Running dynamics** (cadence, step length, ground contact time and balance, vertical oscillation and ratio, where the watch or strap recorded them) and **Splits** per km (pace, GAP, heart rate, cadence, metres up and down; tap a km to zoom the chart to it). Intervals and climbs show their pace. Heart-rate zones use your running threshold heart rate.
 - **Climbs.** Under the intervals, every climb Soigneur finds from the ride's altitude: at least 500 m long, 25 m up and 3 % on average, with short dips inside a climb counted as part of it. Each line shows the climb's category (*Cat 4* to *HC*, from length × gradient), time, average power and length · gradient. Tap it for the same details as an interval plus height, average and maximum gradient, VAM (metres climbed per hour) and W/kg, and the chart zooms to it.
 - **Route.** The map. Moving over the chart moves a marker along the route.
 - **Notes & analysis.** See [section 8](#8-notes-and-comments). The text box can be dragged taller or shorter.
@@ -443,7 +446,7 @@ You can remove a key at any time. Full details, including all tools and privacy 
 | Section | Contains |
 |---|---|
 | **Devices** | Trainer, power meter, heart rate, speed and cadence, Moxy, CORE, controls; per-trainer spin-down count |
-| **Ride & Trainer** | Sound volume, Power Match, Fuelling Reminder (off / 15 / 20 / 30 min), Auto Start, Auto Pause, simulation, voice coach (chattiness, tone, voice), threshold heart rate per sport |
+| **Ride & Trainer** | Sound volume, Power Match, Fuelling Reminder (off / 15 / 20 / 30 min), Auto Start, Auto Pause, simulation, voice coach (chattiness, tone, voice), threshold heart rate per sport, running threshold pace (with an estimate from your runs) |
 | **Appearance** | Theme (dark, light), palette (default or Material You), map style, units (metric or imperial) |
 | **About** | Version and licence |
 

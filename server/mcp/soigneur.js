@@ -20,6 +20,7 @@ import { currentModel, powerProfile, meanMaximal } from '../../src/training/ride
 import { hrvRangeOn, hrvState, restingTrend, sortedDays } from '../../src/training/wellness.js';
 import { localDay, today as localToday, addDays, daysBetween, weekStart } from '../../src/training/dates.js';
 import { analyseRide } from '../../src/analysis/ride.js';
+import { analyseRun, isRunSport } from '../../src/analysis/run.js';
 import { rideWorkout } from '../../src/analysis/ride-workout.js';
 import { reps, hrRecovery, rideCurve, efficiency, decouplingTrend, durabilityTrend, polarised } from '../../src/analysis/insights.js';
 import { workouts as builtinZwo } from '../../src/workouts/workouts.js';
@@ -351,7 +352,20 @@ function createSoigneur({api, today = localToday, cacheMs = CACHE_MS, now = () =
         });
 
         const pausedS = (ride.pauses ?? []).reduce((acc, x) => acc + (x.end - x.start), 0);
+        // a run: pace, grade-adjusted pace, rTSS, running dynamics and splits
+        const tp = th.runningPace > 0 ? th.runningPace : null;
+        const r = isRunSport(summary.sport ?? ride.sport) ? analyseRun(ride.samples, {pauses: ride.pauses ?? [], thresholdSpeed: tp ? 1000 / tp : null}) : null;
+        const run = r ? {
+            distance_m: r.distance, moving_s: r.movingSeconds, pace_s_per_km: r0(r.pace), gap_s_per_km: r0(r.gapPace), ngp_s_per_km: r0(r.ngpPace),
+            threshold_pace_s_per_km: tp, rtss: r.rtss, intensity: r.intensity, elevation_gain_m: r.gain, elevation_loss_m: r.loss,
+            pace_hr_decoupling_pct: r.decoupling, avg_running_power_w: r.avgPower,
+            dynamics: {cadence_spm: r.dynamics.cadence, step_length_m: r.dynamics.stepLength, ground_contact_ms: r.dynamics.stanceTime,
+                       gct_balance_left_pct: r.dynamics.stanceBalance, vertical_oscillation_cm: r.dynamics.verticalOscillation, vertical_ratio_pct: r.dynamics.verticalRatio},
+            splits: r.splits.map(s => ({km: s.n, distance_m: s.distance, time_s: s.seconds, pace_s_per_km: r0(s.pace), gap_s_per_km: r0(s.gapPace),
+                                        avg_hr_bpm: s.avgHr, cadence_spm: s.cadence, gain_m: s.gain, loss_m: s.loss})),
+        } : null;
         return {
+            ...(run ? {run} : {}),
             ride: rideRow(summary, linked?.workout?.meta?.name ?? linked?.name ?? null),
             ftp_used_w: r0(ftp), threshold_hr_used_bpm: lthr,
             planned_workout: workout ? {name: workout.meta?.name ?? null, duration_s: workoutDuration(workout), steps: stepsOf(workout)} : null,

@@ -12,6 +12,7 @@
 //
 
 import { esc } from '../training/format.js';
+import { fmtPace } from '../../analysis/run.js';
 
 const SOURCE = {
     workout: 'From the workout\'s steps.',
@@ -95,6 +96,7 @@ class IntervalTable extends HTMLElement {
     details(iv, rep, {power, planned}) {
         const s = iv.stats;
         const items = [
+            ...(num(s?.pace) ? [['Pace', `${fmtPace(s.pace)} /km`]] : []),
             ...(power ? [['NP', `${w(s?.np)} W`], ['% FTP', num(s?.pctFtp) ? `${Math.round(s.pctFtp)} %` : '–']] : []),
             ...(planned && power && iv.kind === 'work' ? [['± target', rep ? signed(rep.diffW, ' W') : '–'], ['On target', pct(s?.onTarget)]] : []),
             ...(power ? [['Fade', num(s?.fade) ? signed(s.fade * 100, ' %') : '–']] : []),
@@ -113,6 +115,7 @@ class IntervalTable extends HTMLElement {
             ['Height', `${cl.gain} m`],
             ['Gradient', `${grade(cl.avgGrade)} avg, ${grade(cl.maxGrade)} max`],
             ['VAM', num(cl.vam) ? `${cl.vam} m/h` : '–'],
+            ...(num(s?.pace) ? [['Pace', `${fmtPace(s.pace)} /km`]] : []),
             ...(power ? [['W/kg', num(cl.wkg) ? cl.wkg.toFixed(2) : '–'], ['NP', `${w(s?.np)} W`], ['% FTP', num(s?.pctFtp) ? `${Math.round(s.pctFtp)} %` : '–'],
                 ['Fade', num(s?.fade) ? signed(s.fade * 100, ' %') : '–']] : []),
             ['HR', num(s?.avgHr) ? `${s.avgHr}${num(s.maxHr) ? ` / ${s.maxHr}` : ''} bpm` : '–'],
@@ -131,6 +134,7 @@ class IntervalTable extends HTMLElement {
             const cat = cl.category ? `${cl.category === 'HC' ? 'HC' : `Cat ${cl.category}`} · ` : '';
             const main = power
                 ? `<span class="it-avg"><b>${w(s?.avgPower)}</b> W</span>`
+                : num(s?.pace) ? `<span class="it-avg"><b>${fmtPace(s.pace)}</b> /km</span>`
                 : `<span class="it-avg"><b>${num(s?.avgHr) ? s.avgHr : '–'}</b> bpm</span>`;
             return `<li class="it-row is-climb${open ? ' is-open' : ''}" data-climb="${c}">
                 <button type="button" class="it-sum" data-toggle="c${c}" data-zoom="${cl.start},${cl.end}"
@@ -177,9 +181,10 @@ class IntervalTable extends HTMLElement {
             const status = rep ? rep.status : null;
             const open = this.open === i;
             const target = planned && num(iv.target) && iv.target > 0 ? iv.target : null;
-            // the headline number: watts (against the target), else heart rate
+            // the headline number: watts (against the target), else a run's pace, else heart rate
             const main = power
                 ? `<span class="it-avg"${rep ? ` data-close="${closeness(rep.diffPct) ?? ''}"` : ''}><b>${w(s?.avgPower)}</b>${target ? ` / ${w(target)}` : ''} W</span>`
+                : num(s?.pace) ? `<span class="it-avg"><b>${fmtPace(s.pace)}</b> /km</span>`
                 : `<span class="it-avg"><b>${num(s?.avgHr) ? s.avgHr : '–'}</b> bpm</span>`;
             const name = esc(this.label(iv));
             return `<li class="it-row${iv.kind === 'work' ? ' is-work' : ''}${iv.kind === 'rest' ? ' is-rest' : ''}${open ? ' is-open' : ''}" data-iv="${i}">

@@ -324,7 +324,7 @@ describe('threshold heart rate in Settings', () => {
         expect(running.value).toBe('171');
         cycling.value = '158';
         el.querySelector('form').dispatchEvent(new Event('submit', {cancelable: true, bubbles: true}));
-        expect(saved).toEqual([{cycling: '158', running: '171'}]);
+        expect(saved).toEqual([{cycling: '158', running: '171', runningPace: null}]);
     });
 });
 

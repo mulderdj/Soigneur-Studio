@@ -20,7 +20,8 @@ import { xf } from '../functions.js';
 import { idb } from '../storage/idb.js';
 import { uuid } from '../storage/uuid.js';
 import { rideSummary, SUMMARY_VERSION } from './summary.js';
-import { fitToSamples } from './fit-records.js';
+import { fitToSamples, readRide } from './fit-records.js';
+import { analyseRun, bestEfforts, isRunSport } from '../analysis/run.js';
 import { matchRide } from './plan.js';
 import { isGoalEvent, normalizeGoalEvent, goalEventsFromPlan } from './season.js';
 import { mergeRides } from './merge.js';
@@ -454,11 +455,31 @@ async function allPlanEntries() {
 // parser was there, or by an older app) is read from its .zwo now
 const needsSteps = (e) => e.origin === 'intervals' && e.zwo && e.workout && !(e.workout.intervals?.length > 0);
 
+// a run read once: its normalized graded pace (for rTSS), grade-adjusted
+// speed, climbing and best times over 1, 5, 10 km and the half marathon
+async function enrichRunFromFit(existing, view) {
+    if(existing.runAnalysed) return;
+    const read = readRide(view);
+    const run = read.samples.length ? analyseRun(read.samples, {pauses: read.pauses ?? []}) : null;
+    const next = {
+        ...existing, runAnalysed: 1,
+        ...(run ? {
+            ngp: Math.round(run.ngp * 1000) / 1000, gapSpeed: Math.round(run.gapSpeed * 1000) / 1000,
+            elevationGain: Number.isFinite(existing.elevationGain) ? existing.elevationGain : run.gain,
+            bestEfforts: bestEfforts(read.samples),
+        } : {}),
+    };
+    await idb.put(EXTERNAL, next);
+    changed();
+}
+
 async function enrichExternalFromFit(id, view) {
     if(!/^(garmin|icu)-/.test(id)) return;
     try {
         const existing = await idb.get(EXTERNAL, id);
-        if(!existing || existing.deleted || (existing.sport ?? 'cycling') !== 'cycling') return;
+        if(!existing || existing.deleted) return;
+        if(isRunSport(existing.sport)) { await enrichRunFromFit(existing, view); return; }
+        if((existing.sport ?? 'cycling') !== 'cycling') return;
         if(existing.durability !== null && existing.durability !== undefined && existing.decoupling !== null && existing.decoupling !== undefined) return;
         const read = fitToSamples(view);
         if(!read.samples.length) return;

@@ -34,6 +34,7 @@ const athleteSource = {
         return {
             ftp: p.ftp, weight: p.weight, wprime: eff.wprime, cp: eff.source === 'model' ? eff.cp : null, wbalSource: eff.source,
             lthr: (/run/.test(summary?.sport ?? '') ? th.running : th.cycling) ?? null,
+            runningPace: th.runningPace ?? null,
             workout: planned,
             summaries: all,
         };
@@ -67,6 +68,7 @@ const rideSource = {
             ftp: db.ftp, weight: db.weight, wprime: eff.wprime, cp: eff.source === 'model' ? eff.cp : null, wbalSource: eff.source,
             // a run's heart-rate zones from the running threshold
             lthr: (/run/.test(summary?.sport ?? '') ? thresholds.effective().running : thresholds.effective().cycling) ?? null,
+            runningPace: thresholds.effective().runningPace ?? null,
             workout: ridden,
             summaries: await history.summaries(),
         };

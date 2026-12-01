@@ -51,8 +51,8 @@ describe('effectiveLoad', () => {
 
 describe('thresholds and resting heart rate', () => {
     test('the rider\'s own threshold beats Garmin\'s, per sport', () => {
-        expect(mergeThresholds({cycling: 158, running: null}, {cycling: 165, running: 172})).toEqual({cycling: 158, running: 172});
-        expect(mergeThresholds(null, null)).toEqual({cycling: null, running: null});
+        expect(mergeThresholds({cycling: 158, running: null}, {cycling: 165, running: 172})).toEqual({cycling: 158, running: 172, runningPace: null});
+        expect(mergeThresholds(null, null)).toEqual({cycling: null, running: null, runningPace: null});
     });
 
     test('resting heart rate: that day, else the nearest earlier day within 7 days', () => {

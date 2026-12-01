@@ -11,13 +11,14 @@
 // (Time / Distance, remembered on this device). Climbs (analysis.climbs)
 // are marked with a band; work intervals are shaded.
 //
-//   el.data = {samples, analysis, ftp}
+//   el.data = {samples, analysis, ftp, run?}   run: analyseRun's, for a run's pace and dynamics
 //
 
 import uPlot from 'uplot';
 import { DEFAULT_PERCENTAGES } from '../../analytics.js';
 import { esc, fmtDuration } from '../training/format.js';
 import { ChartTooltip } from '../charts/tooltip.js';
+import { paceOf, fmtPace } from '../../analysis/run.js';
 
 let syncSeq = 0;
 
@@ -222,9 +223,19 @@ class RideChart extends HTMLElement {
         if(power) list.push({key: 'power', pane: 'power', label: 'Power', scale: 'w', unit: 'W', raw: samples.map(s => s.power), smooth: true, show: true, width: narrow ? 1.75 : 1.5});
         if(analysis.target?.some(num)) list.push({key: 'target', pane: 'power', label: 'Target', scale: 'w', unit: 'W', raw: analysis.target, show: true, dash: [5, 4], width: 1.25});
         if(hr) list.push({key: 'hr', pane: 'other', label: 'Heart rate', scale: 'bpm', unit: 'bpm', raw: samples.map(s => s.heartRate), show: true, width: 1.5});
-        if(has('cadence')) list.push({key: 'cadence', pane: 'other', label: 'Cadence', scale: 'rpm', unit: 'rpm', raw: samples.map(s => s.cadence), smooth: true, show: false, width: 1});
+        const run = this._data.run;
+        if(run) {
+            // a run: pace (min/km, faster up), grade-adjusted pace, steps per minute, the running dynamics
+            const pace = v => paceOf(v);
+            list.push({key: 'pace', pane: 'power', label: 'Pace', scale: 'pace', unit: '/km', raw: run.series.speed.map(pace), smooth: true, show: true, width: 1.5, fmt: fmtPace});
+            list.push({key: 'gap', pane: 'power', label: 'GAP', scale: 'pace', unit: '/km', raw: run.series.gap.map(pace), smooth: true, show: false, width: 1, dash: [4, 3], fmt: fmtPace});
+            if(has('cadence')) list.push({key: 'cadence', pane: 'other', label: 'Cadence', scale: 'spm', unit: 'spm', raw: samples.map(s => (num(s.cadence) && s.cadence > 0 ? s.cadence * 2 : null)), smooth: true, show: false, width: 1});
+            if(has('stanceTime')) list.push({key: 'gct', pane: 'other', label: 'Ground contact', scale: 'ms', unit: 'ms', raw: samples.map(s => s.stanceTime ?? null), smooth: true, show: false, width: 1});
+            if(has('verticalOscillation')) list.push({key: 'vo', pane: 'other', label: 'Vertical oscillation', scale: 'cm', unit: 'cm', raw: samples.map(s => (num(s.verticalOscillation) ? s.verticalOscillation / 10 : null)), smooth: true, show: false, width: 1, digits: 1});
+            if(has('stepLength')) list.push({key: 'step', pane: 'other', label: 'Step length', scale: 'mlen', unit: 'm', raw: samples.map(s => (num(s.stepLength) ? s.stepLength / 1000 : null)), smooth: true, show: false, width: 1, digits: 2});
+        } else if(has('cadence')) list.push({key: 'cadence', pane: 'other', label: 'Cadence', scale: 'rpm', unit: 'rpm', raw: samples.map(s => s.cadence), smooth: true, show: false, width: 1});
         if(analysis.wbal) list.push({key: 'wbal', pane: 'other', label: 'W′bal', scale: 'kj', unit: 'kJ', raw: analysis.wbal.series.map(w => (num(w) ? w / 1000 : null)), show: !narrow || !hr, width: 1.5, digits: 1});
-        if(has('speed')) list.push({key: 'speed', pane: 'other', label: 'Speed', scale: 'kmh', unit: 'km/h', raw: samples.map(s => (num(s.speed) ? s.speed * 3.6 : null)), show: !power, width: 1, digits: 1});
+        if(has('speed') && !run) list.push({key: 'speed', pane: 'other', label: 'Speed', scale: 'kmh', unit: 'km/h', raw: samples.map(s => (num(s.speed) ? s.speed * 3.6 : null)), show: !power, width: 1, digits: 1});
         if(samples.some(s => num(s.altitude))) list.push({key: 'alt', pane: 'other', label: 'Elevation', scale: 'm', unit: 'm', raw: samples.map(s => s.altitude), show: !power, width: 1, fill: true});
         return list;
     }
@@ -237,6 +248,8 @@ class RideChart extends HTMLElement {
             zones: [1, 2, 3, 4, 5, 6, 7].map(i => token(this, `--zone-${i}`)),
             shade: token(this, '--band', 'rgba(76,154,255,0.10)'), muted: token(this, '--muted'), line: token(this, '--line'),
             climb: token(this, '--warn', '#e8a33a'),
+            pace: token(this, '--accent'), gap: token(this, '--muted', '#8c98a8'),
+            gct: token(this, '--zone-5', '#e8a33a'), vo: token(this, '--zone-3', '#3fbf7f'), step: token(this, '--zone-6', '#e5484d'),
         };
     }
 
@@ -338,7 +351,7 @@ class RideChart extends HTMLElement {
         const sizes = this.paneSizes(paneSpecs.length);
         this.plots = [];
 
-        const unitFor = (scale) => ({w: 'W', bpm: 'bpm', kj: 'kJ', rpm: 'rpm', kmh: 'km/h', m: 'm'}[scale] ?? '');
+        const unitFor = (scale) => ({w: 'W', bpm: 'bpm', kj: 'kJ', rpm: 'rpm', kmh: 'km/h', m: 'm', pace: '/km', spm: 'spm', ms: 'ms', cm: 'cm', mlen: 'm'}[scale] ?? '');
 
         // Pre-compute left/right scales per pane so both stacked panes share
         // identical left and right gutters and align to the exact pixel on X.
@@ -370,6 +383,8 @@ class RideChart extends HTMLElement {
 
             const scales = {x: {time: false}};
             for(const s of spec.series) scales[s.scale] = {auto: true};
+            // pace: faster at the top
+            if(scales.pace) scales.pace = {auto: true, dir: -1};
             if(scales.w) scales.w = {auto: true, range: (u, min, max) => [0, Math.max(max, ftp * 1.2)]};
 
             const opts = {
@@ -387,7 +402,8 @@ class RideChart extends HTMLElement {
                     spec.showX
                         ? {...axis, size: 18, labelSize: 0, labelGap: 0, values: xTicks}
                         : {...axis, show: false, size: 0, labelSize: 0, labelGap: 0, grid: {show: true, stroke: c.line, width: 1}},
-                    {...axis, scale: left.scale, size: leftSize, label: null, labelSize: 0, labelGap: 0, values: (u, ts) => ts.map(t => `${Math.round(t)}`)},
+                    {...axis, scale: left.scale, size: left.scale === 'pace' ? leftSize + 6 : leftSize, label: null, labelSize: 0, labelGap: 0,
+                     values: (u, ts) => ts.map(t => (left.scale === 'pace' ? fmtPace(t) : `${Math.round(t)}`))},
                     ...(right ? [{...axis, scale: right.scale, side: 1, size: rightSize, label: null, labelSize: 0, labelGap: 0, grid: {show: false}, values: (u, ts) => ts.map(t => `${Math.round(t)}`)}] : []),
                 ],
                 cursor: {
@@ -531,7 +547,7 @@ class RideChart extends HTMLElement {
             .filter(s => s.show && num(s.raw[i]))
             .map(s => {
                 const v = s.raw[i];
-                return `<div><dt><i style="background:${esc(c[s.key])}"></i>${esc(s.label)}</dt><dd>${(s.digits ? v.toFixed(s.digits) : Math.round(v))} <small>${esc(s.unit)}</small></dd></div>`;
+                return `<div><dt><i style="background:${esc(c[s.key])}"></i>${esc(s.label)}</dt><dd>${(s.fmt ? s.fmt(v) : s.digits ? v.toFixed(s.digits) : Math.round(v))} <small>${esc(s.unit)}</small></dd></div>`;
             });
         const win = this._smoothWin > 1 ? ` <small class="rc-tip__avg">${this._smoothWin}s avg</small>` : '';
         const at = num(this._dist?.[i]) ? ` · ${this._dist[i].toFixed(1)} km` : '';

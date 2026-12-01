@@ -9,6 +9,7 @@
 
 import { xf } from '../../functions.js';
 import { analyseRide } from '../../analysis/ride.js';
+import { analyseRun, isRunSport, fmtPace } from '../../analysis/run.js';
 import { esc, fmtDuration, fmtDay, sportLabelFor } from '../training/format.js';
 import { openRide, rideFromHash } from './open-ride.js';
 import { confirmAction } from '../confirm.js';
@@ -18,6 +19,7 @@ import '../charts/route-map.js';
 import './ride-insights.js';
 import './interval-table.js';
 import './ride-cards.js';
+import './run-cards.js';
 import './ride-notes.js';
 
 const SOURCES = {garmin: 'Garmin', intervals: 'intervals.icu', fit: 'Imported .fit'};
@@ -37,6 +39,14 @@ function problemText(reason, summary) {
 }
 
 let lastFrom = 'training';
+
+// an interval's or climb's pace (s/km) from the distance it covered
+function withPace(iv, samples) {
+    if(!iv?.stats || iv.start === null || iv.start === undefined) return;
+    const at = i => { for(let k = i; k >= 0; k--) if(Number.isFinite(samples[k]?.distance)) return samples[k].distance; return null; };
+    const d0 = at(iv.start), d1 = at(Math.min(samples.length - 1, iv.end - 1));
+    if(d0 !== null && d1 !== null && d1 > d0 && iv.stats.duration > 0) iv.stats.pace = iv.stats.duration / (d1 - d0) * 1000;
+}
 
 class RidePage extends HTMLElement {
     static source = null;          // set by views.js (ride-source.js); replaced in tests
@@ -127,7 +137,11 @@ class RidePage extends HTMLElement {
                 ftp: context.ftp, weight: context.weight, wprime: context.wprime, cp: context.cp ?? null, lthr: context.lthr,
                 summaries: context.summaries, day: summary.day, id,
             });
-            this.ride = ride; this.analysis = analysis; this.context = context;
+            // a run: pace, GAP, splits and dynamics, and a pace for every interval and climb
+            const run = isRunSport(summary.sport ?? ride.sport) ? analyseRun(ride.samples, {pauses: ride.pauses ?? [],
+                thresholdSpeed: context.runningPace > 0 ? 1000 / context.runningPace : null}) : null;
+            if(run) for(const iv of [...analysis.intervals, ...(analysis.climbs ?? [])]) withPace(iv, ride.samples);
+            this.ride = ride; this.analysis = analysis; this.context = context; this.run = run;
             this.renderRide();
         } catch(e) {
             console.error(':ride-page', e);
@@ -137,10 +151,34 @@ class RidePage extends HTMLElement {
 
     // --- rendering ---
 
-    header(s) {
+    // the facts under the title; a run's pace from its summary, then from its file
+    facts(s, run = null) {
         const fact = (label, value) => (value === null || value === undefined || value === '' ? '' : `<div><dt>${label}</dt><dd>${value}</dd></div>`);
-        const when = s.start ? new Date(s.start).toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'}) : '';
         const km = Number.isFinite(s.distance) && s.distance > 0 ? `${(s.distance / 1000).toFixed(1)}<small> km</small>` : null;
+        if(isRunSport(s.sport)) {
+            const paceS = run?.pace ?? (s.distance > 0 && s.duration > 0 ? s.duration / s.distance * 1000 : null);
+            const gapS = run?.gapPace ?? (s.gapSpeed > 0 ? 1000 / s.gapSpeed : null);
+            return `<dl class="rp-facts">
+                ${fact('Time', esc(fmtDuration(run?.movingSeconds ?? s.duration ?? 0)))}
+                ${fact('Distance', run ? `${(run.distance / 1000).toFixed(1)}<small> km</small>` : km)}
+                ${fact('Pace', Number.isFinite(paceS) ? `${fmtPace(paceS)}<small> /km</small>` : null)}
+                ${fact('GAP', Number.isFinite(gapS) ? `${fmtPace(gapS)}<small> /km</small>` : null)}
+                ${fact('TSS', Number.isFinite(run?.rtss) ? run.rtss : Number.isFinite(s.tss) ? Math.round(s.tss) : null)}
+                ${fact('Avg HR', Number.isFinite(s.avgHr) ? `${Math.round(s.avgHr)}<small> bpm</small>` : null)}
+            </dl>`;
+        }
+        return `<dl class="rp-facts">
+                ${fact('Time', esc(fmtDuration(s.duration ?? 0)))}
+                ${fact('Distance', km)}
+                ${fact('TSS', Number.isFinite(s.tss) ? Math.round(s.tss) : null)}
+                ${fact('IF', Number.isFinite(s.if) ? s.if.toFixed(2) : null)}
+                ${fact('NP', Number.isFinite(s.np) ? `${Math.round(s.np)}<small> W</small>` : null)}
+                ${fact('Avg HR', Number.isFinite(s.avgHr) ? `${Math.round(s.avgHr)}<small> bpm</small>` : null)}
+            </dl>`;
+    }
+
+    header(s) {
+        const when = s.start ? new Date(s.start).toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'}) : '';
         return `
             <div class="rp-head">
                 <button type="button" class="btn btn--icon rp-back" data-rp-back aria-label="Back">
@@ -155,14 +193,7 @@ class RidePage extends HTMLElement {
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" fill="currentColor" stroke="none"/></svg>
                 </button>
             </div>
-            <dl class="rp-facts">
-                ${fact('Time', esc(fmtDuration(s.duration ?? 0)))}
-                ${fact('Distance', km)}
-                ${fact('TSS', Number.isFinite(s.tss) ? Math.round(s.tss) : null)}
-                ${fact('IF', Number.isFinite(s.if) ? s.if.toFixed(2) : null)}
-                ${fact('NP', Number.isFinite(s.np) ? `${Math.round(s.np)}<small> W</small>` : null)}
-                ${fact('Avg HR', Number.isFinite(s.avgHr) ? `${Math.round(s.avgHr)}<small> bpm</small>` : null)}
-            </dl>`;
+            ${this.facts(s)}`;
     }
 
     renderNotFound() {
@@ -208,7 +239,8 @@ class RidePage extends HTMLElement {
             <ride-insights class="rp-insights"></ride-insights>
             <section class="rp-cards"></section>`;
         this.$chart = this.querySelector('ride-chart');
-        this.$chart.data = {samples: this.ride.samples, analysis: a, ftp: this.context.ftp};
+        this.$chart.data = {samples: this.ride.samples, analysis: a, ftp: this.context.ftp, run: this.run};
+        if(this.run) this.querySelector('.rp-facts')?.replaceWith(Object.assign(document.createElement('div'), {innerHTML: this.facts(this.summary, this.run)}).firstElementChild);
         this.$map = hasRoute ? this.querySelector('route-map') : null;
         if(this.$map) {
             this.$map.setTrack({points: gpsPoints, ftp: this.context.ftp});
@@ -227,6 +259,13 @@ class RidePage extends HTMLElement {
         this.$chart.addEventListener('ride-chart:pick', e => table.openAt(e.detail.index));
         this.querySelector('ride-insights').data = {samples: this.ride.samples, pauses: this.ride.pauses ?? [], analysis: a,
             ftp: this.context.ftp, summaries: this.context.summaries ?? [], day: this.summary.day, id: this.rideId};
+        if(this.run) {
+            const runCards = document.createElement('run-cards');
+            runCards.className = 'rp-run-cards';
+            this.querySelector('.rp-cards').append(runCards);
+            runCards.data = {run: this.run};
+            runCards.addEventListener('interval-zoom', e => this.$chart.zoomTo(e.detail.start, e.detail.end));
+        }
         const cards = document.createElement('ride-cards');
         this.querySelector('.rp-cards').append(cards);
         cards.data = {analysis: a, ftp: this.context.ftp, wbalSource: this.context.wbalSource};
