@@ -19,6 +19,8 @@ class ApiError extends Error {
 // @ts-ignore: set by vite.config.mjs
 const ORIGIN = String(typeof __SOIGNEUR_API_ORIGIN__ === 'string' ? __SOIGNEUR_API_ORIGIN__ : '').replace(/\/+$/, '');
 
+const PROBE_TIMEOUT_MS = 8000;   // a server that does not answer is "offline", not a hang
+
 let availability; // Promise<{available, needsSetup, signup}> or {available: false, offline: true}
 
 // is an account server behind /api? (no server -> 404/502 from the static host)
@@ -27,7 +29,10 @@ function probe(force = false) {
     availability = (async () => {
         if(navigator.onLine === false) return {available: false, offline: true};
         try {
-            const res = await fetch(`${ORIGIN}/api/setup`, {headers: {Accept: 'application/json'}});
+            const res = await Promise.race([
+                fetch(`${ORIGIN}/api/setup`, {headers: {Accept: 'application/json'}}),
+                new Promise((_, fail) => setTimeout(() => fail(new Error('timeout')), PROBE_TIMEOUT_MS)),
+            ]);
             if(!res.ok || !String(res.headers.get('content-type')).includes('json')) return {available: false};
             const s = await res.json();
             return {available: true, needsSetup: !!s.needsSetup, signup: !!s.signup};

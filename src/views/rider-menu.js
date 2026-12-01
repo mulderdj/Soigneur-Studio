@@ -234,11 +234,14 @@ class RiderMenu extends HTMLElement {
 
     // --- dialog ---
 
+    // opens at once with what is known; the server's answer redraws it
     async open() {
-        this.server = await api.probe(true);
         this.flash = '';
+        const shown = JSON.stringify(this.server);
         this.render();
         if(!this.$dialog.open) this.$dialog.showModal();
+        this.server = await api.probe(true);
+        if(JSON.stringify(this.server) !== shown && this.$dialog.open) this.render();
     }
 
     say(text, level = 'good') {
