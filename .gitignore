@@ -18,3 +18,8 @@ env.js
 /test/visual/out/
 soigneur-root.crt
 .~lock.*
+
+# desktop app
+/release/
+/electron/server.json
+/electron/icon.png
