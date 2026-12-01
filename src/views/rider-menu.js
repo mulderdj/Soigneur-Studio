@@ -598,7 +598,7 @@ class RiderMenu extends HTMLElement {
         const isAdmin = Boolean(cur.account?.token && cur.account.role === 'admin');
 
         this.$body.innerHTML = `
-            <h3 class="rm--h">Riders on this device</h3>
+            <h3 class="rm--h">Athletes on this device</h3>
             <ul class="rm--list">
                 ${list.map(r => `
                 <li class="rm--row list-row${r.current ? ' is-current' : ''}">
@@ -617,7 +617,7 @@ class RiderMenu extends HTMLElement {
                 </li>`).join('')}
             </ul>
             <form class="rm--form rm--inline" data-form="add-rider">
-                <label class="field">New rider <input class="input" name="name" maxlength="40" placeholder="Name" required></label>
+                <label class="field">New athlete <input class="input" name="name" maxlength="40" placeholder="Name" required></label>
                 <button type="submit" class="btn rm--btn rm--primary btn--primary">Add rider</button>
             </form>
             <p class="rm--note">Switching reloads the app with that rider's data. Removing a rider deletes their data from this device only.</p>

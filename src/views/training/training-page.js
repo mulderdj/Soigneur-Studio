@@ -79,6 +79,10 @@ class TrainingPage extends HTMLElement {
                     <button type="button" class="segmented__opt" aria-pressed="true">Calendar</button>
                     <button type="button" class="segmented__opt" data-go="workouts" aria-pressed="false">Library</button>
                 </div>` : ''}
+                ${this.view === 'feed' ? `<button type="button" class="btn btn--icon page-head__import" data-import-fit aria-label="Import .fit files" title="Import .fit files">
+                    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/></svg>
+                </button>
+                <input type="file" class="tp-file" accept=".fit,application/vnd.ant.fit" multiple hidden>` : ''}
                 <button type="button" class="btn btn--icon page-head__gear" data-go="settings" aria-label="Settings" title="Settings">
                     <svg width="22" height="22" aria-hidden="true"><use href="#icon--settings"></use></svg>
                 </button>
@@ -87,10 +91,6 @@ class TrainingPage extends HTMLElement {
         const status = `<p class="tp-status card__note" hidden></p>`;
         if(this.view === 'feed') {
             this.innerHTML = `${head}
-                <div class="tp-tools">
-                    <button type="button" class="btn" data-import-fit>Import .fit files</button>
-                    <input type="file" class="tp-file" accept=".fit,application/vnd.ant.fit" multiple hidden>
-                </div>
                 ${status}
                 <div class="tp-empty empty" hidden>
                     <h2 class="empty__title">No rides yet</h2>
