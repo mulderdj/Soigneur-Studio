@@ -85,6 +85,9 @@ class TrainingPage extends HTMLElement {
                     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/></svg>
                 </button>
                 <input type="file" class="tp-file" accept=".fit,application/vnd.ant.fit" multiple hidden>` : ''}
+                ${this.view === 'progress' ? `<button type="button" class="btn btn--icon page-head__layout" data-tl-edit aria-label="Edit layout" title="Edit layout" aria-pressed="false">
+                    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v5h-8zm2 2v1h4V5zm-2 5h8v11h-8zm2 2v7h4v-7zM3 13h8v8H3zm2 2v4h4v-4z"/></svg>
+                </button>` : ''}
                 <button type="button" class="btn btn--icon page-head__gear" data-go="settings" aria-label="Settings" title="Settings">
                     <svg width="22" height="22" aria-hidden="true"><use href="#icon--settings"></use></svg>
                 </button>
@@ -129,7 +132,7 @@ class TrainingPage extends HTMLElement {
                 if(sport) el.dataset.sport = sport;
                 cards[id] = el;
             });
-            this.layout = new TrainingLayout({tools: this.querySelector('.tp-tools'), bar: this.querySelector('.tp-layout'), grid, cards});
+            this.layout = new TrainingLayout({button: this.querySelector('[data-tl-edit]'), tools: this.querySelector('.tp-tools'), bar: this.querySelector('.tp-layout'), grid, cards});
             this.querySelector('.tp-topics').addEventListener('click', e => {
                 const b = /** @type {HTMLElement} */ (e.target)?.closest?.('[data-topic]');
                 if(!b) return;
