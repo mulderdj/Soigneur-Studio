@@ -7,7 +7,8 @@
 import { addDays, daysBetween, weekStart, monthStart } from './dates.js';
 import { isCycling } from './merge.js';
 
-// volume counts every sport; power curve, FTP and zones only cycling
+// volume counts every sport, split into cycling, running and other; kJ
+// (pedal work) only cycling; power curve, FTP and zones only cycling
 
 import { DURATIONS } from './summary.js';
 
@@ -18,12 +19,27 @@ function num(x) {
     return Number.isFinite(x) ? x : 0;
 }
 
-function totals(list) {
+const SPORT_GROUPS = ['cycling', 'running', 'other'];
+const sportGroup = s => (isCycling(s) ? 'cycling' : /run/.test(String(s.sport ?? '')) ? 'running' : 'other');
+
+function part(list) {
     return {
-        rides: list.length,
+        count: list.length,
         hours: list.reduce((a, s) => a + num(s.duration), 0) / 3600,
         tss:   list.reduce((a, s) => a + num(s.tss), 0),
-        kj:    list.reduce((a, s) => a + num(s.kj), 0),
+    };
+}
+
+// rides: every activity (the name is kept for older readers)
+function totals(list) {
+    const all = part(list);
+    const sports = Object.fromEntries(SPORT_GROUPS.map(g => [g, part(list.filter(s => sportGroup(s) === g))]));
+    return {
+        rides: all.count,
+        hours: all.hours,
+        tss:   all.tss,
+        kj:    list.filter(isCycling).reduce((a, s) => a + num(s.kj), 0),
+        sports,
     };
 }
 
@@ -146,4 +162,4 @@ function zoneTotals(all, today, by = 'week', count = 12) {
         ({period, seconds: sumZones(between(summaries, period, addDays(period, 6)))}));
 }
 
-export { weeklyVolume, weekCompare, powerCurve, ftpEstimates, zoneTotals, WINDOWS, RECENT_DAYS };
+export { weeklyVolume, weekCompare, powerCurve, ftpEstimates, zoneTotals, WINDOWS, RECENT_DAYS, SPORT_GROUPS, sportGroup };

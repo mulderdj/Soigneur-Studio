@@ -10,7 +10,7 @@ import { dailyTss, pmc, forecast, formLabel, rampRate, raceForecast } from '../.
 import { planStatus, plannedTss, isGoalEvent } from '../../training/plan.js';
 import { goalEventsFromPlan, eventTypeLabel } from '../../training/season.js';
 import { hrvRangeOn, sortedDays } from '../../training/wellness.js';
-import { weeklyVolume, zoneTotals, powerCurve, ftpEstimates, WINDOWS } from '../../training/progress.js';
+import { weeklyVolume, zoneTotals, powerCurve, ftpEstimates, WINDOWS, SPORT_GROUPS } from '../../training/progress.js';
 import { cpTrend } from '../../training/rider-model.js';
 import { addDays } from '../../training/dates.js';
 import { ZONES } from '../../analytics.js';
@@ -196,12 +196,20 @@ function weekTitle(week, locale = undefined) {
 const monthTitle = (month) => fmtDay(month, {month: 'long', year: 'numeric'});
 const shortDay = (day) => fmtDay(day, {day: 'numeric', month: 'short'});
 
-// weekly hours, TSS or kJ as bars, a year of weeks, opening on 12
-function volumeChart(data, metric = 'hours', colors = {}) {
+const SPORT_NAMES = {cycling: 'Cycling', running: 'Running', other: 'Other'};
+
+// weekly hours, TSS or kJ as bars, a year of weeks, opening on 12. Hours
+// and TSS: all sports stacked (cycling at the bottom), or one sport; kJ is
+// pedal work, so cycling only. Stacking as in zonesChart: running totals,
+// the top one first.
+function volumeChart(data, metric = 'hours', colors = {}, sport = 'all') {
     const weeks = weeklyVolume(data.summaries ?? [], data.today, 52);
+    const groups = metric === 'kj' ? ['cycling'] : sport === 'all' ? SPORT_GROUPS : [sport];
+    const value = (w, g) => (metric === 'kj' ? w.kj : w.sports[g]?.[metric] ?? 0);
+    const cumulative = k => weeks.map(w => groups.slice(0, k + 1).reduce((a, g) => a + value(w, g), 0));
     const model = {
         x: weeks.map(w => daySec(w.week)),
-        series: [{label: metric, color: colors.accent, kind: 'bars', values: weeks.map(w => w[metric] ?? 0)}],
+        series: groups.map((g, k) => ({label: SPORT_NAMES[g], color: colors[g] ?? colors.accent, kind: 'bars', values: cumulative(k)})).reverse(),
         ranges: [['12w', '12 weeks'], ['1y', '1 year']],
         defaultRange: '12w',
         today: daySec(data.today),
@@ -213,10 +221,11 @@ function volumeChart(data, metric = 'hours', colors = {}) {
         return {
             title: weekTitle(w.week),
             rows: [
-                {label: 'Hours', value: fmtDuration(w.hours * 3600)},
-                {label: 'TSS', value: String(Math.round(w.tss))},
-                {label: 'kJ', value: String(Math.round(w.kj))},
-                {label: 'Rides', value: String(w.rides)},
+                ...SPORT_GROUPS.filter(g => w.sports[g].count > 0).map(g => ({label: SPORT_NAMES[g], color: colors[g],
+                    value: `${fmtDuration(w.sports[g].hours * 3600)} · ${Math.round(w.sports[g].tss)} TSS`})),
+                {label: 'Total', value: `${fmtDuration(w.hours * 3600)} · ${Math.round(w.tss)} TSS`},
+                {label: 'kJ (cycling)', value: String(Math.round(w.kj))},
+                {label: 'Activities', value: String(w.rides)},
             ],
             more: [],
         };
