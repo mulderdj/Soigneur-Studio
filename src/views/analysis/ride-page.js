@@ -10,7 +10,7 @@
 import { xf } from '../../functions.js';
 import { analyseRide } from '../../analysis/ride.js';
 import { analyseRun, isRunSport, fmtPace } from '../../analysis/run.js';
-import { esc, fmtDuration, fmtDay, sportLabelFor } from '../training/format.js';
+import { esc, fmtDuration, fmtDay, sportLabel } from '../training/format.js';
 import { openRide, rideFromHash } from './open-ride.js';
 import { confirmAction } from '../confirm.js';
 import { history as rideHistory } from '../../training/history.js';
@@ -187,7 +187,7 @@ class RidePage extends HTMLElement {
                 <div class="rp-titles">
                     <h1 class="rp-title">${esc(s.name ?? 'Ride')}</h1>
                     <p class="rp-sub">${esc(fmtDay(s.day, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}))}${when ? ` · ${esc(when)}` : ''}
-                        · ${esc(sportLabelFor(s) || 'Ride')} <span class="badge rp-source">${esc(sourceOf(s))}</span></p>
+                        · ${esc(sportLabel(s.sport) || 'Ride')} <span class="badge rp-source">${esc(sourceOf(s))}</span></p>
                 </div>
                 <button type="button" class="btn btn--icon btn--danger rp-delete" data-rp-delete aria-label="Delete ride" title="Delete ride">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" fill="currentColor" stroke="none"/></svg>
@@ -236,7 +236,7 @@ class RidePage extends HTMLElement {
             <section class="rp-intervals"></section>
             ${hasRoute ? '<section class="card rp-route"><div class="card__head"><h2 class="card__title">Route</h2></div><route-map class="rp-map"></route-map></section>' : ''}
             <ride-notes class="card rp-notes" hidden></ride-notes>
-            <ride-insights class="rp-insights"></ride-insights>
+            ${this.run ? '' : '<ride-insights class="rp-insights"></ride-insights>'}
             <section class="rp-cards"></section>`;
         this.$chart = this.querySelector('ride-chart');
         this.$chart.data = {samples: this.ride.samples, analysis: a, ftp: this.context.ftp, run: this.run};
@@ -257,7 +257,8 @@ class RidePage extends HTMLElement {
         table.addEventListener('interval-zoom', e => this.$chart.zoomTo(e.detail.start, e.detail.end));
         // a click on the chart opens that interval's details
         this.$chart.addEventListener('ride-chart:pick', e => table.openAt(e.detail.index));
-        this.querySelector('ride-insights').data = {samples: this.ride.samples, pauses: this.ride.pauses ?? [], analysis: a,
+        const insights = this.querySelector('ride-insights');
+        if(insights) insights.data = {samples: this.ride.samples, pauses: this.ride.pauses ?? [], analysis: a,
             ftp: this.context.ftp, summaries: this.context.summaries ?? [], day: this.summary.day, id: this.rideId};
         if(this.run) {
             const runCards = document.createElement('run-cards');
@@ -268,7 +269,9 @@ class RidePage extends HTMLElement {
         }
         const cards = document.createElement('ride-cards');
         this.querySelector('.rp-cards').append(cards);
-        cards.data = {analysis: a, ftp: this.context.ftp, wbalSource: this.context.wbalSource};
+        // a run: no W′bal, power zones, power records or power:HR endurance from the bike's CP and FTP
+        const cardsA = this.run ? {...a, wbal: null, powerZones: null, bests: [], durability: [], decoupling: null, ef: null} : a;
+        cards.data = {analysis: cardsA, ftp: this.context.ftp, wbalSource: this.context.wbalSource};
         cards.addEventListener('interval-zoom', e => this.$chart.zoomTo(e.detail.start, e.detail.end));
         this.dispatchEvent(new CustomEvent('ride-analysed', {detail: {analysis: a}}));
     }

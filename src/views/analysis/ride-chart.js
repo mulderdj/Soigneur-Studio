@@ -82,10 +82,16 @@ class RideChart extends HTMLElement {
         if(!this.$plot) {
             this.split = true;
             this.xMode = savedX();
-            this.innerHTML = `<div class="rc-head"><div class="rc-chips" role="group" aria-label="Series"></div>
+            this.innerHTML = `<div class="rc-head">
+                <div class="rc-series">
+                    <button type="button" class="rc-series__btn" aria-haspopup="true" aria-expanded="false" aria-controls="rc-menu-${++syncSeq}">
+                        <span class="rc-series__dots" aria-hidden="true"></span>Data<span class="rc-series__caret" aria-hidden="true"></span></button>
+                    <div class="rc-chips rc-menu" id="rc-menu-${syncSeq}" role="group" aria-label="Series to show" hidden></div>
+                </div>
                 <div class="rc-xaxis" role="group" aria-label="Along" hidden>
                     <button type="button" class="rc-chip" data-x="time" aria-label="Along time" title="Along time">Time</button><button type="button" class="rc-chip" data-x="distance" aria-label="Along distance" title="Along distance">km</button></div>
-                <button type="button" class="btn btn--secondary rc-reset" hidden>Reset zoom</button>
+                <span class="rc-head__gap"></span>
+                <button type="button" class="btn btn--icon rc-reset" aria-label="Reset zoom" title="Reset zoom" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M7.5 10.5h6M15.3 15.3 20 20"/></svg></button>
                 <button type="button" class="btn btn--icon rc-split" aria-label="Combine charts" title="Combine charts" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/></svg></button>
                 <button type="button" class="btn btn--icon rc-full" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
                 <div class="rc-plot"></div><div class="rc-tip" hidden></div>`;
@@ -100,6 +106,8 @@ class RideChart extends HTMLElement {
             this.$tip = this.querySelector('.rc-tip');
             this.tooltip = new ChartTooltip(this.$tip, {owner: this});
             this.$chips.addEventListener('click', e => this.toggle(e));
+            this.$seriesBtn = this.querySelector('.rc-series__btn');
+            this.$seriesBtn.addEventListener('click', () => this.menu(this.$chips.hidden));
             this.$xaxis = this.querySelector('.rc-xaxis');
             this.$xaxis.addEventListener('click', e => {
                 const b = e.target.closest('[data-x]');
@@ -113,7 +121,15 @@ class RideChart extends HTMLElement {
         this.abort = new AbortController();
         const signal = {signal: this.abort.signal};
         document.addEventListener('fullscreenchange', () => { if(this.full && document.fullscreenElement !== this) this.exitFull(); }, signal);
-        document.addEventListener('keydown', e => { if(e.key === 'Escape' && this.full) this.exitFull(); }, signal);
+        document.addEventListener('keydown', e => {
+            if(e.key !== 'Escape') return;
+            if(!this.$chips.hidden) { this.menu(false); this.$seriesBtn.focus(); return; }
+            if(this.full) this.exitFull();
+        }, signal);
+        // the series menu closes on a tap outside it
+        document.addEventListener('pointerdown', e => {
+            if(!this.$chips.hidden && !e.target.closest?.('.rc-series')) this.menu(false);
+        }, signal);
         // turning the phone changes the height too, which the ResizeObserver (width) can miss
         window.addEventListener('resize', () => { if(this.full) this.resizePlots(); }, signal);
         this.resize = new ResizeObserver(() => this.resizePlots());
@@ -130,6 +146,19 @@ class RideChart extends HTMLElement {
         this.resize?.disconnect();
         this.theme?.disconnect();
         this.destroyPlots();
+    }
+
+    menu(open) {
+        this.$chips.hidden = !open;
+        this.$seriesBtn.setAttribute('aria-expanded', String(open));
+        if(open) this.$chips.querySelector('[data-i]')?.focus();
+    }
+
+    // the button shows the colours of what's on
+    seriesDots() {
+        const c = this._colors ?? this.colors();
+        this.querySelector('.rc-series__dots').innerHTML = (this.list ?? []).filter(s => s.show)
+            .map(s => `<i style="background:${esc(c[s.key])}"></i>`).join('');
     }
 
     destroyPlots() {
@@ -220,7 +249,8 @@ class RideChart extends HTMLElement {
         const has = k => samples.some(s => num(s[k]) && s[k] > 0);
         const power = analysis.hasPower, hr = has('heartRate');
         const list = [];
-        if(power) list.push({key: 'power', pane: 'power', label: 'Power', scale: 'w', unit: 'W', raw: samples.map(s => s.power), smooth: true, show: true, width: narrow ? 1.75 : 1.5});
+        // a run's power (a pod's or the watch's) is there to switch on; pace leads
+        if(power) list.push({key: 'power', pane: 'power', label: 'Power', scale: 'w', unit: 'W', raw: samples.map(s => s.power), smooth: true, show: !this._data.run, width: narrow ? 1.75 : 1.5});
         if(analysis.target?.some(num)) list.push({key: 'target', pane: 'power', label: 'Target', scale: 'w', unit: 'W', raw: analysis.target, show: true, dash: [5, 4], width: 1.25});
         if(hr) list.push({key: 'hr', pane: 'other', label: 'Heart rate', scale: 'bpm', unit: 'bpm', raw: samples.map(s => s.heartRate), show: true, width: 1.5});
         const run = this._data.run;
@@ -234,7 +264,7 @@ class RideChart extends HTMLElement {
             if(has('verticalOscillation')) list.push({key: 'vo', pane: 'other', label: 'Vertical oscillation', scale: 'cm', unit: 'cm', raw: samples.map(s => (num(s.verticalOscillation) ? s.verticalOscillation / 10 : null)), smooth: true, show: false, width: 1, digits: 1});
             if(has('stepLength')) list.push({key: 'step', pane: 'other', label: 'Step length', scale: 'mlen', unit: 'm', raw: samples.map(s => (num(s.stepLength) ? s.stepLength / 1000 : null)), smooth: true, show: false, width: 1, digits: 2});
         } else if(has('cadence')) list.push({key: 'cadence', pane: 'other', label: 'Cadence', scale: 'rpm', unit: 'rpm', raw: samples.map(s => s.cadence), smooth: true, show: false, width: 1});
-        if(analysis.wbal) list.push({key: 'wbal', pane: 'other', label: 'W′bal', scale: 'kj', unit: 'kJ', raw: analysis.wbal.series.map(w => (num(w) ? w / 1000 : null)), show: !narrow || !hr, width: 1.5, digits: 1});
+        if(analysis.wbal && !run) list.push({key: 'wbal', pane: 'other', label: 'W′bal', scale: 'kj', unit: 'kJ', raw: analysis.wbal.series.map(w => (num(w) ? w / 1000 : null)), show: !narrow || !hr, width: 1.5, digits: 1});
         if(has('speed') && !run) list.push({key: 'speed', pane: 'other', label: 'Speed', scale: 'kmh', unit: 'km/h', raw: samples.map(s => (num(s.speed) ? s.speed * 3.6 : null)), show: !power, width: 1, digits: 1});
         if(samples.some(s => num(s.altitude))) list.push({key: 'alt', pane: 'other', label: 'Elevation', scale: 'm', unit: 'm', raw: samples.map(s => s.altitude), show: !power, width: 1, fill: true});
         return list;
@@ -306,7 +336,8 @@ class RideChart extends HTMLElement {
 
         this.$chips.innerHTML = list.map((s, i) => `
             <button type="button" class="rc-chip" data-i="${i}" aria-pressed="${s.show}">
-                <span class="rc-swatch" style="background:${esc(c[s.key])}"></span>${esc(s.label)}</button>`).join('');
+                <span class="rc-swatch" style="background:${esc(c[s.key])}"></span>${esc(s.label)}<span class="rc-check" aria-hidden="true"></span></button>`).join('');
+        this.seriesDots();
         this.destroyPlots();
         this.$plot.innerHTML = '';
         if(this.$reset) this.$reset.hidden = true;
@@ -356,7 +387,8 @@ class RideChart extends HTMLElement {
         // Pre-compute left/right scales per pane so both stacked panes share
         // identical left and right gutters and align to the exact pixel on X.
         const paneConfigs = paneSpecs.map(spec => {
-            const left = spec.series.find(s => s.scale === 'w')
+            const left = (this._data.run ? spec.series.find(s => s.scale === 'pace') : null)
+                ?? spec.series.find(s => s.scale === 'w')
                 ?? spec.series.find(s => s.scale === 'bpm')
                 ?? spec.series[0];
             const right = !isSplit
@@ -567,6 +599,7 @@ class RideChart extends HTMLElement {
         const show = b.getAttribute('aria-pressed') !== 'true';
         b.setAttribute('aria-pressed', String(show));
         s.show = show;
+        this.seriesDots();
         // Toggling W′bal changes whether the right-hand kJ axis is needed, so rebuild cleanly
         if(s.key === 'wbal' && this.plots.length > 1) {
             this.build();
