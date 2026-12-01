@@ -22,7 +22,11 @@ import {
     decodeSupportedPowerRange,
     decodeSupportedResistanceRange,
     decodeFitnessMachineStatus,
+    decodeControlPointResponse,
+    FtmsOpCode,
+    FtmsResultCode,
 } from './protocols/ftms.js';
+import { bleLog } from './ble-log.js';
 import {
     decodeFecFrame,
     encodeFecBasicResistance,
@@ -38,6 +42,14 @@ import { decodeCoreTemperature } from './protocols/core-temp.js';
 import { decodeOpenBikeControlButtonState } from './obc/controls.js';
 
 const DEFAULT_RECONNECT_DELAYS_MS = [300, 800, 1800];
+
+const OP_NAMES = Object.fromEntries(Object.entries(FtmsOpCode).map(([name, code]) => [code, name]));
+const RESULT_NAMES = Object.fromEntries(Object.entries(FtmsResultCode).map(([name, code]) => [code, name]));
+
+/** @param {any} e */
+function errorText(e) {
+    return e?.message || e?.name || String(e ?? 'unknown error');
+}
 
 /**
  * Write bytes to a Web Bluetooth characteristic using the best supported method.
@@ -115,6 +127,7 @@ function decodeUtf8(raw) {
  *   bluetooth?: any,
  *   isSource?: (metric: string, identifier: string) => boolean,
  *   reconnectDelaysMs?: number[],
+ *   log?: ReturnType<typeof import('./ble-log.js').createBleLog>,
  * }} config
  */
 function createBleSession(config) {
@@ -126,6 +139,9 @@ function createBleSession(config) {
     const bus = config.xf ?? defaultXf;
     const isSource = config.isSource ?? ((metric, id) => models.sources.isSource(metric, id));
     const reconnectDelaysMs = config.reconnectDelaysMs ?? DEFAULT_RECONNECT_DELAYS_MS;
+    const logger = config.log ?? bleLog;
+    /** @param {string} kind @param {string} text */
+    const log = (kind, text) => logger.add(identifier, kind, text);
 
     const getBluetooth = () => {
         if (config.bluetooth !== undefined) return config.bluetooth;
@@ -249,7 +265,9 @@ function createBleSession(config) {
         if (!characteristic) return false;
         const handler = (event) => {
             const value = event?.target?.value ?? characteristic.value;
-            if (value) onValue(value);
+            if (!value) return;
+            logger.packet(identifier, characteristic.uuid ?? '', value);
+            onValue(value);
         };
         characteristic.addEventListener?.('characteristicvaluechanged', handler);
         charUnsubs.push(() => {
@@ -275,21 +293,29 @@ function createBleSession(config) {
         return Math.max(0, Math.round(base + offset));
     }
 
-    function sendTrainerCommand(ftmsBytes, fecBytes) {
+    /**
+     * @param {Uint8Array} ftmsBytes
+     * @param {Uint8Array} fecBytes
+     * @param {string} [what] the command in words, for the connection log
+     */
+    function sendTrainerCommand(ftmsBytes, fecBytes, what = 'command') {
         if (!canControlTrainer()) return Promise.resolve(false);
+        const failed = e => { log('error', `${what} not sent: ${errorText(e)}`); return false; };
         if (ftmsControlPoint && ftmsBytes) {
             const ch = ftmsControlPoint;
+            log('control', `${what} (FTMS)`);
             return gattQueue.enqueue(async () => {
                 await writeCharacteristic(ch, ftmsBytes);
                 return true;
-            }).catch(() => false);
+            }).catch(failed);
         }
         if (fecWriteChar && fecBytes) {
             const ch = fecWriteChar;
+            log('control', `${what} (FE-C)`);
             return gattQueue.enqueue(async () => {
                 await writeCharacteristic(ch, fecBytes);
                 return true;
-            }).catch(() => false);
+            }).catch(failed);
         }
         return Promise.resolve(false);
     }
@@ -300,18 +326,21 @@ function createBleSession(config) {
             return sendTrainerCommand(
                 encodeResistancePercent(resistanceTarget, supportedResistanceRange),
                 encodeFecBasicResistance(resistanceTarget),
+                `Resistance ${Math.round(resistanceTarget)} %`,
             );
         }
         if (mode === ControlMode.sim) {
             return sendTrainerCommand(
                 encodeIndoorBikeSimulation({ grade: slopeTarget, windSpeed: 0, crr: 0.004, cw: 0.51 }),
                 encodeFecTrackResistance({ grade: slopeTarget, crr: 0.004 }),
+                `Slope ${Math.round(slopeTarget * 10) / 10} %`,
             );
         }
         const watts = effectiveErgWatts();
         return sendTrainerCommand(
             encodeTargetPower(watts, supportedPowerRange),
             encodeFecTargetPower(watts),
+            `ERG ${watts} W`,
         );
     }
 
@@ -319,6 +348,7 @@ function createBleSession(config) {
         if (!canControlTrainer()) return Promise.resolve(false);
         if (ftmsControlPoint) {
             const ch = ftmsControlPoint;
+            log('control', 'Reset trainer (FTMS)');
             return gattQueue.enqueue(async () => {
                 await writeCharacteristic(ch, encodeRequestControl());
                 await writeCharacteristic(ch, encodeReset());
@@ -354,6 +384,8 @@ function createBleSession(config) {
 
         let hasFtmsTelemetry = false;
         let hasCpsTelemetry = false;
+        /** @type {string[]} */
+        const found = [];
 
         // 1. FTMS (0x1826)
         const ftmsService = await tryGetService(server, ServiceUUIDs.fitnessMachine);
@@ -375,6 +407,7 @@ function createBleSession(config) {
             }
 
             const bikeDataChar = await tryGetCharacteristic(ftmsService, CharacteristicUUIDs.indoorBikeData);
+            found.push('FTMS');
             if (bikeDataChar) {
                 hasFtmsTelemetry = true;
                 await subscribeCharacteristic(bikeDataChar, view => {
@@ -390,11 +423,22 @@ function createBleSession(config) {
                 const cpChar = await tryGetCharacteristic(ftmsService, CharacteristicUUIDs.fitnessMachineControlPoint);
                 if (cpChar) {
                     ftmsControlPoint = cpChar;
-                    await subscribeCharacteristic(cpChar, () => {});
+                    await subscribeCharacteristic(cpChar, view => {
+                        const reply = decodeControlPointResponse(view);
+                        if (!reply) return;
+                        const op = OP_NAMES[reply.requestOpCode] ?? `op 0x${reply.requestOpCode.toString(16)}`;
+                        if (!reply.ok) {
+                            log('error', `Trainer refused ${op}: ${RESULT_NAMES[reply.resultCode] ?? `result 0x${reply.resultCode.toString(16)}`}`);
+                        } else if (reply.requestOpCode === FtmsOpCode.requestControl) {
+                            log('reply', 'Trainer gave control');
+                        }
+                    });
                     try {
                         await gattQueue.enqueue(() => writeCharacteristic(cpChar, encodeRequestControl()));
                         await gattQueue.enqueue(() => writeCharacteristic(cpChar, encodeStartOrResume()));
-                    } catch (_) {}
+                    } catch (e) {
+                        log('error', `Request control failed: ${errorText(e)}`);
+                    }
                 }
 
                 const statusChar = await tryGetCharacteristic(ftmsService, CharacteristicUUIDs.fitnessMachineStatus);
@@ -402,6 +446,7 @@ function createBleSession(config) {
                     await subscribeCharacteristic(statusChar, view => {
                         const st = decodeFitnessMachineStatus(view);
                         if (st?.controlLost && ftmsControlPoint) {
+                            log('status', 'Trainer took control back (another app?); asking again');
                             const ch = ftmsControlPoint;
                             gattQueue.enqueue(() => writeCharacteristic(ch, encodeRequestControl())).catch(() => {});
                         }
@@ -414,6 +459,7 @@ function createBleSession(config) {
         if (!ftmsService) {
             const fecService = await tryGetService(server, ServiceUUIDs.fec);
             if (fecService) {
+                found.push('FE-C');
                 const fecNotify = await tryGetCharacteristic(fecService, CharacteristicUUIDs.fecNotify);
                 if (fecNotify) {
                     await subscribeCharacteristic(fecNotify, view => {
@@ -438,6 +484,7 @@ function createBleSession(config) {
                 const cpsChar = await tryGetCharacteristic(cpsService, CharacteristicUUIDs.cyclingPowerMeasurement);
                 if (cpsChar) {
                     hasCpsTelemetry = true;
+                    found.push('Cycling Power');
                     await subscribeCharacteristic(cpsChar, view => {
                         const parsed = cpsDecoder.decode(view);
                         if (!parsed) return;
@@ -455,6 +502,7 @@ function createBleSession(config) {
             if (cscService) {
                 const cscChar = await tryGetCharacteristic(cscService, CharacteristicUUIDs.cscMeasurement);
                 if (cscChar) {
+                    found.push('Speed & Cadence');
                     await subscribeCharacteristic(cscChar, view => {
                         const parsed = cscDecoder.decode(view);
                         if (!parsed) return;
@@ -470,6 +518,7 @@ function createBleSession(config) {
         if (hrService) {
             const hrChar = await tryGetCharacteristic(hrService, CharacteristicUUIDs.heartRateMeasurement);
             if (hrChar) {
+                found.push('Heart Rate');
                 await subscribeCharacteristic(hrChar, view => {
                     const parsed = decodeHeartRateMeasurement(view);
                     if (!parsed) return;
@@ -483,6 +532,7 @@ function createBleSession(config) {
         if (moxyService) {
             const moxyChar = await tryGetCharacteristic(moxyService, CharacteristicUUIDs.smo2Measurement);
             if (moxyChar) {
+                found.push('Moxy');
                 await subscribeCharacteristic(moxyChar, view => {
                     const parsed = decodeMoxyMeasurement(view);
                     if (!parsed) return;
@@ -497,6 +547,7 @@ function createBleSession(config) {
         if (coreService) {
             const coreChar = await tryGetCharacteristic(coreService, CharacteristicUUIDs.coreTempMeasurement);
             if (coreChar) {
+                found.push('CORE');
                 await subscribeCharacteristic(coreChar, view => {
                     const parsed = decodeCoreTemperature(view);
                     if (!parsed) return;
@@ -518,6 +569,7 @@ function createBleSession(config) {
         if (obcService) {
             const obcChar = await tryGetCharacteristic(obcService, CharacteristicUUIDs.openBikeControlButtonState);
             if (obcChar) {
+                found.push('OpenBikeControl');
                 await subscribeCharacteristic(obcChar, view => {
                     const messages = decodeOpenBikeControlButtonState(view);
                     if (messages.length > 0) {
@@ -532,6 +584,7 @@ function createBleSession(config) {
         if (batteryService) {
             const batteryChar = await tryGetCharacteristic(batteryService, CharacteristicUUIDs.batteryLevel);
             if (batteryChar) {
+                found.push('Battery');
                 if (typeof batteryChar.readValue === 'function') {
                     try {
                         const raw = await gattQueue.enqueue(() => batteryChar.readValue());
@@ -546,6 +599,8 @@ function createBleSession(config) {
             }
         }
 
+        logger.setName(identifier, resolvedName);
+        log('services', found.length > 0 ? `Services: ${found.join(', ')}` : 'No known services found');
         return resolvedName;
     }
 
@@ -565,6 +620,7 @@ function createBleSession(config) {
         }
 
         if (recovering) return;
+        log('drop', 'Connection lost');
         recovering = true;
         status = Status.connecting;
         bus.dispatch(`${identifier}:connecting`);
@@ -580,6 +636,7 @@ function createBleSession(config) {
                 bus.dispatch(`${identifier}:disconnected`);
                 return;
             }
+            log('reconnect', `Reconnecting, attempt ${attempt + 1} of ${reconnectDelaysMs.length}`);
             try {
                 const server = await droppedDevice.gatt.connect();
                 if (userDisconnected || tokenAtConnect !== connectionToken) {
@@ -592,17 +649,19 @@ function createBleSession(config) {
                 const resolvedName = await setupGattServices(droppedDevice, server);
                 recovering = false;
                 status = Status.connected;
+                log('connect', `Reconnected to ${resolvedName}`);
                 bus.dispatch(`${identifier}:name`, resolvedName);
                 bus.dispatch(`${identifier}:connected`);
                 if (controllable) {
                     await applyCurrentControlTarget();
                 }
                 return;
-            } catch (_) {
-                // Continue retry loop
+            } catch (e) {
+                log('error', `Attempt ${attempt + 1} failed: ${errorText(e)}`);
             }
         }
 
+        log('drop', `Gave up after ${reconnectDelaysMs.length} attempts`);
         recovering = false;
         status = Status.disconnected;
         bus.dispatch(`${identifier}:disconnected`);
@@ -646,6 +705,7 @@ function createBleSession(config) {
         }
 
         status = Status.connected;
+        log('connect', `Connected to ${resolvedName}`);
         bus.dispatch(`${identifier}:name`, resolvedName);
         bus.dispatch(`${identifier}:connected`);
         bus.dispatch('sensor:connected', {
@@ -665,6 +725,7 @@ function createBleSession(config) {
      * Disconnect intentionally (cancel connecting or disconnect active GATT link).
      */
     function disconnect() {
+        if (status !== Status.disconnected) log('disconnect', 'Disconnected in the app');
         userDisconnected = true;
         recovering = false;
         connectionToken += 1;
@@ -711,7 +772,8 @@ function createBleSession(config) {
             }
             await connectDevice(chosen, token);
             return true;
-        } catch (_) {
+        } catch (e) {
+            log('error', /** @type {any} */ (e)?.name === 'NotFoundError' ? 'Chooser closed without a device' : `Connect failed: ${errorText(e)}`);
             if (token === connectionToken) {
                 status = Status.disconnected;
                 bus.dispatch(`${identifier}:disconnected`);
@@ -755,6 +817,7 @@ function createBleSession(config) {
             : null;
 
         if (!matched) {
+            log('error', 'Saved device not found by the browser');
             bus.dispatch('sensor:reconnect-result', { identifier, ok: false });
             return false;
         }
@@ -768,7 +831,8 @@ function createBleSession(config) {
             await connectDevice(matched, token);
             bus.dispatch('sensor:reconnect-result', { identifier, ok: true });
             return true;
-        } catch (_) {
+        } catch (e) {
+            log('error', `Reconnect failed: ${errorText(e)}`);
             if (token === connectionToken) {
                 status = Status.disconnected;
                 bus.dispatch(`${identifier}:disconnected`);

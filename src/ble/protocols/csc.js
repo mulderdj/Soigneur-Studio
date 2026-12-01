@@ -75,7 +75,8 @@ function decodeCscMeasurement(raw) {
 function createCscDecoder(options = {}) {
     const wheelCircumferenceM = options.wheelCircumferenceM ?? DEFAULT_WHEEL_CIRCUMFERENCE_M;
     const staleMs = options.staleMs ?? 3000;
-    const maxCoastRepeats = options.maxCoastRepeats ?? 2;
+    // repeats arrive between revolutions; only time without a new event means coasting
+    const maxCoastRepeats = options.maxCoastRepeats ?? Infinity;
 
     /** @type {number | null} */
     let prevWheelRevs = null;

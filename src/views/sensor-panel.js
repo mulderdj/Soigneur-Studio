@@ -6,7 +6,9 @@
 //
 // A <connection-switch data-panel> or a <sensor-tray> button asks for it with
 // 'ui:sensor-panel' {for, anchor}; "+N" asks with {for: 'more', ids}: a list
-// of those sensors, each opening its own panel. The trainer's mode control is markup inside the element
+// of those sensors, each opening its own panel. "Log" shows the sensor's
+// connection log (src/ble/ble-log.js) with packet recording for test fixtures.
+// The trainer's mode control is markup inside the element
 // ([data-sp-trainer]); it is moved into the panel, so it keeps working as is.
 //
 
@@ -14,6 +16,29 @@ import { xf } from '../functions.js';
 import { sensors } from '../sensors.js';
 import { esc } from './training/format.js';
 import { SENSORS, icon } from './sensor-icons.js';
+import { bleLog } from '../ble/ble-log.js';
+
+const LOG_SHOWN = 30;
+
+function clock(t) {
+    const d = new Date(t);
+    return [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join(':');
+}
+
+function saveJson(data, name) {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], {type: 'application/json'}));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function stamp() {
+    return new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
+}
 
 const NAMES = Object.fromEntries(Object.entries(SENSORS).map(([id, s]) => [id, s.name]));
 const STATUS = {on: 'Connected', loading: 'Connecting…', off: 'Not connected'};
@@ -37,6 +62,8 @@ class SensorPanel extends HTMLElement {
             xf.sub(`${id}:batteryLevel`, level => this.set(id, {battery: level}));
         }
         xf.sub('ui:sensor-panel', ({for: id, anchor, ids} = {}) => { if(ids) this.moreIds = ids; this.open(id, anchor); });
+        xf.sub('ble:log', entry => { if(this.showLog && this.$dialog.open && entry.id === this.for) this.renderLog(); });
+        xf.sub('ble:recording', () => { if(this.showLog && this.$dialog.open) this.renderLog(); });
         // the trainer's controls go back into the page at once (inside the closed
         // panel), so they keep following the mode and target while it is closed
         this.frame();
@@ -85,6 +112,13 @@ class SensorPanel extends HTMLElement {
         if(!b) return;
         if(b.dataset.sp === 'switch') xf.dispatch(`ui:${this.for}:switch`);
         if(b.dataset.sp === 'close') this.close();
+        if(b.dataset.sp === 'log') { this.showLog = !this.showLog; this.render(); }
+        if(b.dataset.sp === 'record') {
+            if(bleLog.isRecording()) saveJson(bleLog.stopRecording(), `soigneur-ble-${stamp()}.json`);
+            else bleLog.startRecording();
+            this.renderLog();
+        }
+        if(b.dataset.sp === 'save-log') saveJson({log: bleLog.list()}, `soigneur-ble-log-${stamp()}.json`);
         if(b.dataset.sp === 'all') {
             this.close();
             xf.dispatch('ui:page-set', 'settings');
@@ -104,13 +138,24 @@ class SensorPanel extends HTMLElement {
             <dl class="sp-rows" data-k="rows"></dl>
             <ul class="sp-list" data-k="list"></ul>
             <div class="sp-trainer" data-k="trainer"></div>
+            <div class="sp-log" data-k="log" hidden>
+                <ol class="sp-log__list" data-k="log-list" aria-label="Connection log"></ol>
+                <div class="sp-log__actions">
+                    <button type="button" class="btn btn--quiet" data-sp="record"></button>
+                    <button type="button" class="btn btn--quiet" data-sp="save-log">Save log</button>
+                </div>
+            </div>
             <div class="sp-actions">
                 <button type="button" class="btn" data-sp="switch"></button>
+                <button type="button" class="btn btn--quiet" data-sp="log" aria-pressed="false">Log</button>
                 <button type="button" class="btn btn--quiet" data-sp="all">All sensors</button>
             </div>`;
         const k = name => this.$dialog.querySelector(`[data-k="${name}"]`);
         this.$title = k('title'); this.$status = k('status'); this.$rows = k('rows'); this.$slot = k('trainer'); this.$list = k('list');
         this.$switch = this.$dialog.querySelector('[data-sp="switch"]');
+        this.$log = k('log'); this.$logList = k('log-list');
+        this.$logButton = this.$dialog.querySelector('[data-sp="log"]');
+        this.$record = this.$dialog.querySelector('[data-sp="record"]');
         if(this.$trainer) this.$slot.append(this.$trainer);
     }
 
@@ -133,6 +178,21 @@ class SensorPanel extends HTMLElement {
         this.$slot.hidden = id !== 'ble:controllable' || !this.$trainer;
         this.$switch.textContent = connected ? 'Disconnect' : s.status === 'loading' ? 'Cancel' : 'Connect';
         this.$switch.className = `btn ${connected ? 'btn--secondary' : 'btn--primary'}`;
+        this.$logButton.hidden = false;
+        this.$logButton.setAttribute('aria-pressed', String(!!this.showLog));
+        this.$log.hidden = !this.showLog;
+        if(this.showLog) this.renderLog();
+    }
+
+    // newest first; the recorder keeps every sensor's packets, saved as one file
+    renderLog() {
+        const entries = bleLog.list(this.for).slice(-LOG_SHOWN).reverse();
+        this.$logList.innerHTML = entries.length
+            ? entries.map(e => `<li class="sp-log__entry" data-kind="${esc(e.kind)}"><time>${clock(e.t)}</time> ${esc(e.text)}</li>`).join('')
+            : '<li class="sp-log__empty">Nothing yet</li>';
+        const recording = bleLog.isRecording();
+        this.$record.textContent = recording ? `Stop and save (${bleLog.packetCount()} packets)` : 'Record packets';
+        this.$record.setAttribute('aria-pressed', String(recording));
     }
 
     // "+N": the sensors that didn't fit in the header
@@ -143,6 +203,8 @@ class SensorPanel extends HTMLElement {
         this.$rows.hidden = true;
         this.$slot.hidden = true;
         this.$switch.hidden = true;
+        this.$logButton.hidden = true;
+        this.$log.hidden = true;
         this.$list.hidden = false;
         this.$list.innerHTML = ids.map(id => `
             <li><button type="button" class="sp-pick" data-sp-open="${id}">${icon(id, 'sp-pick__icon')}

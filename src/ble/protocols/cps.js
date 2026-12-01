@@ -101,7 +101,10 @@ function decodeCyclingPowerMeasurement(raw) {
 function createCyclingPowerDecoder(options = {}) {
     const wheelCircumferenceM = options.wheelCircumferenceM ?? DEFAULT_WHEEL_CIRCUMFERENCE_M;
     const staleMs = options.staleMs ?? 3000;
-    const maxCoastRepeats = options.maxCoastRepeats ?? 2;
+    // Sensors repeat the last event while the crank is between revolutions
+    // (a 4 Hz power meter sends 3 or 4 repeats per turn at 60 rpm), so by
+    // default only time without a new event means coasting.
+    const maxCoastRepeats = options.maxCoastRepeats ?? Infinity;
 
     /** @type {number | null} */
     let prevWheelRevs = null;
