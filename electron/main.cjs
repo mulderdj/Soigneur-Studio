@@ -5,7 +5,8 @@
 // set at build (electron/server.json, from .env SOIGNEUR_HOST) and can be
 // changed with SOIGNEUR_SERVER=https://host:8443 or <userData>/server.json.
 //
-// Web Bluetooth works as in Chrome; Electron has no device chooser of its
+// Linux (AppImage) and Windows (portable .exe, zip): npm run desktop:dist /
+// desktop:win. Web Bluetooth works as in Chrome; Electron has no device chooser of its
 // own, so this one waits a few seconds for devices and asks.
 //
 
