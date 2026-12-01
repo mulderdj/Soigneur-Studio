@@ -4,7 +4,7 @@
 // Settings -> Server: the Android app's account server address.
 
 let mockNative = true;
-jest.mock('@capacitor/core', () => ({Capacitor: {isNativePlatform: () => mockNative}}));
+jest.mock('../../src/platform/index.js', () => ({platform: {get android() { return mockNative; }, get native() { return mockNative; }}}));
 
 const { api, normalizeOrigin, serverOrigin, setServerOrigin } = require('../../src/account/api.js');
 require('../../src/views/server-address.js');

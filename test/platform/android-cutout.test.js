@@ -5,7 +5,7 @@
 
 jest.mock('@capacitor/core', () => ({registerPlugin: () => ({get: async () => ({rects: [], width: 400, height: 880})})}));
 
-const { topHoles, fitAroundHoles } = require('../src/native-cutout.js');
+const { topHoles, fitAroundHoles } = require('../../src/platform/android/cutout.js');
 
 // a header of icons laid out left to right; an icon's margin-left moves it and those after it,
 // up to the right-hand group (autoAt: its first icon has margin-left: auto, which absorbs the shift)

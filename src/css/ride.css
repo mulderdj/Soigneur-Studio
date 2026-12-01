@@ -84,7 +84,7 @@
 
     /* the Android app hides the status bar but keeps the bottom bar: the
        header moves up into the status bar's band, and the icon the camera
-       hole would cover steps aside (src/native-cutout.js) */
+       hole would cover steps aside (src/platform/android/cutout.js) */
     .is-native-app body.is-app-full .ride {
         height: calc(100dvh - var(--app-bar-h));
         padding-top: var(--ride-pad);

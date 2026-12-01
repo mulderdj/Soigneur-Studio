@@ -10,7 +10,7 @@ const mockPlugin = {
 };
 jest.mock('@capacitor/core', () => ({registerPlugin: () => mockPlugin}));
 
-const { nativeGeolocation, installNativeGeolocation } = require('../src/gps-native.js');
+const { nativeGeolocation, installNativeGeolocation } = require('../../src/platform/android/gps.js');
 
 const flush = () => new Promise(r => setTimeout(r, 0));
 

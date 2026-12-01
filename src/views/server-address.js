@@ -1,17 +1,18 @@
 // @ts-check
 //
 // Settings -> Server: the account server's address. Only in the Android app,
-// which carries its own files; in a browser the app's own server is the one.
+// which carries its own files; in a browser the app's own server is the one,
+// and the desktop app sets it at build (electron/server.json).
 //
 //   <server-address></server-address>
 //
 
 import { api, serverOrigin, setServerOrigin } from '../account/api.js';
-import { Capacitor } from '@capacitor/core';
+import { platform } from '../platform/index.js';
 
 class ServerAddress extends HTMLElement {
     connectedCallback() {
-        if(!Capacitor.isNativePlatform()) return;
+        if(!platform.android) return;
         /** @type {HTMLElement | null} */ (this.closest('section'))?.removeAttribute('hidden');
         this.innerHTML = `
             <form class="list--row--inner option list-row server-address">

@@ -29,7 +29,7 @@ const mockBle = {
 jest.mock('@capacitor-community/bluetooth-le', () => ({BleClient: mockBle}));
 jest.mock('@capacitor/core', () => ({Capacitor: {isNativePlatform: () => globalThis.__native === true}}));
 
-const { nativeBluetooth, scanOptions, installNativeBluetooth } = require('../../src/ble/native-bluetooth.js');
+const { nativeBluetooth, scanOptions, installNativeBluetooth } = require('../../src/platform/android/bluetooth.js');
 
 const FTMS = '00001826-0000-1000-8000-00805f9b34fb';
 
