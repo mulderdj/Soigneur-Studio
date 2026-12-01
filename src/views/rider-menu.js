@@ -722,7 +722,7 @@ class RiderMenu extends HTMLElement {
                 const r = riders.current();
                 try { await api.post('/auth/logout', {}); } catch(err) {}
                 riders.unlinkAccount(r.id);
-                this.say('Signed out. The rider and their data stay on this device.');
+                this.say('Signed out. The rider and their data stay on this device; another account signs in as a rider of its own.');
                 this.render();
                 break;
             }
@@ -940,19 +940,20 @@ class RiderMenu extends HTMLElement {
     // link the account to a rider on this device and start syncing
     signedIn({token, user}) {
         const account = {accountId: user.id, username: user.username, role: user.role, token, displayName: user.displayName};
-        const existing = riders.riderForAccount(user.id);
-        const current = riders.current();
-        if(existing && existing.id !== current.id) {
-            riders.linkAccount(existing.id, account);
-            riders.switchTo(existing.id);
+        // never into a rider that holds another account's rides and settings
+        const place = riders.placeAccount(user.id);
+        if(place.switchTo) {
+            riders.linkAccount(place.switchTo.id, account);
+            riders.switchTo(place.switchTo.id);
             return;
         }
-        if(current.account && current.account.accountId !== user.id) {
+        if(place.add) {
             const r = riders.add(user.displayName);
             riders.linkAccount(r.id, account);
             riders.switchTo(r.id);
             return;
         }
+        const current = riders.current();
         riders.linkAccount(current.id, account);
         this.server.needsSetup = false;
         this.say(`Signed in as @${user.username}. Syncing…`);
