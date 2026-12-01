@@ -3,7 +3,7 @@
 Date: 2026-11-23
 Status: proposal. Each subproject gets its own spec (brainstorm, written spec, plan) when it starts.
 
-## Where we are (updated 2026-11-30)
+## Where we are (updated 2026-12-01)
 
 - **Merged in `main`:**
   - **1+2:** responsive UI and style system (CSS layers, z-index tokens, strict CSP, styled in-app confirmation dialog, top-layer toasts, `?` shortcuts modal).
@@ -17,11 +17,13 @@ Status: proposal. Each subproject gets its own spec (brainstorm, written spec, p
   - **10:** Efficiency factor, aerobic decoupling, durability, readiness against rides, intensity distribution, plan compliance, weight & W/kg trend, power curve against the prior season, and the weekly summary on Training.
   - **12a:** Soigneur Studio identity (name, SS bicycle logo, icons, About, privacy, README, NOTICE, Docker names) and passing test suite.
   - **Charts & layout:** All charts unified on uPlot (Training, Ride Analysis, and lazy-loaded `LiveChart` on Ride); adjustable tiles and swipeable Ride screens.
-  - **11:** Sharing for coach, club and family: an athlete shares with another account (see; health, plan and comment as permissions; accept, change, revoke), the other account switches to the athlete's Training page and ride analysis, plans for them with the AI coach's checks (labelled with their name), and both comment per day with notices.
+  - **11:** Sharing for coach, club and family: an athlete shares with another account (see; health, plan and comment as permissions; accept, change, revoke), the other account switches to the athlete's Training page and ride analysis, plans for them with the AI coach's checks (labelled with their name), and both comment per day with notices. Coach accounts (a third role with no Ride page) and an athlete picker that scales to many athletes.
   - **AI coach (MCP):** Access tokens, 8 read tools, 5 plan-write tools with guardrails, 3 prompts, and setup guide (`docs/mcp-coach.md`).
   - **Engineering:** GitHub Actions CI, code-split chunks, and incremental TypeScript `@ts-check`.
-  - **Docs:** Walkthrough with screenshots and screencast (`docs/walkthrough/`).
-- **Waiting for decision:** `abricot-siena-rebased` (Abricot Siena colour palette and line navigation icons, rebased onto `main`).
+  - **Docs:** Walkthrough with screenshots and screencast (`docs/walkthrough/`); user and developer guides with PDFs.
+  - **Look:** Abricot Siena colour palette and line navigation icons.
+  - **12 (engine, first pass):** Clean-room rewrite of the engine under the MIT licence (2026-11-27): our own Web Bluetooth layer (`src/ble/`: FTMS, Cycling Power, CSC, Heart Rate, FE-C, CORE, Moxy, battery; managed sessions with reconnect), WebUSB ANT+, and our own FIT codec (`src/fit/`) instead of Garmin's SDK; licence audit of the leftovers.
+- **Next:** 12b hardening (see below), then 13 running.
 
 ## What a serious athlete misses today
 
@@ -138,11 +140,13 @@ Status (2026-11-30): merged in `main` (all items below).
 - **A weekly summary** of what changed.
 
 ### 11. Coach
-Status (2026-11-30): merged in `main`, as sharing that each athlete controls rather than a coach role (works alone, for families, clubs and paid coaches on the same server). Comments are one thread per day. Not included: linking separate Soigneur servers.
+Status (2026-12-01): merged in `main`, as sharing that each athlete controls, plus coach accounts (no Ride page; the server refuses rides, connections, AI keys and sharing from them) with an athlete picker (works alone, for families, clubs and paid coaches on the same server). Comments are one thread per day. Not included: linking separate Soigneur servers.
 
 - A coach role on the account server. Coaches see their athletes' calendars and rides, plan sessions for them, and comment on rides.
 
 ### 12. Independence: identity and our own engine
+Status (2026-12-01): 12a done; the engine was rewritten clean-room under the MIT licence on 2026-11-27 (Bluetooth, ANT+ over WebUSB, own FIT codec), so the upstream measurements below are history. What is left of 12b is hardening: parser tests for each service (only 5 Bluetooth tests today), a connection log, the packet recorder for fixtures, Wahoo legacy and Zwift Click as add-ons, and the session on the rider's own Tacx trainer.
+
 
 Measured on 2026-11-23 against upstream (dvmarinoff/Auuki, last commit 2026-11-07):
 
