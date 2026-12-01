@@ -177,7 +177,7 @@ Fitness, fatigue and form need a training load (TSS) for every workout, also one
 
 <a href="img/analysis-desktop.png"><img src="img/analysis-desktop.png" alt="A ride's page: the summary and the whole ride on one chart" width="720"></a>
 
-**Analyse ride** in a day's dialog (and **Analyse** under *Workouts → Your rides*) opens a ride on its own page. It works for every ride: recorded in Soigneur, from Garmin, from intervals.icu, or an imported `.fit`. The back arrow returns to where you came from, and the page has its own link (`#ride=…`).
+**Analyse** in a day's dialog (and **Analyse** under *Workouts → Your rides*) opens a ride on its own page. It works for every ride: recorded in Soigneur, from Garmin, from intervals.icu, or an imported `.fit`. The back arrow returns to where you came from, and the page has its own link (`#ride=…`).
 
 - **The chart:** power (coloured by zone), target, heart rate, cadence and W′bal; speed and elevation for an outdoor ride. Intervals are shaded. Hover (or touch) for a read-out per second, drag to zoom in, double-click to zoom out, and switch series on and off with the chips above it. Pauses stay gaps.
 - **Where the file comes from:** a ride on this device is read here. Garmin and intervals.icu rides are fetched by your account server the first time you open them and kept there. intervals.icu doesn't hand out rides that came from Strava; the page says so and still shows the ride's summary.

@@ -109,7 +109,7 @@ describe('RiderMenu avatar rendering', () => {
 
         // Initially shows initial letter and no Remove photo button
         expect(el.querySelector('.rm--pill .rm--avatar img')).toBeNull();
-        expect(el.querySelector('.rm--pill .rm--avatar').textContent.trim()).toBe('R');
+        expect(el.querySelector('.rm--pill .rm--avatar').textContent.trim()).toBe('A');
         expect(el.querySelector('.rm--body .rm--avatar img')).toBeNull();
         expect(el.querySelector('[data-act="remove-avatar"]')).toBeNull();
 

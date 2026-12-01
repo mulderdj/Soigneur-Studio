@@ -27,10 +27,12 @@ function readRegistry() {
         const reg = JSON.parse(localStorage.getItem(REGISTRY_KEY));
         if(reg && Array.isArray(reg.riders) && reg.riders.length > 0) {
             if(!reg.riders.some(r => r.id === reg.current)) reg.current = reg.riders[0].id;
+            // names the app gave ("Rider 2") follow the newer wording; names people chose stay
+            for(const r of reg.riders) if(/^Rider \d+$/.test(r.name ?? '')) r.name = r.name.replace('Rider', 'Athlete');
             return reg;
         }
     } catch(e) {}
-    return {current: DEFAULT_ID, riders: [{id: DEFAULT_ID, name: 'Rider 1'}]};
+    return {current: DEFAULT_ID, riders: [{id: DEFAULT_ID, name: 'Athlete 1'}]};
 }
 
 let registry = readRegistry();
@@ -70,7 +72,7 @@ function cleanName(name, fallback) {
 }
 
 function add(name) {
-    const rider = {id: uuid(), name: cleanName(name, `Rider ${registry.riders.length + 1}`)};
+    const rider = {id: uuid(), name: cleanName(name, `Athlete ${registry.riders.length + 1}`)};
     registry.riders.push(rider);
     writeRegistry();
     return rider;
