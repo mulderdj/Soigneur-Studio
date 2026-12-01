@@ -68,6 +68,20 @@ function createIntervalsSync({db, options = {}}) {
         );
     `);
     try { db.exec('ALTER TABLE intervals_sync ADD COLUMN backfill_done INTEGER NOT NULL DEFAULT 0'); } catch(e) {}
+    // a ride from outside (intervals.icu, Garmin, an imported .fit) the rider
+    // deleted: remembered, so no sync brings it back and other devices drop it
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS deleted_rides (
+            user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            id         TEXT NOT NULL,
+            deleted_at INTEGER NOT NULL,
+            PRIMARY KEY (user_id, id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_deleted_rides ON deleted_rides(user_id, deleted_at);
+        CREATE TRIGGER IF NOT EXISTS external_rides_not_deleted BEFORE INSERT ON external_rides
+        WHEN EXISTS (SELECT 1 FROM deleted_rides WHERE user_id = NEW.user_id AND id = NEW.id)
+        BEGIN SELECT RAISE(IGNORE); END;
+    `);
 
     const q = {
         key:        db.prepare("SELECT data FROM connections WHERE user_id = ? AND service = 'intervals'"),
@@ -80,6 +94,12 @@ function createIntervalsSync({db, options = {}}) {
                                 ON CONFLICT (user_id, id) DO UPDATE SET summary = excluded.summary, day = excluded.day,
                                 fingerprint = excluded.fingerprint, updated_at = excluded.updated_at`),
         rides:      db.prepare('SELECT summary FROM external_rides WHERE user_id = ? AND updated_at > ? ORDER BY updated_at'),
+        deletedSince: db.prepare('SELECT id FROM deleted_rides WHERE user_id = ? AND deleted_at > ?'),
+        deleteRide: db.prepare('DELETE FROM external_rides WHERE user_id = ? AND id = ?'),
+        unhide:     db.prepare('DELETE FROM hidden_rides WHERE user_id = ? AND ride_id = ?'),
+        tombstone:  db.prepare(`INSERT INTO deleted_rides (user_id, id, deleted_at) VALUES (?, ?, ?)
+                                ON CONFLICT (user_id, id) DO UPDATE SET deleted_at = excluded.deleted_at`),
+        undelete:   db.prepare('DELETE FROM deleted_rides WHERE user_id = ? AND id = ?'),
         countRides: db.prepare("SELECT COUNT(*) AS n FROM external_rides WHERE user_id = ? AND id LIKE 'icu-%'"),
         staleDay:   db.prepare(`SELECT MIN(day) AS day FROM external_rides WHERE user_id = ? AND id LIKE 'icu-%'
                                 AND (fingerprint IS NULL OR fingerprint NOT LIKE ?)`),
@@ -435,7 +455,27 @@ function createIntervalsSync({db, options = {}}) {
         route('GET', '/api/me/external-rides', ({auth, url}) => {
             const since = Number(url.searchParams.get('since') ?? 0) || 0;
             const t = now();
-            return {rides: q.rides.all(auth.user.id, since).map(r => JSON.parse(r.summary)), now: t};
+            return {rides: q.rides.all(auth.user.id, since).map(r => JSON.parse(r.summary)),
+                    deleted: q.deletedSince.all(auth.user.id, since).map(r => r.id), now: t};
+        }, {auth: true});
+
+        // the rider deletes a ride from outside: gone from the account, and
+        // kept out of every later sync
+        route('DELETE', '/api/me/external-rides/:id', ({auth, params}) => {
+            const id = validId(params.id);
+            db.exec('BEGIN');
+            try {
+                q.deleteRide.run(auth.user.id, id);
+                // its cached .fit (ride-files.js; that table is made after this module)
+                try { db.prepare('DELETE FROM ride_files WHERE user_id = ? AND id = ?').run(auth.user.id, id); } catch(e) { /* no cache table */ }
+                try { q.unhide.run(auth.user.id, id); } catch(e) { /* no hidden rides table yet */ }
+                q.tombstone.run(auth.user.id, id, now());
+                db.exec('COMMIT');
+            } catch(e) {
+                db.exec('ROLLBACK');
+                throw e;
+            }
+            return {ok: true};
         }, {auth: true});
 
         // a ride imported from a .fit file on one device, for the rider's others
@@ -446,6 +486,8 @@ function createIntervalsSync({db, options = {}}) {
             if(typeof s !== 'object' || s === null || s.source !== 'fit' || typeof s.day !== 'string' ||
                !/^\d{4}-\d{2}-\d{2}$/.test(s.day)) fail(400, 'Expected {summary: {source: "fit", day, ...}}.');
             const summary = {...s, id};
+            // imported again on purpose: no longer deleted
+            q.undelete.run(auth.user.id, id);
             q.upsertRide.run(auth.user.id, id, JSON.stringify(summary), summary.day, null, now());
             return {ok: true};
         }, {auth: true});

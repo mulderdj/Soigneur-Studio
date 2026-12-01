@@ -58,8 +58,10 @@ async function ownSummaries() {
     return all.sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
 }
 
+// (a ride deleted on this device stays as {id, deleted, pendingDelete} until
+// the server has it, so a sync doesn't bring it back meanwhile)
 async function externalRides() {
-    try { return (await idb.getAll(EXTERNAL)) ?? []; } catch(e) { return []; }
+    try { return ((await idb.getAll(EXTERNAL)) ?? []).filter(r => !r.deleted); } catch(e) { return []; }
 }
 
 // every workout: Auuki's own and the external ones, each counted once.
@@ -169,19 +171,36 @@ async function setHidden(id, hidden) {
 const hideRide = (id) => setHidden(id, true);
 const showRide = (id) => setHidden(id, false);
 
+// a ride from outside (intervals.icu, Garmin, an imported .fit): deleted on
+// the account too, so other devices and anyone it's shared with lose it, and
+// no sync brings it back
 async function deleteRide(id) {
     if(!id) return;
+    const outside = !!(await idb.get(EXTERNAL, id).catch(() => null)) || /^(icu|garmin|fit)-/.test(id);
     await Promise.all([
         idb.remove('activity', id).catch(() => {}),
         idb.remove(SUMMARIES, id).catch(() => {}),
-        idb.remove(EXTERNAL, id).catch(() => {}),
+        outside ? idb.put(EXTERNAL, {id, deleted: true, pendingDelete: true}).catch(() => {}) : idb.remove(EXTERNAL, id).catch(() => {}),
         idb.remove(HIDDEN, id).catch(() => {}),
         idb.remove(RATINGS, id).catch(() => {}),
     ]);
-    if(remote.linked() && remote.api) {
+    if(outside) await pushDeletes().catch(() => {}); // else on the next sync
+    else if(remote.linked() && remote.api) {
         try { await remote.api.delete(`/me/activities/${encodeURIComponent(id)}`); } catch(_) {}
     }
     changed();
+}
+
+// outside rides deleted here: to the account
+async function pushDeletes() {
+    if(!remote.linked() || !remote.api) return;
+    let all = [];
+    try { all = (await idb.getAll(EXTERNAL)) ?? []; } catch(e) { return; }
+    for(const r of all) {
+        if(!r.pendingDelete) continue;
+        await remote.api.delete(`/me/external-rides/${encodeURIComponent(r.id)}`);
+        await idb.remove(EXTERNAL, r.id);
+    }
 }
 
 // push this device's changes, then take the server's list
@@ -210,10 +229,19 @@ async function syncHidden() {
 // rides intervals.icu has, through the account server (changed since the cursor)
 async function pullExternal() {
     if(!remote.linked() || !remote.api) return 0;
+    await pushDeletes().catch(e => console.warn(':training :deletes', e));
     const since = remote.externalSince.get() ?? 0;
     const res = await remote.api.get(`/me/external-rides?since=${since}`);
     const rides = (res?.rides ?? []).filter(r => r?.id);
-    for(const r of rides) await idb.put(EXTERNAL, r);
+    for(const r of rides) {
+        const mine = await idb.get(EXTERNAL, r.id).catch(() => null);
+        if(mine?.pendingDelete) continue; // deleted here, not sent yet
+        await idb.put(EXTERNAL, r);
+    }
+    // deleted on another device (or by this one earlier)
+    const gone = (res?.deleted ?? []).filter(id => typeof id === 'string');
+    for(const id of gone) await idb.remove(EXTERNAL, id).catch(() => {});
+    if(gone.length) changed();
     if(Number.isFinite(res?.now)) remote.externalSince.set(res.now);
     if(rides.length > 0) changed();
     await pullWellness().catch(e => console.warn(':training :wellness', e));
@@ -430,7 +458,7 @@ async function enrichExternalFromFit(id, view) {
     if(!/^(garmin|icu)-/.test(id)) return;
     try {
         const existing = await idb.get(EXTERNAL, id);
-        if(!existing || (existing.sport ?? 'cycling') !== 'cycling') return;
+        if(!existing || existing.deleted || (existing.sport ?? 'cycling') !== 'cycling') return;
         if(existing.durability !== null && existing.durability !== undefined && existing.decoupling !== null && existing.decoupling !== undefined) return;
         const read = fitToSamples(view);
         if(!read.samples.length) return;

@@ -245,6 +245,50 @@ describe('intervals.icu rides', () => {
     });
 });
 
+describe('deleting a ride from outside', () => {
+    test('goes to the account, stays gone through a sync, and waits while offline', async () => {
+        const t = new Date(2026, 10, 27, 18, 0).getTime();
+        const short = {...summary('icu-9', '2026-11-27', t), duration: 2, source: 'intervals'};
+        let online = false;
+        const deletes = [];
+        const api = {
+            // like the server: once deleted there, listed as deleted, not as a ride
+            get: async (path) => (path.startsWith('/me/wellness') ? {days: [], now: 1}
+                : deletes.length ? {rides: [], deleted: ['icu-9'], now: 20} : {rides: [short], deleted: [], now: 10}),
+            delete: async (path) => { if(!online) throw Object.assign(new Error('offline'), {status: 0}); deletes.push(path); return {ok: true}; },
+        };
+        let cursor = 0;
+        history.connect({api, linked: () => true, externalSince: {get: () => cursor, set: v => { cursor = v; }}});
+        try {
+            await history.pullExternal();
+            expect((await history.summaries()).map(s => s.id)).toEqual(['icu-9']);
+            await history.deleteRide('icu-9');                       // offline: kept as pending
+            expect(await history.summaries()).toEqual([]);
+            await history.pullExternal().catch(() => {});            // the server still lists it
+            expect(await history.summaries()).toEqual([]);
+            online = true;
+            await history.pullExternal();                            // sent, then gone for good
+            expect(deletes).toEqual(['/me/external-rides/icu-9']);
+            expect(await idb.get('externalRides', 'icu-9')).toBeFalsy();
+        } finally {
+            history.connect({api: null, linked: () => false});
+        }
+    });
+
+    test('a ride deleted on another device leaves this one too', async () => {
+        const t = new Date(2026, 10, 27, 18, 0).getTime();
+        await idb.put('externalRides', {...summary('garmin-5', '2026-11-27', t), source: 'garmin'});
+        const api = {get: async (path) => (path.startsWith('/me/wellness') ? {days: [], now: 1} : {rides: [], deleted: ['garmin-5'], now: 20})};
+        history.connect({api, linked: () => true, externalSince: {get: () => 0, set: () => {}}});
+        try {
+            await history.pullExternal();
+            expect(await history.summaries()).toEqual([]);
+        } finally {
+            history.connect({api: null, linked: () => false});
+        }
+    });
+});
+
 describe('hiding a ride', () => {
     test('a hidden ride stays listed but no longer counts; Show brings it back', async () => {
         await history.saveSummary(summary('a', '2026-11-20', 1));

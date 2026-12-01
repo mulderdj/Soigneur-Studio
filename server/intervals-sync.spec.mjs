@@ -545,3 +545,29 @@ test('outdoor .fit enrichment populates decoupling and durability on intervals.i
         assert.deepEqual(after.durability, longRide.durability);
     } finally { stop(); }
 });
+
+test('a ride deleted by the rider is gone from the account, reported as deleted, and never synced back', async () => {
+    const {app, call, token, userId, fake, stop} = await setup();
+    try {
+        await connect(call, token);
+        fake.state.activities = [activity('a1', 3), activity('a2', 4)];
+        await app.intervalsSync.run(userId);
+        const since = (await call('GET', '/api/me/external-rides', {token})).json.now;
+        assert.equal((await call('DELETE', '/api/me/external-rides/icu-a1', {token})).status, 200);
+        const after = (await call('GET', '/api/me/external-rides', {token})).json;
+        assert.deepEqual(after.rides.map(r => r.id), ['icu-a2']);
+        // other devices learn it's gone
+        assert.deepEqual((await call('GET', `/api/me/external-rides?since=${since}`, {token})).json.deleted, ['icu-a1']);
+        // the next sync lists it on intervals.icu again: it stays deleted
+        fake.state.activities = [activity('a1', 3, {name: 'Edited there'}), activity('a2', 4)];
+        await app.intervalsSync.run(userId);
+        assert.deepEqual((await call('GET', '/api/me/external-rides', {token})).json.rides.map(r => r.id), ['icu-a2']);
+        // an imported .fit deleted, then imported again on purpose: back
+        const fit = {summary: {source: 'fit', day: '2026-11-20', name: 'Imported'}};
+        assert.equal((await call('PUT', '/api/me/external-rides/fit-x1', {token, body: fit})).status, 200);
+        await call('DELETE', '/api/me/external-rides/fit-x1', {token});
+        assert.ok(!(await call('GET', '/api/me/external-rides', {token})).json.rides.some(r => r.id === 'fit-x1'));
+        await call('PUT', '/api/me/external-rides/fit-x1', {token, body: fit});
+        assert.ok((await call('GET', '/api/me/external-rides', {token})).json.rides.some(r => r.id === 'fit-x1'));
+    } finally { stop(); }
+});
