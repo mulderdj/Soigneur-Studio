@@ -258,9 +258,9 @@ On save, `models.js` encodes the ride with `localActivity.encode()` (`src/fit/lo
    - **Whole ride:** W′bal and matches, zones, best efforts, decoupling, efficiency and durability, from the same `SessionStats` as the live ride, so the Ride page and the analysis agree.
 5. **Rendering.** These parts draw the result:
    - `ride-chart.js` (uPlot): emits `ride-chart:cursor` and `ride-chart:pick`.
+   - `interval-table.js`: compact rows with an accordion; `openAt(index)`; emits `interval-zoom`.
    - `route-map.js`.
    - `ride-notes.js`.
-   - `interval-table.js`: compact rows with an accordion; `openAt(index)`; emits `interval-zoom`.
    - `ride-insights.js` and `ride-cards.js`.
 
 ![ride-chart.js: power with the workout target, heart rate and W′bal](img/analysis-chart.png)

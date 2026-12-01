@@ -316,10 +316,10 @@ The calendar marks loads that don't come from power with **HR**, **RPE** or **es
 Open any ride (from Soigneur, Garmin, intervals.icu or an imported `.fit`) from the feed, the calendar or *Your rides*.
 
 - **Header.** Name, date, sport, source and the main facts (time, distance, TSS, IF, NP, average HR). The bin icon deletes the ride.
-- **Chart.** The whole ride. Drag to zoom. The dashed line is the workout target. Click a point to open the interval that holds it in the table below.
-- **Route.** The map. Moving over the chart moves a marker along the route.
-- **Notes & analysis.** See [section 8](#8-notes-and-comments).
+- **Chart.** The whole ride. Drag to zoom. The dashed line is the workout target. Click a point to open the interval that holds it in the table right below.
 - **Intervals.** One compact line per interval: time, average against target, and a status (*On target*, *Cut short*, *Skipped*, …). Tap a line for its details: NP, % of FTP, difference from target, time on target, fade, heart rate, HR drift and cadence. Tap the magnifier to zoom the chart to that interval. Recoveries are hidden until you tap *Show recoveries*. Without a workout, Soigneur finds the intervals from your power, or uses your laps.
+- **Route.** The map. Moving over the chart moves a marker along the route.
+- **Notes & analysis.** See [section 8](#8-notes-and-comments). The text box can be dragged wider or narrower.
 - **Insights and cards.** Decoupling, efficiency, W′bal with each match, durability, best efforts and time in zones.
 
 ![Ride analysis: header, facts and the whole ride](img/analysis-desktop.png)
