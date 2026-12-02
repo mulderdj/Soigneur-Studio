@@ -47,7 +47,7 @@ const TOKEN_ROUTES = {
         'GET /api/me', 'GET /api/me/profile', 'GET /api/me/workouts', 'GET /api/me/plan',
         'GET /api/me/activities', 'GET /api/me/activities/:id/fit', 'GET /api/me/rides/:id/file',
         'GET /api/me/external-rides', 'GET /api/me/wellness', 'GET /api/me/ride-ratings',
-        'GET /api/me/hidden-rides', 'GET /api/me/thresholds',
+        'GET /api/me/hidden-rides', 'GET /api/me/thresholds', 'GET /api/me/ride-intervals',
     ]),
     plan: new Set(['PUT /api/me/plan/:id', 'DELETE /api/me/plan/:id', 'POST /api/me/plan/batch']),
     // an AI access (either scope) reads the comments and writes its analysis of a ride
@@ -172,6 +172,25 @@ function validId(id) {
     return id;
 }
 
+const INTERVAL_MODES = new Set(['laps', 'found', 'km', 'mile', 'none', 'mine']);
+const MAX_MARKED = 200;
+const MAX_RIDE_S = 7 * 24 * 3600;
+
+// {mode, intervals?: [{start, end}]}: 'mine' with the rider's own (seconds, start < end)
+function validIntervalChoice(body) {
+    const mode = body?.mode;
+    if(!INTERVAL_MODES.has(mode)) fail(400, `Expected {mode: ${[...INTERVAL_MODES].join(' | ')}}.`);
+    if(mode !== 'mine') return {mode};
+    const list = Array.isArray(body.intervals) ? body.intervals : null;
+    if(!list || list.length > MAX_MARKED) fail(400, `Expected {intervals: [{start, end}]}, at most ${MAX_MARKED}.`);
+    const intervals = list.map(iv => {
+        const start = iv?.start, end = iv?.end;
+        if(!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start || end > MAX_RIDE_S) fail(400, 'Each interval is {start, end} in whole seconds, start before end.');
+        return {start, end};
+    }).sort((a, b) => a.start - b.start);
+    return {mode, intervals};
+}
+
 function publicUser(u) {
     return {
         id: u.id,
@@ -284,6 +303,13 @@ function openDatabase(path) {
             deleted    INTEGER NOT NULL DEFAULT 0,
             updated_at INTEGER NOT NULL,
             PRIMARY KEY (user_id, id)
+        );
+        CREATE TABLE IF NOT EXISTS ride_intervals (
+            user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            ride_id    TEXT NOT NULL,
+            data       TEXT NOT NULL,
+            updated_at INTEGER NOT NULL,
+            PRIMARY KEY (user_id, ride_id)
         );
         CREATE TABLE IF NOT EXISTS ride_ratings (
             user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -482,6 +508,10 @@ function createApp(options = {}) {
         rate:          db.prepare(`INSERT INTO ride_ratings (user_id, ride_id, rpe, updated_at) VALUES (?, ?, ?, ?)
                                    ON CONFLICT (user_id, ride_id) DO UPDATE SET rpe = excluded.rpe, updated_at = excluded.updated_at`),
         unrate:        db.prepare('DELETE FROM ride_ratings WHERE user_id = ? AND ride_id = ?'),
+        intervalChoices: db.prepare('SELECT ride_id, data FROM ride_intervals WHERE user_id = ? ORDER BY ride_id'),
+        setIntervals:  db.prepare(`INSERT INTO ride_intervals (user_id, ride_id, data, updated_at) VALUES (?, ?, ?, ?)
+                                   ON CONFLICT (user_id, ride_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`),
+        dropIntervals: db.prepare('DELETE FROM ride_intervals WHERE user_id = ? AND ride_id = ?'),
         hideRide:      db.prepare('INSERT OR IGNORE INTO hidden_rides (user_id, ride_id) VALUES (?, ?)'),
         showRide:      db.prepare('DELETE FROM hidden_rides WHERE user_id = ? AND ride_id = ?'),
         insertActivity: db.prepare(`INSERT INTO activities (user_id, id, summary, fit, created_at) VALUES (?, ?, ?, ?, ?)
@@ -1154,6 +1184,24 @@ function createApp(options = {}) {
 
     route('DELETE', '/api/me/ride-ratings/:id', ({auth, params}) => {
         q.unrate.run(auth.user.id, validId(params.id));
+        return {ok: true};
+    }, {auth: true});
+
+    // the intervals the rider chose for a ride or run: how they're found
+    // (laps, found, every km or mile, none) or marked by hand (seconds on its time line)
+    route('GET', '/api/me/ride-intervals', ({auth}) =>
+        ({choices: Object.fromEntries(q.intervalChoices.all(auth.user.id).map(r => [r.ride_id, JSON.parse(r.data)]))}), {auth: true});
+
+    route('PUT', '/api/me/ride-intervals/:id', ({auth, body, params}) => {
+        const id = validId(params.id);
+        const choice = validIntervalChoice(body);
+        checkQuota('ride_intervals', 'user_id', 'ride_id', auth.user.id, id, quota.hidden, 'interval choices');
+        q.setIntervals.run(auth.user.id, id, JSON.stringify(choice), now());
+        return {ok: true};
+    }, {auth: true});
+
+    route('DELETE', '/api/me/ride-intervals/:id', ({auth, params}) => {
+        q.dropIntervals.run(auth.user.id, validId(params.id));
         return {ok: true};
     }, {auth: true});
 

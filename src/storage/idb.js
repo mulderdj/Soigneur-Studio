@@ -12,6 +12,7 @@ const DEFAULT_STORES = [
     'hiddenRides',
     'wellness',
     'rideRatings',
+    'rideIntervals',
 ];
 
 function wrapRequest(request) {

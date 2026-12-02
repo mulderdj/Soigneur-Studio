@@ -32,6 +32,7 @@ const PLAN = 'plan';
 const EXTERNAL = 'externalRides';
 const HIDDEN = 'hiddenRides';
 const RATINGS = 'rideRatings';
+const INTERVALS = 'rideIntervals';
 const WELLNESS = 'wellness';
 
 let remote = {
@@ -151,6 +152,47 @@ async function syncRatings() {
         any = true;
     }
     if(any) changed();
+}
+
+// --- the intervals a rider chose for a ride or run -------------------------------
+// {mode: 'laps' | 'found' | 'km' | 'mile' | 'none' | 'mine', intervals?: [{start, end}]};
+// none chosen: found automatically (analysis/intervals.js)
+
+async function intervalRecords() {
+    try { return (await idb.getAll(INTERVALS)) ?? []; } catch(e) { return []; }
+}
+
+async function rideIntervals(id) {
+    try { return (await idb.get(INTERVALS, id))?.choice ?? null; } catch(e) { return null; }
+}
+
+// a choice, or null for automatic again
+async function setRideIntervals(id, choice) {
+    await idb.put(INTERVALS, {id, choice: choice ?? null, dirty: true});
+    schedulePush();
+}
+
+async function syncRideIntervals() {
+    for(const r of await intervalRecords()) {
+        if(!r.dirty) continue;
+        const path = `/me/ride-intervals/${encodeURIComponent(r.id)}`;
+        if(r.choice === null) await remote.api.delete(path);
+        else await remote.api.put(path, r.choice);
+        const now = await idb.get(INTERVALS, r.id);
+        if(now && JSON.stringify(now.choice) === JSON.stringify(r.choice)) {
+            if(r.choice === null) await idb.remove(INTERVALS, r.id);
+            else await idb.put(INTERVALS, {...now, dirty: false});
+        }
+    }
+    const res = await remote.api.get('/me/ride-intervals');
+    if(!res?.choices || typeof res.choices !== 'object') return;
+    const server = new Map(Object.entries(res.choices));
+    for(const r of await intervalRecords()) if(!r.dirty && !server.has(r.id)) await idb.remove(INTERVALS, r.id);
+    for(const [id, choice] of server) {
+        const mine = await idb.get(INTERVALS, id);
+        if(mine?.dirty || JSON.stringify(mine?.choice) === JSON.stringify(choice)) continue;
+        await idb.put(INTERVALS, {id, choice, dirty: false});
+    }
 }
 
 // --- hidden rides ------------------------------------------------------------
@@ -721,6 +763,7 @@ async function syncPlanOnce() {
     await syncHidden().catch(e => console.warn(':training :hidden', e));
     await pushImported().catch(e => console.warn(':training :imported', e));
     await syncRatings().catch(e => console.warn(':training :ratings', e));
+    await syncRideIntervals().catch(e => console.warn(':training :intervals', e));
 }
 
 async function summaryFor(id) {
@@ -736,6 +779,9 @@ const history = Object.freeze({
     hiddenIds,
     rateRide,
     ratings,
+    rideIntervals,
+    setRideIntervals,
+    syncRideIntervals,
     rideWorkout,
     replacePlanWorkout,
     restorePlanWorkout,

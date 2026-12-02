@@ -6,7 +6,7 @@ import { idb } from '../../src/storage/idb.js';
 import { history } from '../../src/training/history.js';
 import { ApiError } from '../../src/account/api.js';
 
-const STORES = ['session', 'workouts', 'activity', 'rideSummaries', 'plan', 'externalRides', 'hiddenRides', 'wellness', 'rideRatings'];
+const STORES = ['session', 'workouts', 'activity', 'rideSummaries', 'plan', 'externalRides', 'hiddenRides', 'wellness', 'rideRatings', 'rideIntervals'];
 let n = 0;
 const fitBytes = tag => { const b = new Uint8Array(40).fill(tag); b[0] = 14; b.set([46, 70, 73, 84], 8); return b; };
 
@@ -62,5 +62,27 @@ describe('runs read once for the running progress cards', () => {
         calls.length = 0;
         await history.backfillRuns({today: '2026-12-01'});
         expect(calls).toEqual([]);
+    });
+});
+
+describe('the intervals chosen for a ride sync like ratings', () => {
+    test('a choice goes up; the server\'s come down; null goes back to automatic', async () => {
+        const calls = [];
+        let server = {'garmin-9': {mode: 'mile'}};
+        history.connect({linked: () => true, api: {
+            put: async (p, body) => { calls.push(['PUT', p, body]); server[decodeURIComponent(p.split('/').pop())] = body; return {ok: true}; },
+            delete: async p => { calls.push(['DELETE', p]); delete server[decodeURIComponent(p.split('/').pop())]; return {ok: true}; },
+            get: async p => (p === '/me/ride-intervals' ? {choices: {...server}} : {}),
+            raw: async () => { throw new ApiError(404, 'none'); },
+        }});
+        await history.setRideIntervals('garmin-1', {mode: 'km'});
+        expect(await history.rideIntervals('garmin-1')).toEqual({mode: 'km'});
+        await history.syncRideIntervals();
+        expect(calls).toContainEqual(['PUT', '/me/ride-intervals/garmin-1', {mode: 'km'}]);
+        expect(await history.rideIntervals('garmin-9')).toEqual({mode: 'mile'});
+        await history.setRideIntervals('garmin-1', null);
+        await history.syncRideIntervals();
+        expect(calls).toContainEqual(['DELETE', '/me/ride-intervals/garmin-1']);
+        expect(await history.rideIntervals('garmin-1')).toBeNull();
     });
 });

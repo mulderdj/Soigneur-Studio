@@ -7,8 +7,12 @@
 // list of their own, with the same details plus length, height, gradient,
 // VAM and W/kg.
 //
-//   el.data = {analysis, ftp}
+//   el.data = {analysis, ftp, run}
 //   el.openAt(index)   open the interval holding that sample (a click on the chart)
+//   el.pick(index)     while marking your own: a tap on the chart (start, then end)
+//
+// Edit: where the intervals come from (automatic, laps, found, every km or
+// mile, your own, none); 'intervals-choice' {choice} bubbles (null: automatic).
 //
 
 import { esc } from '../training/format.js';
@@ -18,8 +22,11 @@ const SOURCE = {
     workout: 'From the workout\'s steps.',
     laps: 'From the laps in the ride\'s file.',
     detected: 'Found from your power: 30 s or more at 88 % of FTP or above.',
-    'detected-pace': 'Found from your grade-adjusted pace: 20 s or more, 15 % faster than your easy pace.',
+    'detected-pace': 'Found from your grade-adjusted pace: three or more reps of about one length, 20 % faster than your usual pace, with about one recovery between them.',
+    splits: 'Every km or mile, as you chose.',
+    mine: 'Marked by you.',
 };
+const MODES = [['auto', 'Automatic'], ['laps', 'Laps'], ['found', 'Found'], ['km', 'Every km'], ['mile', 'Every mile'], ['mine', 'My own'], ['none', 'None']];
 // a set of similar reps in one line: 6 × 800 m @ 3:42 /km, 1:30 recovery, last 3 % slower
 function setLine(set) {
     const pace = num(set.speed) && set.speed > 0 ? ` @ ${fmtPace(1000 / set.speed)} /km` : '';
@@ -57,6 +64,11 @@ class IntervalTable extends HTMLElement {
         this.addEventListener('click', e => {
             const t = /** @type {HTMLElement} */ (e.target);
             if(t.closest('[data-rests]')) { this.showRests = !this.showRests; this.render(); return; }
+            if(t.closest('[data-edit]')) { this.editing = !this.editing; this.pending = null; this.render(); return; }
+            const mode = t.closest('[data-mode]');
+            if(mode) { this.choose(mode.getAttribute('data-mode')); return; }
+            const remove = t.closest('[data-remove-iv]');
+            if(remove) { this.removeMarked(Number(remove.getAttribute('data-remove-iv'))); return; }
             const b = t.closest('[data-toggle]');
             if(!b) return;
             const key = b.getAttribute('data-toggle');
@@ -73,6 +85,58 @@ class IntervalTable extends HTMLElement {
     }
 
     set data(d) { this._data = d; this.open = null; this.render(); }
+
+    get mode() { return this._data?.analysis?.intervalChoice ?? 'auto'; }
+
+    // the intervals as they are now (the work ones, else the laps): where "my own" starts from
+    marked() {
+        const list = (this._data?.analysis?.intervals ?? []).filter(iv => num(iv.start) && num(iv.end) && iv.end > iv.start);
+        const work = list.filter(iv => iv.kind === 'work');
+        return (work.length ? work : list.filter(iv => iv.kind === 'lap')).map(iv => ({start: iv.start, end: iv.end}));
+    }
+
+    emit(choice) {
+        this.dispatchEvent(new CustomEvent('intervals-choice', {bubbles: true, detail: {choice}}));
+    }
+
+    choose(mode) {
+        this.pending = null;
+        if(mode === 'auto') this.emit(null);
+        else if(mode === 'mine') this.emit({mode, intervals: this.marked()});   // starts from what's there
+        else this.emit({mode});
+    }
+
+    removeMarked(i) {
+        const iv = (this._data?.analysis?.intervals ?? [])[i];
+        if(!iv) return;
+        this.emit({mode: 'mine', intervals: this.marked().filter(m => !(m.start === iv.start && m.end === iv.end))});
+    }
+
+    // marking your own: the first tap is the start, the second the end
+    pick(index) {
+        if(!this.editing || this.mode !== 'mine' || !num(index)) return false;
+        if(!num(this.pending)) { this.pending = index; this.render(); return true; }
+        const start = Math.min(this.pending, index), end = Math.max(this.pending, index) + 1;
+        this.pending = null;
+        if(end - start >= 5) this.emit({mode: 'mine', intervals: [...this.marked(), {start, end}]});
+        else this.render();
+        return true;
+    }
+
+    head(extra = '') {
+        return `<div class="it-head">
+                <h2 class="card__title">Intervals</h2>
+                ${extra}
+                ${this._data?.readOnly ? '' : `<button type="button" class="btn btn--quiet it-edit-btn" data-edit aria-pressed="${!!this.editing}">${this.editing ? 'Done' : 'Edit'}</button>`}
+            </div>
+            ${this.editing ? `<div class="it-edit" data-k="edit">
+                <div class="segmented it-modes" role="group" aria-label="Intervals from">${MODES.map(([k, label]) =>
+                    `<button type="button" class="segmented__opt" data-mode="${k}" aria-pressed="${k === this.mode}">${label}</button>`).join('')}</div>
+                ${this.mode === 'mine' ? `<p class="card__note it-mark" data-k="mark">${num(this.pending)
+                    ? 'Now tap the chart where it ends.'
+                    : 'Tap the chart where an interval starts, then where it ends. × removes one.'}</p>` : ''}
+            </div>` : ''}`;
+    }
 
     // a click on the chart: open the interval holding that sample (showing
     // the recoveries if it is one) and bring it into view
@@ -171,8 +235,8 @@ class IntervalTable extends HTMLElement {
         const list = analysis.intervals ?? [];
         const climbs = analysis.climbs ?? [];
         if(!list.length) {
-            this.innerHTML = `<div class="card it"><h2 class="card__title">Intervals</h2>
-                <p class="card__note">${this.data?.run ?
+            this.innerHTML = `<div class="card it">${this.head()}
+                <p class="card__note">${this.mode === 'mine' ? 'None marked yet.' : this.mode === 'none' ? 'No intervals, as you chose.' : this._data?.run ?
                     'No intervals in this run: no workout, no laps you pressed, and no set of reps in your pace (three or more of about one length, clearly faster than the rest of the run).' :
                     analysis.hasPower ?
                     'No intervals in this ride: no workout, no laps, and no efforts of 30 s or more at 88 % of FTP.' :
@@ -206,14 +270,12 @@ class IntervalTable extends HTMLElement {
                     <span class="it-state">${status && status !== 'done' ? `<span class="badge it-status" data-status="${status}">${STATUS[status]}</span>` : ''}</span>
                     <span class="it-chev" aria-hidden="true"></span>
                 </button>
+                ${this.editing && this.mode === 'mine' && iv.kind === 'work' ? `<button type="button" class="btn btn--quiet it-remove" data-remove-iv="${i}" aria-label="Remove interval ${iv.rep}">×</button>` : ''}
                 ${open ? this.details(iv, rep, {power, planned}) : ''}
             </li>`;
         }).join('');
         this.innerHTML = `<div class="card it">
-            <div class="it-head">
-                <h2 class="card__title">Intervals</h2>
-                ${rests ? `<button type="button" class="btn btn--quiet it-rests" data-rests aria-pressed="${this.showRests}">${this.showRests ? 'Hide' : 'Show'} recoveries (${rests})</button>` : ''}
-            </div>
+            ${this.head(rests ? `<button type="button" class="btn btn--quiet it-rests" data-rests aria-pressed="${this.showRests}">${this.showRests ? 'Hide' : 'Show'} recoveries (${rests})</button>` : '')}
             ${(analysis.sets ?? []).length ? `<p class="it-sets" data-k="sets">${analysis.sets.map(setLine).join('<br>')}</p>` : ''}
             <p class="card__note it-source">${esc(SOURCE[analysis.intervalSource] ?? '')} Tap an interval, here or on the chart, for its details.</p>
             <ul class="it-list">${rows}</ul>

@@ -485,7 +485,8 @@ xf.reg('app:start', async (_, state) => {
     state.dataTileSwitch = models.dataTileSwitch.set(models.dataTileSwitch.restore());
     state.sources = models.sources.set(models.sources.restore());
 
-    await idb.start(riders.dbName('store'), 6, DEFAULT_STORES);
+    // 7: rideIntervals (the intervals a rider chose for a ride or run)
+    await idb.start(riders.dbName('store'), 7, DEFAULT_STORES);
     state.workouts = await models.workouts.restore();
     state.activity = await models.activity.restore();
     state.workout = models.workout.restore(state);

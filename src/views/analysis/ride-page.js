@@ -137,18 +137,37 @@ class RidePage extends HTMLElement {
             // a run: pace, GAP, splits and dynamics first; its intervals come from its GAP
             const run = isRunSport(summary.sport ?? ride.sport) ? analyseRun(ride.samples, {pauses: ride.pauses ?? [],
                 thresholdSpeed: context.runningPace > 0 ? 1000 / context.runningPace : null}) : null;
-            const analysis = analyseRide({
-                samples: ride.samples, pauses: ride.pauses ?? [], laps: ride.laps ?? [], workout: context.workout,
-                ftp: context.ftp, weight: context.weight, wprime: context.wprime, cp: context.cp ?? null, lthr: context.lthr,
-                summaries: context.summaries, day: summary.day, id, gap: run?.series?.gap ?? null,
-            });
-            if(run) for(const iv of [...analysis.intervals, ...(analysis.climbs ?? [])]) withPace(iv, ride.samples);
-            this.ride = ride; this.analysis = analysis; this.context = context; this.run = run;
+            const choice = await src.intervalChoice?.(id).catch(() => null) ?? null;
+            if(token !== this.token) return;
+            this.ride = ride; this.context = context; this.run = run;
+            this.analysis = this.analyse(choice);
             this.renderRide();
         } catch(e) {
             console.error(':ride-page', e);
             if(token === this.token) this.renderProblem('Something went wrong while analysing this ride.');
         }
+    }
+
+    // the analysis with the intervals the rider chose (null: found automatically)
+    analyse(choice) {
+        const {ride, context, run, summary} = this;
+        this.choice = choice;
+        const analysis = analyseRide({
+            samples: ride.samples, pauses: ride.pauses ?? [], laps: ride.laps ?? [], workout: context.workout,
+            ftp: context.ftp, weight: context.weight, wprime: context.wprime, cp: context.cp ?? null, lthr: context.lthr,
+            summaries: context.summaries, day: summary.day, id: this.rideId, gap: run?.series?.gap ?? null, choice,
+        });
+        if(run) for(const iv of [...analysis.intervals, ...(analysis.climbs ?? [])]) withPace(iv, ride.samples);
+        return analysis;
+    }
+
+    // a new choice from the Intervals card: kept (and synced), and the page analysed again
+    async chooseIntervals(choice) {
+        const src = RidePage.source;
+        this.analysis = this.analyse(choice);
+        this.keepEditing = true;
+        this.renderRide();
+        try { await src?.setIntervalChoice?.(this.rideId, choice); } catch(e) { console.warn(':ride-page :intervals', e); }
     }
 
     // --- rendering ---
@@ -256,10 +275,13 @@ class RidePage extends HTMLElement {
         /** @type {any} */ (this.querySelector('ride-notes')).data = {rideId: this.rideId, day: this.summary.day};
         const table = document.createElement('interval-table');
         this.querySelector('.rp-intervals').append(table);
-        table.data = {analysis: a, ftp: this.context.ftp, run: !!this.run};
+        table.editing = !!this.keepEditing;
+        this.keepEditing = false;
+        table.data = {analysis: a, ftp: this.context.ftp, run: !!this.run, readOnly: !(RidePage.source?.canEditIntervals?.() ?? true)};
         table.addEventListener('interval-zoom', e => this.$chart.zoomTo(e.detail.start, e.detail.end));
-        // a click on the chart opens that interval's details
-        this.$chart.addEventListener('ride-chart:pick', e => table.openAt(e.detail.index));
+        table.addEventListener('intervals-choice', e => this.chooseIntervals(e.detail.choice));
+        // a click on the chart: a start or end while marking your own, else that interval's details
+        this.$chart.addEventListener('ride-chart:pick', e => { if(!table.pick(e.detail.index)) table.openAt(e.detail.index); });
         const insights = this.querySelector('ride-insights');
         if(insights) insights.data = {samples: this.ride.samples, pauses: this.ride.pauses ?? [], analysis: a,
             ftp: this.context.ftp, summaries: this.context.summaries ?? [], day: this.summary.day, id: this.rideId, run: this.run};

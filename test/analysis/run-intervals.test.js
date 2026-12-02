@@ -218,3 +218,97 @@ describe('power curve on the run page', () => {
         expect(ninety.spanGaps).toBe(true);
     });
 });
+
+describe('intervals you choose', () => {
+    const samples = session();
+    const run = analyseRun(samples);
+    const autoLaps = Array.from({length: 9}, (_, i) => ({start: i * 300, end: Math.min(samples.length, (i + 1) * 300), trigger: 'distance'}));
+    const choose = choice => analyseRide({samples, laps: autoLaps, gap: run.series.gap, ftp: 250, choice});
+
+    test('laps: every lap, also a watch\'s automatic ones', () => {
+        const a = choose({mode: 'laps'});
+        expect(a.intervalSource).toBe('laps');
+        expect(a.intervalChoice).toBe('laps');
+        expect(a.intervals).toHaveLength(9);
+    });
+    test('every km or mile, from the distance', () => {
+        const km = choose({mode: 'km'});
+        expect(km.intervalSource).toBe('splits');
+        const total = samples.at(-1).distance;
+        expect(km.intervals.length).toBe(Math.floor(total / 1000) + (total % 1000 > 0 ? 1 : 0));
+        expect(choose({mode: 'mile'}).intervals.length).toBeLessThan(km.intervals.length);
+    });
+    test('found, or none', () => {
+        expect(choose({mode: 'found'}).intervals.filter(iv => iv.kind === 'work')).toHaveLength(6);
+        expect(choose({mode: 'none'}).intervals).toEqual([]);
+    });
+    test('your own: numbered reps with the recoveries between them', () => {
+        const a = choose({mode: 'mine', intervals: [{start: 2000, end: 2100}, {start: 600, end: 780}]});
+        expect(a.intervalSource).toBe('mine');
+        expect(a.intervals.map(iv => [iv.kind, iv.start, iv.rep ?? null])).toEqual([['work', 600, 1], ['rest', 780, null], ['work', 2000, 2]]);
+    });
+    test('nothing chosen: found automatically as before', () => {
+        expect(choose(null).intervalSource).toBe('detected-pace');
+        expect(choose(null).intervalChoice).toBeNull();
+    });
+});
+
+describe('editing on the Intervals card', () => {
+    const mount = (analysis, extra = {}) => {
+        document.body.innerHTML = '<interval-table></interval-table>';
+        const el = document.querySelector('interval-table');
+        el.data = {analysis, ftp: 250, run: true, ...extra};
+        const got = [];
+        el.addEventListener('intervals-choice', e => got.push(e.detail.choice));
+        return {el, got};
+    };
+    const base = () => analyseRide({samples: session(), gap: analyseRun(session()).series.gap, ftp: 250});
+
+    test('Edit shows where intervals come from; picking one says so', () => {
+        const {el, got} = mount(base());
+        el.querySelector('[data-edit]').click();
+        expect([...el.querySelectorAll('[data-mode]')].map(b => b.textContent)).toEqual(['Automatic', 'Laps', 'Found', 'Every km', 'Every mile', 'My own', 'None']);
+        expect(el.querySelector('[data-mode="auto"]').getAttribute('aria-pressed')).toBe('true');
+        el.querySelector('[data-mode="km"]').click();
+        el.querySelector('[data-mode="auto"]').click();
+        expect(got).toEqual([{mode: 'km'}, null]);
+    });
+
+    test('my own: starts from what was found, then two taps on the chart mark one, × removes one', () => {
+        const a = base();
+        const {el, got} = mount(a);
+        el.querySelector('[data-edit]').click();
+        el.querySelector('[data-mode="mine"]').click();
+        expect(got[0].mode).toBe('mine');
+        expect(got[0].intervals).toHaveLength(6);                       // the found reps, to correct
+        // the page analyses again with the choice
+        const mine = analyseRide({samples: session(), gap: analyseRun(session()).series.gap, ftp: 250, choice: got[0]});
+        el.data = {analysis: mine, ftp: 250, run: true};
+        expect(el.querySelector('[data-k="mark"]').textContent).toMatch(/where an interval starts/);
+        expect(el.pick(3000)).toBe(true);
+        expect(el.querySelector('[data-k="mark"]').textContent).toMatch(/where it ends/);
+        el.pick(2950);
+        expect(got[1].intervals).toHaveLength(7);
+        expect(got[1].intervals.at(-1)).toEqual({start: 2950, end: 3001});
+        el.querySelector('[data-remove-iv]').click();
+        expect(got[2].intervals).toHaveLength(5);
+        // not editing: a tap on the chart opens an interval as before
+        el.editing = false;
+        expect(el.pick(3000)).toBe(false);
+    });
+
+    test('my own from laps (every km): starts from the laps shown', () => {
+        const steady = runOf([[3000, 3.0, 145]]);
+        const km = analyseRide({samples: steady, gap: analyseRun(steady).series.gap, ftp: 250, choice: {mode: 'km'}});
+        expect(km.intervals.every(iv => iv.kind === 'lap')).toBe(true);
+        const {el, got} = mount(km);
+        el.querySelector('[data-edit]').click();
+        el.querySelector('[data-mode="mine"]').click();
+        expect(got[0].intervals.length).toBe(km.intervals.length);
+    });
+
+    test('a coach looking at an athlete\'s run can\'t edit', () => {
+        const {el} = mount(base(), {readOnly: true});
+        expect(el.querySelector('[data-edit]')).toBeNull();
+    });
+});
