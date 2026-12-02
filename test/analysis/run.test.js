@@ -46,6 +46,9 @@ describe('pace helpers', () => {
         expect(gapFactor(0.10)).toBeGreaterThan(gapFactor(0.05));
         expect(gapFactor(-0.03)).toBeLessThan(1);
         expect(gapFactor(-0.2)).toBe(0.8);
+        // steeper than 15 % is hiking: no more credit than at 15 %
+        expect(gapFactor(0.21)).toBe(gapFactor(0.15));
+        expect(gapFactor(0.15)).toBeLessThan(2.1);
     });
 });
 
@@ -59,6 +62,21 @@ describe('a run analysed', () => {
         expect(r.splits[2].pace).toBeCloseTo(300, -1);
         expect(r.dynamics).toEqual({cadence: 170, stepLength: 1.18, stanceTime: 240, verticalOscillation: 8.5, verticalRatio: 7.2, stanceBalance: 49.6});
         expect(r.rtss).toBeNull();                           // no threshold pace given
+    });
+
+    test('a GPS blip on a steep climb, or a jump in the GPS distance, is no pace', () => {
+        // 2.6 m/s up 21 %, the watch's speed jumping to 3.8 for three seconds (the distance doesn't)
+        const samples = runAlong([[1500, 21]], {speed: 2.6});
+        for(const t of [300, 301, 302]) samples[t].speed = 3.8;
+        const run = analyseRun(samples);
+        const top = Math.max(...run.series.gap.filter(Number.isFinite));
+        expect(top).toBeLessThan(2.6 * gapFactor(0.15) * 1.05);           // about the climb's own GAP, not 3.8 × 2.6
+        expect(run.series.speed[301]).toBe(3.8);                          // the speed line still shows what the watch said
+        // the GPS distance jumping 60 m (an underpass) on the flat: GAP stays the pace
+        const flat = runAlong([[2000, 0]], {speed: 3.4});
+        for(let t = 400; t < flat.length; t++) flat[t].distance += 60;
+        const flatRun = analyseRun(flat);
+        expect(Math.max(...flatRun.series.gap.filter(Number.isFinite))).toBeCloseTo(3.4, 1);
     });
 
     test('uphill: GAP faster than pace; the climb shows in the splits', () => {

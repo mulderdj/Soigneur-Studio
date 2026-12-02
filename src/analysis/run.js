@@ -41,8 +41,13 @@ const isRunSport = sport => typeof sport === 'string' && /run/.test(sport.toLowe
 const isOnFoot = sport => typeof sport === 'string' && RUN_SPORTS.test(sport.toLowerCase());
 
 /** @param {number} grade a fraction */
+// uphill the correction stops growing at 15 %: steeper, runners hike, and
+// Minetti's running cost overstates the effort (Strava's heart-rate-based
+// model gives less credit there too)
+const UP_MAX = 0.15;
+
 function gapFactor(grade) {
-    const i = Math.max(-0.25, Math.min(0.45, num(grade) ? grade : 0));
+    const i = Math.max(-0.25, Math.min(UP_MAX, num(grade) ? grade : 0));
     const cost = 155.4 * i ** 5 - 30.4 * i ** 4 - 43.3 * i ** 3 + 46.3 * i ** 2 + 19.5 * i + 3.6;
     return Math.max(0.8, cost / 3.6);
 }
@@ -68,6 +73,26 @@ function speedsOf(samples) {
     });
 }
 
+const STEADY = 11;      // s
+
+// speed per sample: the median of the watch's speed over the 11 s around it
+// (never across a pause). A GPS blip of a few seconds drops out, and a jump in
+// the GPS distance (an underpass, a tunnel) never shows, as it would in
+// distance over time.
+function steadySpeeds(samples, speed, pauses = []) {
+    const n = samples.length, half = Math.floor(STEADY / 2);
+    const paused = t => pauses.some(p => t >= p.start && t < p.end);
+    return speed.map((v, i) => {
+        if(!num(v)) return v;
+        const xs = [];
+        for(let k = i; k >= Math.max(0, i - half) && !paused(k); k--) if(num(speed[k])) xs.push(speed[k]);
+        for(let k = i + 1; k <= Math.min(n - 1, i + half) && !paused(k); k++) if(num(speed[k])) xs.push(speed[k]);
+        if(xs.length < 3) return v;
+        xs.sort((x, y) => x - y);
+        return xs[Math.floor(xs.length / 2)];
+    });
+}
+
 function fourthPowerMean(values, window) {
     const rolled = [];
     let sum = 0;
@@ -89,7 +114,10 @@ function analyseRun(samples = [], {pauses = [], thresholdSpeed = null} = {}) {
     const paused = t => pauses.some(p => t >= p.start && t < p.end);
     const speed = speedsOf(samples);
     const grade = gradeAlong(samples);
-    const gap = speed.map((v, i) => (num(v) ? v * gapFactor(grade[i] ?? 0) : null));
+    // GAP from the watch's speed steadied over 11 s, not second by second: a
+    // GPS blip on a steep climb, times the gradient, isn't a pace
+    const steady = steadySpeeds(samples, speed, pauses);
+    const gap = steady.map((v, i) => (num(v) ? v * gapFactor(grade[i] ?? 0) : null));
     const moving = samples.map((s, i) => !paused(s.t ?? i) && num(speed[i]) && speed[i] >= MOVING);
     const idx = samples.map((_, i) => i).filter(i => moving[i]);
     const movingSeconds = idx.length;
