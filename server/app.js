@@ -353,6 +353,7 @@ function openDatabase(path) {
     for(const [col, type] of [['totp_secret', 'TEXT'], ['totp_pending', 'TEXT'], ['totp_last_step', 'INTEGER'], ['backup_codes', 'TEXT']]) {
         if(!userCols.includes(col)) db.exec(`ALTER TABLE users ADD COLUMN ${col} ${type}`);
     }
+    db.exec('CREATE TABLE IF NOT EXISTS login_fails (key TEXT PRIMARY KEY, count INTEGER NOT NULL, since INTEGER NOT NULL)');
     return db;
 }
 
@@ -406,8 +407,9 @@ function createApp(options = {}) {
     // two-step sign-in required for: 'off' (nobody), 'admin', or 'all'
     const twoFactorPolicy = ['admin', 'all'].includes(options.twoFactor) ? options.twoFactor : 'off';
     const twoFactorRequired = u => twoFactorPolicy === 'all' || (twoFactorPolicy === 'admin' && u.role === 'admin');
-    const loginFails = new Map(); // key -> {count, since}
-    const ipFails = new Map();    // ip -> {count, since}
+    const log = options.log ?? console;
+    // the admin's first account needs this code when SETUP_CODE is set
+    const setupCode = typeof options.setupCode === 'string' && options.setupCode.trim() ? options.setupCode.trim() : null;
     const connections = createConnections({db, fail, options: options.connections});
     const intervalsSync = createIntervalsSync({db, options: options.intervals});
     connections.setIntervalsStatus(userId => intervalsSync.status(userId));
@@ -430,6 +432,14 @@ function createApp(options = {}) {
         deleteSession: db.prepare('DELETE FROM sessions WHERE token_hash = ?'),
         deleteUserSessions: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
         deleteOtherSessions: db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?'),
+        failGet:    db.prepare('SELECT count, since FROM login_fails WHERE key = ?'),
+        failDelete: db.prepare('DELETE FROM login_fails WHERE key = ?'),
+        failPrune:  db.prepare('DELETE FROM login_fails WHERE since < ?'),
+        failCount:  db.prepare('SELECT COUNT(*) AS n FROM login_fails'),
+        failTrim:   db.prepare('DELETE FROM login_fails WHERE key NOT IN (SELECT key FROM login_fails ORDER BY since DESC LIMIT ?)'),
+        // one more in the window (failPrune has removed the windows that ended)
+        failNote:   db.prepare(`INSERT INTO login_fails (key, count, since) VALUES (?, 1, ?)
+                                ON CONFLICT(key) DO UPDATE SET count = count + 1`),
         setTotp:        db.prepare('UPDATE users SET totp_secret = ?, totp_pending = ?, totp_last_step = ?, backup_codes = ? WHERE id = ?'),
         setTotpPending: db.prepare('UPDATE users SET totp_pending = ? WHERE id = ?'),
         setTotpStep:    db.prepare('UPDATE users SET totp_last_step = ? WHERE id = ?'),
@@ -639,35 +649,38 @@ function createApp(options = {}) {
         return `${clientIp(req)}|${String(username).toLowerCase()}`;
     }
 
-    function pruneMap(map) {
-        if(map.size < MAX_RATE_ENTRIES) return;
-        const cutoff = now() - LOGIN_WINDOW_MS;
-        for(const [k, v] of map) if(v.since < cutoff) map.delete(k);
-        while(map.size >= MAX_RATE_ENTRIES) map.delete(map.keys().next().value);
-    }
-
-    function checkRate(map, key, max) {
-        const entry = map.get(key);
+    // failed sign-ins per address and per address + username, in the
+    // database so a restart doesn't wipe them; older than the window: gone
+    function checkRate(key, max, req, username) {
+        const entry = q.failGet.get(key);
         if(!entry) return;
-        if(now() - entry.since > LOGIN_WINDOW_MS) { map.delete(key); return; }
-        if(entry.count >= max) fail(429, 'Too many failed sign-ins. Wait 10 minutes and try again.');
+        if(now() - entry.since > LOGIN_WINDOW_MS) { q.failDelete.run(key); return; }
+        if(entry.count >= max) {
+            log.warn(`soigneur: sign-in blocked user=${logSafe(username)} ip=${clientIp(req)}`);
+            fail(429, 'Too many failed sign-ins. Wait 10 minutes and try again.');
+        }
     }
 
-    function noteFail(map, key) {
-        pruneMap(map);
-        const entry = map.get(key);
-        if(!entry || now() - entry.since > LOGIN_WINDOW_MS) map.set(key, {count: 1, since: now()});
-        else entry.count += 1;
+    function noteFail(key) {
+        const t = now();
+        q.failPrune.run(t - LOGIN_WINDOW_MS);
+        if(q.failCount.get().n >= MAX_RATE_ENTRIES * 10) q.failTrim.run(MAX_RATE_ENTRIES);
+        q.failNote.run(key, t);
     }
+
+    const logSafe = v => String(v ?? '').replace(/[^\w.@-]/g, '?').slice(0, 64);
 
     function checkLoginRate(req, username) {
-        checkRate(ipFails, clientIp(req), LOGIN_IP_MAX_FAILS);
-        checkRate(loginFails, clientKey(req, username), LOGIN_MAX_FAILS);
+        checkRate(`ip:${clientIp(req)}`, LOGIN_IP_MAX_FAILS, req, username);
+        checkRate(`user:${clientKey(req, username)}`, LOGIN_MAX_FAILS, req, username);
     }
 
+    // one line per failed sign-in for fail2ban and the like:
+    //   soigneur: sign-in failed user=<name> ip=<address>
     function noteLoginFail(req, username) {
-        noteFail(ipFails, clientIp(req));
-        noteFail(loginFails, clientKey(req, username));
+        log.warn(`soigneur: sign-in failed user=${logSafe(username)} ip=${clientIp(req)}`);
+        noteFail(`ip:${clientIp(req)}`);
+        noteFail(`user:${clientKey(req, username)}`);
     }
 
     // keeps at least one enabled admin
@@ -686,12 +699,21 @@ function createApp(options = {}) {
 
     route('GET', '/api/health', () => ({ok: true}));
 
-    route('GET', '/api/setup', () => ({needsSetup: setupNeeded(), signup: allowSignup || setupNeeded()}));
+    route('GET', '/api/setup', () => ({needsSetup: setupNeeded(), signup: allowSignup || setupNeeded(), ...(setupNeeded() && setupCode ? {setupCode: true} : {})}));
 
     // first user becomes admin; later self sign-up only when ALLOW_SIGNUP is on
     route('POST', '/api/auth/register', async ({body, req}) => {
         const first = setupNeeded();
         if(!first && !allowSignup) fail(403, 'Sign-up is closed. Ask an admin to create your account.');
+        // the first account (the admin) only with the code from the server's .env, when one is set
+        if(first && setupCode) {
+            checkLoginRate(req, 'setup');
+            const given = sha256(String(body.setupCode ?? '').trim()), want = sha256(setupCode);
+            if(!crypto.timingSafeEqual(Buffer.from(given), Buffer.from(want))) {
+                noteLoginFail(req, 'setup');
+                fail(403, 'Enter the setup code from the server\'s .env (SETUP_CODE).', 'setup-code');
+            }
+        }
         const user = await createUser({...body, role: first ? 'admin' : 'rider'});
         return {status: 201, body: {token: issueSession(user, req), user: me(user)}};
     });
@@ -714,7 +736,7 @@ function createApp(options = {}) {
                 fail(401, 'That code is wrong or was already used.', 'two-factor');
             }
         }
-        loginFails.delete(clientKey(req, body.username));
+        q.failDelete.run(`user:${clientKey(req, body.username)}`);
         q.purgeSessions.run(now());
         return {token: issueSession(user, req), user: me(user)};
     });

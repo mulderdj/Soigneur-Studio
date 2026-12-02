@@ -82,3 +82,9 @@ test('Account > Two-step sign-in: off, setting up, backup codes, on', async () =
     await el.renderTwoFactor();
     expect(box().querySelector('form[data-form="2fa-off"]')).toBeNull();            // required: can't switch off
 });
+
+test('a server with SETUP_CODE: the first account form asks for it', async () => {
+    api.probe.mockResolvedValue({available: true, needsSetup: true, signup: true, setupCode: true});
+    const el = await accountTab();
+    expect(el.querySelector('form[data-form="register"] [name="setupCode"]')).not.toBeNull();
+});

@@ -12,7 +12,7 @@ describe('probe: unreachable is not "no server"', () => {
         expect(await api.probe(true)).toEqual({available: false, offline: true});
         await Promise.resolve();
         global.fetch = jest.fn(async () => ({ok: true, headers: {get: () => 'application/json'}, json: async () => ({needsSetup: false, signup: false})}));
-        expect(await api.probe()).toEqual({available: true, needsSetup: false, signup: false});
+        expect(await api.probe()).toEqual({available: true, needsSetup: false, signup: false, setupCode: false});
         expect(global.fetch).toHaveBeenCalledTimes(1);
     });
 

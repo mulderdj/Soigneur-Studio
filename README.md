@@ -110,6 +110,8 @@ Set `SOIGNEUR_SECRET` in `.env` (`openssl rand -base64 32`) and the riders' inte
 
 **Signing in.** Passwords need at least 12 characters and can't be a well-known one. Every rider can switch on two-step sign-in under *Account* (a code from an authenticator app, plus ten one-time backup codes); `TWO_FACTOR=admin` or `TWO_FACTOR=all` in `.env` makes it required for the admin or for everyone. A rider who lost their phone and backup codes gets *Reset 2-step* from the admin.
 
+**Guessing passwords.** After 10 wrong passwords for one account, or 30 from one address, sign-in is blocked for 10 minutes (kept in the database, so a restart doesn't lift it). Every failure is logged as `soigneur: sign-in failed user=<name> ip=<address>` in `docker logs soigneur-studio-api`, for fail2ban: log the container to journald (`logging: {driver: journald}` on the `api` service) and use a filter with `failregex = ^.*soigneur: sign-in failed user=\S* ip=<HOST>$`, `backend = systemd`, `journalmatch = CONTAINER_NAME=soigneur-studio-api` and `chain = DOCKER-USER`. A new server reachable from the internet: set `SETUP_CODE` first, and the admin account can only be made with it.
+
 * **Riding on the same machine:** open `http://localhost:8080`. No certificate needed.
 * **Riding on another device** (Docker on a notebook or NAS, riding on a PC or Android phone): start it with the address the other devices use, then open `https://<that address>:8443` there.
 

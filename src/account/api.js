@@ -64,7 +64,7 @@ function probe(force = false) {
             ]);
             if(!res.ok || !String(res.headers.get('content-type')).includes('json')) return {available: false};
             const s = await res.json();
-            return {available: true, needsSetup: !!s.needsSetup, signup: !!s.signup};
+            return {available: true, needsSetup: !!s.needsSetup, signup: !!s.signup, setupCode: !!s.setupCode};
         } catch(e) {
             return {available: false, offline: true};   // no answer at all: not reachable now, not "no server"
         }
