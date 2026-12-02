@@ -32,16 +32,16 @@ async function start(t, options = {}) {
 }
 
 const login = async (call, username) =>
-    (await call('POST', '/api/auth/login', {body: {username, password: 'password123'}})).json.token;
+    (await call('POST', '/api/auth/login', {body: {username, password: 'ride-the-col-42'}})).json.token;
 
 test('an admin makes and changes coach accounts; other roles fall back to rider', async t => {
     const {call} = await start(t);
-    const admin = (await call('POST', '/api/auth/register', {body: {username: 'djm', password: 'password123'}})).json;
+    const admin = (await call('POST', '/api/auth/register', {body: {username: 'djm', password: 'ride-the-col-42'}})).json;
     assert.equal(admin.user.role, 'admin');
-    const made = await call('POST', '/api/users', {token: admin.token, body: {username: 'coach', password: 'password123', role: 'coach'}});
+    const made = await call('POST', '/api/users', {token: admin.token, body: {username: 'coach', password: 'ride-the-col-42', role: 'coach'}});
     assert.equal(made.status, 201);
     assert.equal(made.json.user.role, 'coach');
-    const odd = await call('POST', '/api/users', {token: admin.token, body: {username: 'odd', password: 'password123', role: 'superuser'}});
+    const odd = await call('POST', '/api/users', {token: admin.token, body: {username: 'odd', password: 'ride-the-col-42', role: 'superuser'}});
     assert.equal(odd.json.user.role, 'rider');
     const changed = await call('PATCH', `/api/users/${odd.json.user.id}`, {token: admin.token, body: {role: 'coach'}});
     assert.equal(changed.json.user.role, 'coach');
@@ -54,8 +54,8 @@ test('an admin makes and changes coach accounts; other roles fall back to rider'
 
 test('a coach records no rides and connects no services, but follows and plans for its athletes', async t => {
     const {call} = await start(t);
-    const admin = (await call('POST', '/api/auth/register', {body: {username: 'djm', password: 'password123'}})).json;
-    await call('POST', '/api/users', {token: admin.token, body: {username: 'coach', password: 'password123', role: 'coach'}});
+    const admin = (await call('POST', '/api/auth/register', {body: {username: 'djm', password: 'ride-the-col-42'}})).json;
+    await call('POST', '/api/users', {token: admin.token, body: {username: 'coach', password: 'ride-the-col-42', role: 'coach'}});
     const coach = await login(call, 'coach');
     const refused = [
         ['POST', '/api/me/activities', {id: 'r1', fit: Buffer.from('xxxxxxxx.FITxxxx').toString('base64'), summary: {}}],
@@ -97,7 +97,7 @@ test('a database from before the coach role is migrated with every row and link 
             CREATE TABLE activities (
                 user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, id TEXT NOT NULL,
                 summary TEXT NOT NULL, fit BLOB NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, id));`);
-        db.prepare('INSERT INTO users VALUES (?, ?, ?, ?, ?, 0, 1, 1)').run('u1', 'djm', 'DJ', hashPassword('password123'), 'admin');
+        db.prepare('INSERT INTO users VALUES (?, ?, ?, ?, ?, 0, 1, 1)').run('u1', 'djm', 'DJ', hashPassword('ride-the-col-42'), 'admin');
         db.prepare('INSERT INTO activities VALUES (?, ?, ?, ?, 1)').run('u1', 'ride1', JSON.stringify({name: 'Ride'}), Buffer.alloc(16));
         db.close();
     }
@@ -108,7 +108,7 @@ test('a database from before the coach role is migrated with every row and link 
     assert.ok(token);
     assert.equal((await call('GET', '/api/me/activities', {token})).json.activities.length, 1);
     const admin = token;
-    const made = await call('POST', '/api/users', {token: admin, body: {username: 'coach', password: 'password123', role: 'coach'}});
+    const made = await call('POST', '/api/users', {token: admin, body: {username: 'coach', password: 'ride-the-col-42', role: 'coach'}});
     assert.equal(made.json.user.role, 'coach');
     const db = new DatabaseSync(dbPath, {readOnly: true});
     assert.match(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'users'").get().sql, /'coach'/);

@@ -77,7 +77,7 @@ async function setup(appOptions = {}) {
         const buf = Buffer.from(await res.arrayBuffer());
         return {status: res.status, type: res.headers.get('content-type'), buf, json: (() => { try { return JSON.parse(buf.toString()); } catch(e) { return null; } })()};
     };
-    const {token} = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'password123'}})).json;
+    const {token} = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'ride-the-col-42'}})).json;
     const userId = (await call('GET', '/api/me', {token})).json.user.id;
     const connect = (service, data) => app.db.prepare('INSERT OR REPLACE INTO connections (user_id, service, data, auto_upload, updated_at) VALUES (?, ?, ?, 0, ?)')
         .run(userId, service, JSON.stringify(data), Date.now());

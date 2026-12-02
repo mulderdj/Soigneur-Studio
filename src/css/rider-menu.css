@@ -621,3 +621,8 @@ a.rm--sent:hover {
 .sharing__h {
     margin-top: var(--space-3);
 }
+
+/* Account > Two-step sign-in: the key to type into the app, and the backup codes */
+.rm--key { font-family: var(--font-num); font-size: var(--text-m); letter-spacing: 0.06em; word-break: break-all; user-select: all; }
+.rm--codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--space-1) var(--space-3); margin: var(--space-2) 0; padding: 0; list-style: none; }
+.rm--codes code { font-family: var(--font-num); font-size: var(--text-m); user-select: all; }

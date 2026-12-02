@@ -85,7 +85,7 @@ before(async () => {
     app = createApp();
     await new Promise(r => app.server.listen(0, '127.0.0.1', r));
     base = `http://127.0.0.1:${app.server.address().port}`;
-    const session = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'password123'}})).token;
+    const session = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'ride-the-col-42'}})).token;
     await call('PUT', '/api/me/profile', {auth: session, body: {data: {ftp: FTP, weight: 70, wprime: 18000, hrThresholds: {cycling: 172, running: null}}}});
 
     // the ride: .fit and its summary, as the app saves them

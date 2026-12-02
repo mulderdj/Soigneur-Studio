@@ -23,7 +23,7 @@ async function start(t) {
         return {status: res.status, json: text ? JSON.parse(text) : null};
     };
     const user = async (username, displayName) => {
-        const {json} = await call('POST', '/api/auth/register', {body: {username, password: 'password123', displayName}});
+        const {json} = await call('POST', '/api/auth/register', {body: {username, password: 'ride-the-col-42', displayName}});
         return {token: json.token, id: json.user.id};
     };
     t.after(() => app.close());

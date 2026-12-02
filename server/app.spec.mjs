@@ -32,12 +32,12 @@ test('first sign-up becomes admin, then sign-up closes', async () => {
     const {call, stop} = await start();
     assert.deepEqual((await call('GET', '/api/setup')).json, {needsSetup: true, signup: true});
 
-    const r = await call('POST', '/api/auth/register', {body: {username: 'DJ', password: 'correct horse', displayName: 'DJ'}});
+    const r = await call('POST', '/api/auth/register', {body: {username: 'DJ', password: 'correct horse ride', displayName: 'DJ'}});
     assert.equal(r.status, 201);
     assert.equal(r.json.user.role, 'admin');
     assert.equal(r.json.user.username, 'dj');
 
-    const again = await call('POST', '/api/auth/register', {body: {username: 'ane', password: 'password123'}});
+    const again = await call('POST', '/api/auth/register', {body: {username: 'ane', password: 'ride-the-col-42'}});
     assert.equal(again.status, 403);
     assert.deepEqual((await call('GET', '/api/setup')).json, {needsSetup: false, signup: false});
     stop();
@@ -45,24 +45,24 @@ test('first sign-up becomes admin, then sign-up closes', async () => {
 
 test('open sign-up creates riders, not admins', async () => {
     const {call, stop} = await start({allowSignup: true});
-    await call('POST', '/api/auth/register', {body: {username: 'admin', password: 'password123'}});
-    const r = await call('POST', '/api/auth/register', {body: {username: 'rider', password: 'password123', role: 'admin'}});
+    await call('POST', '/api/auth/register', {body: {username: 'admin', password: 'ride-the-col-42'}});
+    const r = await call('POST', '/api/auth/register', {body: {username: 'rider', password: 'ride-the-col-42', role: 'admin'}});
     assert.equal(r.json.user.role, 'rider');
     stop();
 });
 
 test('login, wrong password, rate limit, logout', async () => {
     const {call, stop} = await start();
-    await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'password123'}});
+    await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'ride-the-col-42'}});
 
     assert.equal((await call('POST', '/api/auth/login', {body: {username: 'dj', password: 'nope'}})).status, 401);
-    const ok = await call('POST', '/api/auth/login', {body: {username: 'DJ', password: 'password123'}});
+    const ok = await call('POST', '/api/auth/login', {body: {username: 'DJ', password: 'ride-the-col-42'}});
     assert.equal(ok.status, 200);
     const token = ok.json.token;
     assert.equal((await call('GET', '/api/me', {token})).json.user.username, 'dj');
 
     for(let i = 0; i < 10; i++) await call('POST', '/api/auth/login', {body: {username: 'dj', password: 'bad'}});
-    assert.equal((await call('POST', '/api/auth/login', {body: {username: 'dj', password: 'password123'}})).status, 429);
+    assert.equal((await call('POST', '/api/auth/login', {body: {username: 'dj', password: 'ride-the-col-42'}})).status, 429);
 
     assert.equal((await call('POST', '/api/auth/logout', {token, body: {}})).status, 200);
     assert.equal((await call('GET', '/api/me', {token})).status, 401);
@@ -71,9 +71,9 @@ test('login, wrong password, rate limit, logout', async () => {
 
 test('input validation', async () => {
     const {call, stop} = await start();
-    assert.equal((await call('POST', '/api/auth/register', {body: {username: 'x', password: 'password123'}})).status, 400);
+    assert.equal((await call('POST', '/api/auth/register', {body: {username: 'x', password: 'ride-the-col-42'}})).status, 400);
     assert.equal((await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'short'}})).status, 400);
-    assert.equal((await call('POST', '/api/auth/register', {body: {username: '../etc', password: 'password123'}})).status, 400);
+    assert.equal((await call('POST', '/api/auth/register', {body: {username: '../etc', password: 'ride-the-col-42'}})).status, 400);
     assert.equal((await call('GET', '/api/me/profile')).status, 401);
     assert.equal((await call('GET', '/api/me', {token: 'not-a-real-token-but-long-enough'})).status, 401);
     stop();
@@ -81,25 +81,25 @@ test('input validation', async () => {
 
 test('admin manages users; riders cannot; last admin is protected', async () => {
     const {call, stop} = await start();
-    const admin = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'password123'}})).json;
+    const admin = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'ride-the-col-42'}})).json;
     const t = admin.token;
 
-    const created = await call('POST', '/api/users', {token: t, body: {username: 'ane', password: 'password123', displayName: 'Ane'}});
+    const created = await call('POST', '/api/users', {token: t, body: {username: 'ane', password: 'ride-the-col-42', displayName: 'Ane'}});
     assert.equal(created.status, 201);
     assert.equal(created.json.user.role, 'rider');
     const aneId = created.json.user.id;
-    assert.equal((await call('POST', '/api/users', {token: t, body: {username: 'ane', password: 'password123'}})).status, 409);
+    assert.equal((await call('POST', '/api/users', {token: t, body: {username: 'ane', password: 'ride-the-col-42'}})).status, 409);
 
-    const ane = (await call('POST', '/api/auth/login', {body: {username: 'ane', password: 'password123'}})).json.token;
+    const ane = (await call('POST', '/api/auth/login', {body: {username: 'ane', password: 'ride-the-col-42'}})).json.token;
     assert.equal((await call('GET', '/api/users', {token: ane})).status, 403);
 
     // reset password ends her sessions
-    assert.equal((await call('PATCH', `/api/users/${aneId}`, {token: t, body: {password: 'newpassword1'}})).status, 200);
+    assert.equal((await call('PATCH', `/api/users/${aneId}`, {token: t, body: {password: 'new-pass-col-43'}})).status, 200);
     assert.equal((await call('GET', '/api/me', {token: ane})).status, 401);
 
     // disable blocks sign-in
     await call('PATCH', `/api/users/${aneId}`, {token: t, body: {disabled: true}});
-    assert.equal((await call('POST', '/api/auth/login', {body: {username: 'ane', password: 'newpassword1'}})).status, 403);
+    assert.equal((await call('POST', '/api/auth/login', {body: {username: 'ane', password: 'new-pass-col-43'}})).status, 403);
 
     // the only admin cannot demote, disable or delete itself away
     assert.equal((await call('PATCH', `/api/users/${admin.user.id}`, {token: t, body: {role: 'rider'}})).status, 409);
@@ -109,24 +109,24 @@ test('admin manages users; riders cannot; last admin is protected', async () => 
     await call('PATCH', `/api/users/${aneId}`, {token: t, body: {disabled: false, role: 'admin'}});
     assert.equal((await call('PATCH', `/api/users/${admin.user.id}`, {token: t, body: {role: 'rider'}})).status, 200);
 
-    const list = (await call('GET', '/api/users', {token: (await call('POST', '/api/auth/login', {body: {username: 'ane', password: 'newpassword1'}})).json.token})).json.users;
+    const list = (await call('GET', '/api/users', {token: (await call('POST', '/api/auth/login', {body: {username: 'ane', password: 'new-pass-col-43'}})).json.token})).json.users;
     assert.deepEqual(list.map(u => [u.username, u.role]), [['ane', 'admin'], ['dj', 'rider']]);
     stop();
 });
 
 test('change own password needs the current one', async () => {
     const {call, stop} = await start();
-    const {token} = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'password123'}})).json;
-    assert.equal((await call('PATCH', '/api/me', {token, body: {currentPassword: 'wrong', newPassword: 'another123'}})).status, 403);
-    assert.equal((await call('PATCH', '/api/me', {token, body: {currentPassword: 'password123', newPassword: 'another123', displayName: 'Dj B'}})).json.user.displayName, 'Dj B');
-    assert.equal((await call('POST', '/api/auth/login', {body: {username: 'dj', password: 'another123'}})).status, 200);
+    const {token} = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'ride-the-col-42'}})).json;
+    assert.equal((await call('PATCH', '/api/me', {token, body: {currentPassword: 'wrong', newPassword: 'another-col-44'}})).status, 403);
+    assert.equal((await call('PATCH', '/api/me', {token, body: {currentPassword: 'ride-the-col-42', newPassword: 'another-col-44', displayName: 'Dj B'}})).json.user.displayName, 'Dj B');
+    assert.equal((await call('POST', '/api/auth/login', {body: {username: 'dj', password: 'another-col-44'}})).status, 200);
     stop();
 });
 
 test('profile, workouts and rides sync per user', async () => {
     const {call, stop} = await start({allowSignup: true});
-    const a = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'password123'}})).json.token;
-    const b = (await call('POST', '/api/auth/register', {body: {username: 'ane', password: 'password123'}})).json.token;
+    const a = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'ride-the-col-42'}})).json.token;
+    const b = (await call('POST', '/api/auth/register', {body: {username: 'ane', password: 'ride-the-col-42'}})).json.token;
 
     await call('PUT', '/api/me/profile', {token: a, body: {data: {ftp: 265, weight: 72, wprime: 22000}}});
     assert.equal((await call('GET', '/api/me/profile', {token: a})).json.data.ftp, 265);
@@ -158,7 +158,7 @@ test('profile, workouts and rides sync per user', async () => {
 
 test('rejects non-JSON bodies and oversized requests', async () => {
     const {app, call, stop} = await start();
-    const {token} = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'password123'}})).json;
+    const {token} = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'ride-the-col-42'}})).json;
     const base = `http://127.0.0.1:${app.server.address().port}`;
     const res = await fetch(base + '/api/me/profile', {method: 'PUT', headers: {Authorization: `Bearer ${token}`, 'Content-Type': 'text/plain'}, body: 'x'});
     assert.equal(res.status, 415);
@@ -170,8 +170,8 @@ test('rejects non-JSON bodies and oversized requests', async () => {
 test('training plan syncs per user, incrementally, with deletions', async () => {
     const {call, stop} = await start({allowSignup: true});
     try {
-        const a = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'password123'}})).json.token;
-        const b = (await call('POST', '/api/auth/register', {body: {username: 'ane', password: 'password123'}})).json.token;
+        const a = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'ride-the-col-42'}})).json.token;
+        const b = (await call('POST', '/api/auth/register', {body: {username: 'ane', password: 'ride-the-col-42'}})).json.token;
         const entry = (day) => ({data: {day, workout: {id: 'w1', meta: {name: 'Sweet spot'}, intervals: []}, rideId: null}});
 
         assert.equal((await call('PUT', '/api/me/plan/p1', {token: a, body: entry('2026-11-24')})).status, 200);
@@ -200,8 +200,8 @@ test('training plan syncs per user, incrementally, with deletions', async () => 
 test('hidden rides are stored, listed and removed per user', async () => {
     const {call, stop} = await start({allowSignup: true});
     try {
-        const a = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'password123'}})).json.token;
-        const b = (await call('POST', '/api/auth/register', {body: {username: 'ane', password: 'password123'}})).json.token;
+        const a = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'ride-the-col-42'}})).json.token;
+        const b = (await call('POST', '/api/auth/register', {body: {username: 'ane', password: 'ride-the-col-42'}})).json.token;
         assert.deepEqual((await call('GET', '/api/me/hidden-rides', {token: a})).json, {ids: []});
         assert.equal((await call('PUT', '/api/me/hidden-rides/icu-1', {token: a, body: {}})).status, 200);
         await call('PUT', '/api/me/hidden-rides/icu-1', {token: a, body: {}}); // twice is fine
@@ -220,8 +220,8 @@ test('hidden rides are stored, listed and removed per user', async () => {
 test('ride ratings are stored per user, 1 to 10', async () => {
     const {call, stop} = await start({allowSignup: true});
     try {
-        const a = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'password123'}})).json.token;
-        const b = (await call('POST', '/api/auth/register', {body: {username: 'ane', password: 'password123'}})).json.token;
+        const a = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'ride-the-col-42'}})).json.token;
+        const b = (await call('POST', '/api/auth/register', {body: {username: 'ane', password: 'ride-the-col-42'}})).json.token;
         assert.deepEqual((await call('GET', '/api/me/ride-ratings', {token: a})).json, {ratings: {}});
         assert.equal((await call('PUT', '/api/me/ride-ratings/garmin-1', {token: a, body: {rpe: 7}})).status, 200);
         await call('PUT', '/api/me/ride-ratings/garmin-1', {token: a, body: {rpe: 8}});
@@ -241,7 +241,7 @@ test('ride ratings are stored per user, 1 to 10', async () => {
 test('ids made by older apps with curly braces are accepted (live check)', async () => {
     const {call, stop} = await start({allowSignup: true});
     try {
-        const a = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'password123'}})).json.token;
+        const a = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'ride-the-col-42'}})).json.token;
         const id = '{1eb4a659-8bdc-4ce0-c002-b1d505d38ea8}';
         const entry = {data: {day: '2026-11-30', workout: {id: 'w1', meta: {name: 'Sweet spot'}, intervals: []}, rideId: null}};
         assert.equal((await call('PUT', `/api/me/plan/${encodeURIComponent(id)}`, {token: a, body: entry})).status, 200);
@@ -256,8 +256,8 @@ test('ids made by older apps with curly braces are accepted (live check)', async
 test('ride summaries can be added to rides already on the server', async () => {
     const {call, stop} = await start({allowSignup: true});
     try {
-        const a = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'password123'}})).json.token;
-        const b = (await call('POST', '/api/auth/register', {body: {username: 'ane', password: 'password123'}})).json.token;
+        const a = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'ride-the-col-42'}})).json.token;
+        const b = (await call('POST', '/api/auth/register', {body: {username: 'ane', password: 'ride-the-col-42'}})).json.token;
         await call('POST', '/api/me/activities', {token: a, body: {id: 'r1', fit: FIT.toString('base64'),
             summary: {name: 'Sweet spot', timestamp: Date.UTC(2026, 10, 22), duration: 3600}}});
 
@@ -277,7 +277,7 @@ test('ride summaries can be added to rides already on the server', async () => {
 test('profile merges updates and validates palette', async () => {
     const {call, stop} = await start();
     try {
-        const token = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'password123'}})).json.token;
+        const token = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'ride-the-col-42'}})).json.token;
 
         assert.equal((await call('PUT', '/api/me/profile', {token, body: {data: {ftp: 260, palette: 'abricot'}}})).status, 200);
         assert.deepEqual((await call('GET', '/api/me/profile', {token})).json.data, {ftp: 260, palette: 'abricot'});
@@ -298,7 +298,7 @@ test('profile merges updates and validates palette', async () => {
 test('profile validates avatar and preserves it across partial updates', async () => {
     const {call, stop} = await start();
     try {
-        const token = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'password123'}})).json.token;
+        const token = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'ride-the-col-42'}})).json.token;
         const avatar = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
 
         assert.equal((await call('PUT', '/api/me/profile', {token, body: {data: {ftp: 260, avatar}}})).status, 200);
@@ -336,7 +336,7 @@ test('profile validates avatar and preserves it across partial updates', async (
 test('goal events in /api/me/plan validate priority, name and date, and sync incrementally', async () => {
     const {call, stop} = await start({allowSignup: true});
     try {
-        const a = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'password123'}})).json.token;
+        const a = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'ride-the-col-42'}})).json.token;
 
         const goal = {
             data: {

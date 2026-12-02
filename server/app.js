@@ -17,7 +17,9 @@ const { DatabaseSync } = require('node:sqlite');
 const { createConnections } = require('./connections.js');
 const { createIntervalsSync } = require('./intervals-sync.js');
 const { createGarminSync } = require('./garmin-sync.js');
-const { sealAll } = require('./secrets.js');
+const { sealAll, sealJson, openJson } = require('./secrets.js');
+const totp = require('./totp.js');
+const { isCommonPassword } = require('./passwords.js');
 const { createRideFiles } = require('./ride-files.js');
 
 const SESSION_DAYS = 90;
@@ -32,6 +34,11 @@ const MAX_AVATAR_LEN = 48000;
 const AVATAR_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 // what an access token (AI access, MCP) may reach: reading, and with the
 // 'plan' scope the training plan. Everything else needs a sign-in session.
+// all a session may reach while two-step sign-in is required but not set up
+const TWO_FACTOR_SETUP_ROUTES = new Set([
+    'GET /api/me', 'PATCH /api/me', 'POST /api/auth/logout',
+    'GET /api/me/2fa', 'POST /api/me/2fa/setup', 'POST /api/me/2fa/enable',
+]);
 const TOKEN_ROUTES = {
     read: new Set([
         'GET /api/me', 'GET /api/me/profile', 'GET /api/me/workouts', 'GET /api/me/plan',
@@ -122,17 +129,25 @@ function verifyPasswordAsync(password, stored) {
 const DUMMY_HASH = hashPassword('not-a-real-password-soigneur');
 
 class HttpError extends Error {
-    constructor(status, message) {
+    constructor(status, message, reason = null) {
         super(message);
         this.status = status;
+        this.reason = reason;
     }
 }
 
-function fail(status, message) { throw new HttpError(status, message); }
+function fail(status, message, reason = null) { throw new HttpError(status, message, reason); }
 
-function validPassword(pw) {
-    if(typeof pw !== 'string' || pw.length < 8) fail(400, 'Password must be at least 8 characters.');
+// at least 12 characters, not a well-known password, not the username,
+// not one character or a run of them repeated (passwords set before keep working)
+const PASSWORD_MIN = 12;
+function validPassword(pw, username = '') {
+    if(typeof pw !== 'string' || pw.length < PASSWORD_MIN) fail(400, `Password must be at least ${PASSWORD_MIN} characters.`, 'weak-password');
     if(pw.length > 200) fail(400, 'Password is too long.');
+    const lower = pw.toLowerCase();
+    const name = String(username ?? '').toLowerCase();
+    if(name.length >= 3 && lower.includes(name)) fail(400, 'Choose a password that doesn\'t contain your username.', 'weak-password');
+    if(isCommonPassword(lower)) fail(400, 'That password is too common: it is among the first ones guessed. Choose another.', 'weak-password');
     return pw;
 }
 
@@ -161,6 +176,7 @@ function publicUser(u) {
         displayName: u.display_name,
         role: u.role,
         disabled: !!u.disabled,
+        twoFactor: !!u.totp_secret,
         createdAt: u.created_at,
     };
 }
@@ -332,6 +348,11 @@ function openDatabase(path) {
     if(!commentCols.includes('source')) db.exec('ALTER TABLE comments ADD COLUMN source TEXT');
     db.exec('CREATE INDEX IF NOT EXISTS idx_comments_ride ON comments(athlete_id, ride_id)');
     allowCoachRole(db, path);
+    // two-step sign-in (after the coach-role migration, which rebuilds the table)
+    const userCols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+    for(const [col, type] of [['totp_secret', 'TEXT'], ['totp_pending', 'TEXT'], ['totp_last_step', 'INTEGER'], ['backup_codes', 'TEXT']]) {
+        if(!userCols.includes(col)) db.exec(`ALTER TABLE users ADD COLUMN ${col} ${type}`);
+    }
     return db;
 }
 
@@ -382,6 +403,9 @@ const roleOf = role => (ROLES.has(role) ? role : 'rider');
 function createApp(options = {}) {
     const db = openDatabase(options.dbPath ?? ':memory:');
     const allowSignup = !!options.allowSignup;
+    // two-step sign-in required for: 'off' (nobody), 'admin', or 'all'
+    const twoFactorPolicy = ['admin', 'all'].includes(options.twoFactor) ? options.twoFactor : 'off';
+    const twoFactorRequired = u => twoFactorPolicy === 'all' || (twoFactorPolicy === 'admin' && u.role === 'admin');
     const loginFails = new Map(); // key -> {count, since}
     const ipFails = new Map();    // ip -> {count, since}
     const connections = createConnections({db, fail, options: options.connections});
@@ -406,6 +430,10 @@ function createApp(options = {}) {
         deleteSession: db.prepare('DELETE FROM sessions WHERE token_hash = ?'),
         deleteUserSessions: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
         deleteOtherSessions: db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?'),
+        setTotp:        db.prepare('UPDATE users SET totp_secret = ?, totp_pending = ?, totp_last_step = ?, backup_codes = ? WHERE id = ?'),
+        setTotpPending: db.prepare('UPDATE users SET totp_pending = ? WHERE id = ?'),
+        setTotpStep:    db.prepare('UPDATE users SET totp_last_step = ? WHERE id = ?'),
+        setBackupCodes: db.prepare('UPDATE users SET backup_codes = ? WHERE id = ?'),
         purgeSessions: db.prepare('DELETE FROM sessions WHERE expires_at < ?'),
         accessToken:   db.prepare('SELECT * FROM access_tokens WHERE token_hash = ?'),
         accessTokens:  db.prepare('SELECT id, name, scope, created_at, last_used_at FROM access_tokens WHERE user_id = ? ORDER BY created_at'),
@@ -476,13 +504,33 @@ function createApp(options = {}) {
                                    ON CONFLICT (user_id, athlete_id) DO UPDATE SET read_at = excluded.read_at`),
     };
 
+    // the account as the app sees it, with what this server asks of it
+    const me = u => ({...publicUser(u), twoFactorRequired: twoFactorRequired(u)});
+
+    // a code from the authenticator app (each one once), or a backup code (used up)
+    function secondFactor(user, code) {
+        const {secret} = openJson(user.totp_secret);
+        if(/^\d{6}$/.test(code.replace(/\s+/g, ''))) {
+            const step = totp.verify(secret, code, {lastStep: user.totp_last_step ?? -1});
+            if(step === null) return false;
+            q.setTotpStep.run(step, user.id);
+            return true;
+        }
+        const codes = JSON.parse(user.backup_codes ?? '[]');
+        const i = codes.indexOf(totp.hashBackup(code));
+        if(i < 0) return false;
+        codes.splice(i, 1);
+        q.setBackupCodes.run(JSON.stringify(codes), user.id);
+        return true;
+    }
+
     function setupNeeded() {
         return q.userCount.get().n === 0;
     }
 
     async function createUser({username, password, displayName, role}) {
         const name = validUsername(username);
-        validPassword(password);
+        validPassword(password, name);
         if(q.userByName.get(name)) fail(409, 'That username is taken.');
         const t = now();
         const id = newId();
@@ -645,7 +693,7 @@ function createApp(options = {}) {
         const first = setupNeeded();
         if(!first && !allowSignup) fail(403, 'Sign-up is closed. Ask an admin to create your account.');
         const user = await createUser({...body, role: first ? 'admin' : 'rider'});
-        return {status: 201, body: {token: issueSession(user, req), user: publicUser(user)}};
+        return {status: 201, body: {token: issueSession(user, req), user: me(user)}};
     });
 
     route('POST', '/api/auth/login', async ({body, req}) => {
@@ -658,9 +706,17 @@ function createApp(options = {}) {
             fail(401, 'Wrong username or password.');
         }
         if(user.disabled) fail(403, 'This account is disabled.');
+        if(user.totp_secret) {
+            const code = String(body.code ?? '').trim();
+            if(!code) fail(401, 'Enter the 6-digit code from your authenticator app, or a backup code.', 'two-factor');
+            if(!secondFactor(user, code)) {
+                noteLoginFail(req, body.username);
+                fail(401, 'That code is wrong or was already used.', 'two-factor');
+            }
+        }
         loginFails.delete(clientKey(req, body.username));
         q.purgeSessions.run(now());
-        return {token: issueSession(user, req), user: publicUser(user)};
+        return {token: issueSession(user, req), user: me(user)};
     });
 
     route('POST', '/api/auth/logout', ({auth}) => {
@@ -668,7 +724,7 @@ function createApp(options = {}) {
         return {ok: true};
     }, {auth: true});
 
-    route('GET', '/api/me', ({auth}) => ({user: publicUser(auth.user)}), {auth: true});
+    route('GET', '/api/me', ({auth}) => ({user: me(auth.user)}), {auth: true});
 
     route('PATCH', '/api/me', async ({auth, body}) => {
         const u = auth.user;
@@ -676,12 +732,49 @@ function createApp(options = {}) {
         let hash = u.password_hash;
         if(body.newPassword !== undefined) {
             if(!await verifyPasswordAsync(String(body.currentPassword ?? ''), u.password_hash)) fail(403, 'Current password is wrong.');
-            hash = await hashPasswordAsync(validPassword(body.newPassword));
+            hash = await hashPasswordAsync(validPassword(body.newPassword, u.username));
             q.deleteOtherSessions.run(u.id, auth.tokenHash);
         }
         db.prepare('UPDATE users SET display_name = ?, password_hash = ?, updated_at = ? WHERE id = ?')
           .run(displayName, hash, now(), u.id);
-        return {user: publicUser(q.userById.get(u.id))};
+        return {user: me(q.userById.get(u.id))};
+    }, {auth: true});
+
+    // two-step sign-in: set up (a secret for the authenticator app), switch
+    // on with a first code (backup codes shown once), switch off with the password
+    route('GET', '/api/me/2fa', ({auth}) => ({
+        enabled: !!auth.user.totp_secret,
+        required: twoFactorRequired(auth.user),
+        backupCodesLeft: auth.user.totp_secret ? JSON.parse(auth.user.backup_codes ?? '[]').length : 0,
+    }), {auth: true});
+
+    route('POST', '/api/me/2fa/setup', ({auth}) => {
+        if(auth.user.totp_secret) fail(409, 'Two-step sign-in is already on.');
+        const secret = totp.newSecret();
+        q.setTotpPending.run(sealJson({secret}), auth.user.id);
+        return {secret: secret.replace(/(.{4})/g, '$1 ').trim(), uri: totp.otpauthUri(secret, auth.user.username)};
+    }, {auth: true});
+
+    route('POST', '/api/me/2fa/enable', ({auth, body}) => {
+        const u = auth.user;
+        if(u.totp_secret) fail(409, 'Two-step sign-in is already on.');
+        if(!u.totp_pending) fail(409, 'Start the set-up first.');
+        const {secret} = openJson(u.totp_pending);
+        const step = totp.verify(secret, body.code);
+        if(step === null) fail(400, 'That code is wrong. Check that the time on your phone is set automatically.', 'two-factor');
+        const codes = totp.newBackupCodes();
+        q.setTotp.run(sealJson({secret}), null, step, JSON.stringify(codes.map(totp.hashBackup)), u.id);
+        q.deleteOtherSessions.run(u.id, auth.tokenHash);
+        return {enabled: true, backupCodes: codes};
+    }, {auth: true});
+
+    route('POST', '/api/me/2fa/disable', async ({auth, body}) => {
+        const u = auth.user;
+        if(!u.totp_secret) return {enabled: false};
+        if(twoFactorRequired(u)) fail(409, 'This server requires two-step sign-in for your account.');
+        if(!await verifyPasswordAsync(String(body.password ?? ''), u.password_hash)) fail(403, 'The password is wrong.');
+        q.setTotp.run(null, null, null, null, u.id);
+        return {enabled: false};
     }, {auth: true});
 
     // AI access: named tokens for an MCP server or another tool, shown once
@@ -1130,11 +1223,13 @@ function createApp(options = {}) {
         const displayName = validDisplayName(body.displayName, target.display_name);
         let hash = target.password_hash;
         if(body.password !== undefined) {
-            hash = await hashPasswordAsync(validPassword(body.password));
+            hash = await hashPasswordAsync(validPassword(body.password, target.username));
         }
         db.prepare('UPDATE users SET role = ?, disabled = ?, display_name = ?, password_hash = ?, updated_at = ? WHERE id = ?')
           .run(role, disabled, displayName, hash, now(), target.id);
-        if(body.password !== undefined || disabled) q.deleteUserSessions.run(target.id);
+        // a rider who lost their phone and backup codes: two-step sign-in off, set up again
+        if(body.resetTwoFactor === true) q.setTotp.run(null, null, null, null, target.id);
+        if(body.password !== undefined || disabled || body.resetTwoFactor === true) q.deleteUserSessions.run(target.id);
         return {user: publicUser(q.userById.get(target.id))};
     }, {auth: true});
 
@@ -1164,6 +1259,11 @@ function createApp(options = {}) {
 
             // authenticate and check token scope before buffering request body
             const auth = r.opts.auth ? authenticate(req) : undefined;
+            // where two-step sign-in is required, a session without it can only set it up
+            const caller = auth && !auth.access ? (auth.coach ?? auth.user) : null;
+            if(caller && twoFactorRequired(caller) && !caller.totp_secret && !TWO_FACTOR_SETUP_ROUTES.has(r.key)) {
+                fail(403, 'This server requires two-step sign-in: set it up under Account first.', 'two-factor-setup');
+            }
             if(auth?.share) allowShare(auth.share, r.key);
             else if(auth?.access) allowToken(auth.access, r.key);
             // a coach account analyses its athletes: it records no rides of its own
@@ -1186,7 +1286,7 @@ function createApp(options = {}) {
             if(out && out.status) return send(res, out.status, out.body);
             return send(res, 200, out);
         } catch(e) {
-            if(e instanceof HttpError) return send(res, e.status, {error: e.message});
+            if(e instanceof HttpError) return send(res, e.status, e.reason ? {error: e.message, reason: e.reason} : {error: e.message});
             console.error(e);
             return send(res, 500, {error: 'Server error.'});
         }

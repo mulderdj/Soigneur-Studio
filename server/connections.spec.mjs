@@ -83,7 +83,7 @@ async function setup({stravaConfigured = true, retryDelaysMs = [20, 20]} = {}) {
         let json = null; try { json = JSON.parse(text); } catch(e) {}
         return {status: res.status, json, location: res.headers.get('location')};
     };
-    const {token} = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'password123'}})).json;
+    const {token} = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'ride-the-col-42'}})).json;
     const stop = () => { app.close(); fake.server.close(); };
     return {app, call, token, fake, stop};
 }
@@ -222,8 +222,8 @@ test('uploads need a connection; other riders cannot upload my rides', async () 
     await call('POST', '/api/me/activities', {token, body: {id: 'r6', fit: FIT.toString('base64'), summary: {}}});
     assert.equal((await call('POST', '/api/me/activities/r6/upload/strava', {token, body: {}})).status, 409);
     assert.equal((await call('POST', '/api/me/activities/r6/upload/garmin', {token, body: {}})).status, 404);
-    const other = (await call('POST', '/api/users', {token, body: {username: 'ane', password: 'password123'}}));
-    const ane = (await call('POST', '/api/auth/login', {body: {username: 'ane', password: 'password123'}})).json.token;
+    const other = (await call('POST', '/api/users', {token, body: {username: 'ane', password: 'ride-the-col-42'}}));
+    const ane = (await call('POST', '/api/auth/login', {body: {username: 'ane', password: 'ride-the-col-42'}})).json.token;
     assert.equal(other.status, 201);
     assert.equal((await call('POST', '/api/me/activities/r6/upload/intervals', {token: ane, body: {}})).status, 404);
     stop();
