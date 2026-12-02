@@ -516,11 +516,53 @@ class DataTileSwitch extends BaseModel {
     defaultParse(value) { return parseInt(value, 10); }
 }
 
+// how many recorded rides this device keeps (0: all); a per-rider setting
+const RIDES_KEPT_CHOICES = [7, 25, 50, 100, 0];
+const RIDES_KEPT_DEFAULT = 7;
+
 class Activity extends BaseModel {
     name = 'activity';
+    keptChoices = RIDES_KEPT_CHOICES;
 
     postInit() {
-        this.capacity = 7;
+        this.kept = LocalStorageItem({
+            key: 'rides:kept',
+            fallback: RIDES_KEPT_DEFAULT,
+            parse: raw => parseInt(raw, 10),
+            encode: v => String(v),
+            isValid: v => RIDES_KEPT_CHOICES.includes(v),
+        });
+    }
+
+    get capacity() {
+        const n = this.kept.get();
+        return RIDES_KEPT_CHOICES.includes(n) ? n : RIDES_KEPT_DEFAULT;
+    }
+
+    // sets how many rides to keep and removes the oldest beyond it; returns their ids
+    setCapacity(n, activityList) {
+        this.kept.set(n);
+        return this.trim(activityList);
+    }
+
+    trim(activityList) {
+        const removed = [];
+        const cap = this.capacity;
+        while (cap > 0 && activityList.length > cap) {
+            const oldest = activityList.pop();
+            if (oldest?.id) {
+                idb.remove('activity', oldest.id);
+                removed.push(oldest.id);
+            }
+        }
+        return removed;
+    }
+
+    // the rides on this device and the space their files take
+    async usage() {
+        const records = (await idb.getAll('activity')) ?? [];
+        const bytes = records.reduce((sum, r) => sum + (r?.blob?.size ?? 0), 0);
+        return { count: records.length, bytes };
     }
 
     defaultValue() { return []; }
@@ -546,12 +588,8 @@ class Activity extends BaseModel {
 
     add(summary, activityList) {
         activityList.unshift(summary);
-        if (activityList.length > this.capacity) {
-            const oldest = activityList.pop();
-            if (oldest?.id) {
-                idb.remove('activity', oldest.id);
-            }
-        }
+        const removed = this.trim(activityList);
+        if (removed.length) xf.dispatch('activity:trimmed', removed);
         return activityList;
     }
 
