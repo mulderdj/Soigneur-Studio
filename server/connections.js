@@ -15,6 +15,7 @@
 //
 
 const crypto = require('node:crypto');
+const { sealJson, openJson } = require('./secrets.js');
 
 const SERVICES = ['strava', 'intervals'];
 const STATE_TTL_MS = 10 * 60 * 1000;
@@ -126,13 +127,13 @@ function createConnections({db, fail, options = {}}) {
     async function stravaAccess(userId) {
         const row = q.get.get(userId, 'strava');
         if(!row) throw new UploadError('Strava is not connected.', {permanent: true});
-        const data = JSON.parse(row.data);
+        const data = openJson(row.data);
         if(data.expiresAt * 1000 > Date.now() + 60e3) return data.accessToken;
         if(refreshing.has(userId)) return refreshing.get(userId);
         const p = (async () => {
             const t = await stravaToken({grant_type: 'refresh_token', refresh_token: data.refreshToken});
             const next = {...data, accessToken: t.access_token, refreshToken: t.refresh_token, expiresAt: t.expires_at};
-            q.setData.run(JSON.stringify(next), Date.now(), userId, 'strava');
+            q.setData.run(sealJson(next), Date.now(), userId, 'strava');
             return next.accessToken;
         })().finally(() => refreshing.delete(userId));
         refreshing.set(userId, p);
@@ -196,7 +197,7 @@ function createConnections({db, fail, options = {}}) {
         if(intervalsReadOnly) throw new UploadError('intervals.icu is in read-only mode on this server.', {permanent: true});
         const row = q.get.get(userId, 'intervals');
         if(!row) throw new UploadError('intervals.icu is not connected.', {permanent: true});
-        const {apiKey} = JSON.parse(row.data);
+        const {apiKey} = openJson(row.data);
         const summary = JSON.parse(ride.summary);
         const form = new FormData();
         form.append('file', new Blob([ride.fit]), `soigneur-${rideId}.fit`);
@@ -290,8 +291,8 @@ function createConnections({db, fail, options = {}}) {
 
     function describe(userId) {
         const rows = Object.fromEntries(q.all.all(userId).map(r => [r.service, r]));
-        const s = rows.strava ? JSON.parse(rows.strava.data) : null;
-        const i = rows.intervals ? JSON.parse(rows.intervals.data) : null;
+        const s = rows.strava ? openJson(rows.strava.data) : null;
+        const i = rows.intervals ? openJson(rows.intervals.data) : null;
         return {
             strava: {
                 available: stravaConfigured,
@@ -350,7 +351,7 @@ function createConnections({db, fail, options = {}}) {
             try {
                 const t = await stravaToken({grant_type: 'authorization_code', code: url.searchParams.get('code') ?? ''});
                 const name = [t.athlete?.firstname, t.athlete?.lastname].filter(Boolean).join(' ') || null;
-                q.upsert.run(row.user_id, 'strava', JSON.stringify({
+                q.upsert.run(row.user_id, 'strava', sealJson({
                     accessToken: t.access_token, refreshToken: t.refresh_token, expiresAt: t.expires_at,
                     athleteId: t.athlete?.id ?? null, athleteName: name,
                 }), 1, Date.now());
@@ -364,7 +365,7 @@ function createConnections({db, fail, options = {}}) {
             const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
             if(!/^[A-Za-z0-9]{10,100}$/.test(apiKey)) fail(400, 'Paste the API key from intervals.icu Settings, near the bottom of the page.');
             const athlete = await intervalsAthlete(apiKey);
-            q.upsert.run(auth.user.id, 'intervals', JSON.stringify({
+            q.upsert.run(auth.user.id, 'intervals', sealJson({
                 apiKey, athleteId: athlete.id ?? null, athleteName: athlete.name ?? null,
             }), 1, Date.now());
             return describe(auth.user.id);

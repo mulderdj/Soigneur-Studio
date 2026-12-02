@@ -16,6 +16,7 @@
 //
 
 const { toSummary, wellnessFrom, thresholdsFrom, WINDOW_DAYS } = require('./garmin.js');
+const { sealJson, openJson } = require('./secrets.js');
 
 const DAY_MS = 86400000;
 const HEALTH_FIRST_DAYS = 90;
@@ -131,7 +132,7 @@ function createGarminSync({db, options = {}}) {
 
     function connection(userId) {
         const row = q.conn.get(userId);
-        return row ? JSON.parse(row.data) : null;
+        return row ? openJson(row.data) : null;
     }
 
     // the key → a bearer token (JWT); refused → GarminError(revoked)
@@ -386,7 +387,7 @@ function createGarminSync({db, options = {}}) {
                 if(e.revoked) fail(400, "Garmin didn't accept this key. Check that you copied all of it, or create a new one.");
                 fail(502, 'Garmin could not be reached to check the key. Try again in a moment.');
             }
-            q.saveConn.run(auth.user.id, JSON.stringify({apiKey, expiresOn}), now());
+            q.saveConn.run(auth.user.id, sealJson({apiKey, expiresOn}), now());
             q.ensure.run(auth.user.id);
             q.setToken.run(t.token, t.exp, auth.user.id);
             q.setRun.run(null, null, auth.user.id);

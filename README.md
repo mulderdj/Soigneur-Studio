@@ -106,6 +106,8 @@ docker compose up -d --build
 
 This starts two containers: `soigneur-studio` (Caddy serving the app; compose service `web`) and `soigneur-studio-api` (the account server; service `api`, data in the `api-data` volume). Open the app, click the rider pill, and create the first account under *Account*; it becomes the admin. Set `ALLOW_SIGNUP=true` to let riders create their own accounts.
 
+Set `SOIGNEUR_SECRET` in `.env` (`openssl rand -base64 32`) and the riders' intervals.icu, Garmin and Strava keys are stored encrypted (AES-256-GCM); keys stored before are encrypted on the next start. The secret stays in `.env`, outside the data volume, so a copied volume or backup doesn't give the keys away. Keep a copy of it: without it those services have to be connected again.
+
 * **Riding on the same machine:** open `http://localhost:8080`. No certificate needed.
 * **Riding on another device** (Docker on a notebook or NAS, riding on a PC or Android phone): start it with the address the other devices use, then open `https://<that address>:8443` there.
 

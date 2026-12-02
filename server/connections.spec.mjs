@@ -6,6 +6,7 @@ import http from 'node:http';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { createApp } = require('./app.js');
+const { sealJson, openJson } = require('./secrets.js');
 
 const FIT = Buffer.concat([Buffer.from([14, 0x20, 0, 0, 0, 0, 0, 0]), Buffer.from('.FIT'), Buffer.from('ride-bytes')]);
 const GOOD_KEY = 'abcdef1234567890';
@@ -60,7 +61,7 @@ function fakeServices() {
     return {server, log, state};
 }
 
-async function setup({stravaConfigured = true} = {}) {
+async function setup({stravaConfigured = true, retryDelaysMs = [20, 20]} = {}) {
     const fake = fakeServices();
     await new Promise(r => fake.server.listen(0, r));
     const base = `http://127.0.0.1:${fake.server.address().port}`;
@@ -68,7 +69,7 @@ async function setup({stravaConfigured = true} = {}) {
         fetch: globalThis.fetch, stravaBase: base, intervalsBase: base,
         publicUrl: stravaConfigured ? 'https://soigneur.lan:8443' : '',
         strava: stravaConfigured ? {clientId: '123', clientSecret: 'secret'} : {},
-        pollDelayMs: 5, retryDelaysMs: [20, 20],
+        pollDelayMs: 5, retryDelaysMs,
     }});
     await new Promise(r => app.server.listen(0, r));
     const api = `http://127.0.0.1:${app.server.address().port}`;
@@ -142,8 +143,8 @@ test('Strava: expired token is refreshed before upload', async () => {
     const {app, call, token, fake, stop} = await setup();
     await connectStrava(call, token);
     const row = app.db.prepare("SELECT data FROM connections WHERE service = 'strava'").get();
-    const data = {...JSON.parse(row.data), expiresAt: 1};
-    app.db.prepare("UPDATE connections SET data = ? WHERE service = 'strava'").run(JSON.stringify(data));
+    const data = {...openJson(row.data), expiresAt: 1};
+    app.db.prepare("UPDATE connections SET data = ? WHERE service = 'strava'").run(sealJson(data));
 
     await call('POST', '/api/me/activities', {token, body: {id: 'r2', fit: FIT.toString('base64'), summary: {name: 'VO2'}}});
     await until(async () => (await call('GET', '/api/me/activities', {token})).json.activities[0].uploads.strava?.status === 'done');
@@ -204,15 +205,16 @@ test('intervals.icu: key check, upload, manual re-upload, revoked key', async ()
     stop();
 });
 
-test('intervals.icu: server errors are retried, then succeed', async () => {
-    const {call, token, fake, stop} = await setup();
+test('intervals.icu: server errors are retried, then succeed', async (t) => {
+    // retries far enough apart that the test sees "retrying" before they run out
+    const {call, token, fake, stop} = await setup({retryDelaysMs: [400, 400, 400, 400]});
+    t.after(stop);                          // also when it fails: no server left keeping the run alive
     await call('PUT', '/api/me/connections/intervals', {token, body: {apiKey: GOOD_KEY}});
     fake.state.intervalsStatus = 503;
     await call('POST', '/api/me/activities', {token, body: {id: 'r5', fit: FIT.toString('base64'), summary: {name: 'Retry'}}});
     await until(async () => (await call('GET', '/api/me/activities', {token})).json.activities[0].uploads.intervals?.status === 'retrying');
     fake.state.intervalsStatus = 201;
     await until(async () => (await call('GET', '/api/me/activities', {token})).json.activities[0].uploads.intervals?.status === 'done');
-    stop();
 });
 
 test('uploads need a connection; other riders cannot upload my rides', async () => {
