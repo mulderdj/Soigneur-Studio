@@ -280,10 +280,13 @@ function samplesFromRecords(records = [], lapRecords = [], eventRecords = []) {
                 ? lapStart + l.total_elapsed_time * 1000
                 : null;
             // Garmin's lap timestamp can read as the ride's start: start + elapsed time first
-            return {start: lapStart, end: elapsed ?? toMs(l?.timestamp)};
+            // why the lap ended: 'manual' (pressed), 'distance', 'time', 'position_…' (a watch's
+            // automatic laps), 'session_end'; null when the file doesn't say
+            const trigger = typeof l?.lap_trigger === 'string' ? l.lap_trigger : null;
+            return {start: lapStart, end: elapsed ?? toMs(l?.timestamp), trigger};
         })
         .filter(l => l.start !== null && l.end !== null && Number.isFinite(l.start) && Number.isFinite(l.end) && l.end > l.start)
-        .map(l => ({start: Math.max(0, sec(/** @type {number} */ (l.start))), end: sec(/** @type {number} */ (l.end))}));
+        .map(l => ({start: Math.max(0, sec(/** @type {number} */ (l.start))), end: sec(/** @type {number} */ (l.end)), trigger: l.trigger}));
     return {start, samples, laps, pauses, recorded: rows.length};
 }
 

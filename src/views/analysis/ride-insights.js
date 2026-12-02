@@ -22,7 +22,11 @@ class InsightCard extends UPlotCard {
 
 class RepsCard extends InsightCard {
     get title() { return 'Rep by rep'; }
-    get note() { return 'Average power per effort (bars) against the target, and heart rate (right-hand scale). Rising heart rate at the same power is fatigue building.'; }
+    get note() {
+        return this.data?.run && !this.data.analysis?.hasPower
+            ? 'Pace per rep (bars: taller is faster) and heart rate (right-hand scale). Rising heart rate at the same pace is fatigue building.'
+            : 'Average power per effort (bars) against the target, and heart rate (right-hand scale). Rising heart rate at the same power is fatigue building.';
+    }
     chart() { return repsChart({analysis: this.data.analysis, ftp: this.data.ftp}, colors(this)); }
 }
 

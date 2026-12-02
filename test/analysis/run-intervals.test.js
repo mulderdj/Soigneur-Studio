@@ -1,0 +1,196 @@
+/**
+ * @jest-environment jsdom
+ */
+import '../training/browser-stubs.js';
+import { analyseRun, gapFactor } from '../../src/analysis/run.js';
+import { analyseRide } from '../../src/analysis/ride.js';
+import { pressedLaps, detectRunIntervals, classifyLaps, groupSets } from '../../src/analysis/run-intervals.js';
+import { hrRecovery, reps } from '../../src/analysis/insights.js';
+import { runPaceCurve, dynamicsByGrade, thirds } from '../../src/analysis/run-insights.js';
+import { UPlotCard } from '../../src/views/training/uplot-chart.js';
+import '../../src/views/analysis/interval-table.js';
+import '../../src/views/analysis/run-insights.js';
+
+// a run from stretches of [seconds, speed m/s, heart rate, grade %], 1 s samples
+function runOf(stretches, {dyn = true, hr = true} = {}) {
+    const samples = [];
+    let d = 0, alt = 100, t = 0;
+    for(const [seconds, speed, heart, grade = 0] of stretches) {
+        for(let i = 0; i < seconds; i++) {
+            const tired = t / 3600;                              // form fades a little over the run
+            samples.push({t, distance: d, altitude: alt, speed, heartRate: hr ? heart : null, power: null,
+                cadence: 80 + speed * 2 + grade * 0.3, ...(dyn ? {stepLength: speed * 330, stanceTime: 300 - speed * 15 + tired * 20,
+                verticalRatio: 8 - speed * 0.3 + tired, verticalOscillation: 80} : {})});
+            t++; d += speed; alt += speed * grade / 100;
+        }
+    }
+    return samples;
+}
+
+// warm up, 6 × 800 m (each a little slower) with 90 s jogs, cool down
+const repSpeed = i => 4.4 - i * 0.02;
+const repSeconds = i => Math.round(800 / repSpeed(i));
+const REP = repSeconds(0);
+const starts = Array.from({length: 6}, (_, i) => 600 + Array.from({length: i}, (_, k) => repSeconds(k) + 90).reduce((a, b) => a + b, 0));
+const session = () => runOf([
+    [600, 2.8, 135],
+    ...Array.from({length: 6}, (_, i) => [[repSeconds(i), repSpeed(i), 170 + i], [90, 2.2, 140]]).flat(),
+    [600, 2.8, 138],
+]);
+
+describe('laps', () => {
+    test('a watch\'s automatic km laps aren\'t intervals; pressed laps are', () => {
+        const auto = Array.from({length: 8}, (_, i) => ({start: i * 300, end: (i + 1) * 300, trigger: 'distance'}));
+        expect(pressedLaps(auto)).toEqual([]);
+        const pressed = [{start: 0, end: 600, trigger: 'manual'}, {start: 600, end: 800, trigger: 'manual'}, {start: 800, end: 1000, trigger: 'session_end'}];
+        expect(pressedLaps(pressed)).toHaveLength(3);
+        // presses among automatic laps: the stretches between the presses
+        const mixed = [{start: 0, end: 300, trigger: 'distance'}, {start: 300, end: 420, trigger: 'manual'},
+            {start: 420, end: 600, trigger: 'manual'}, {start: 600, end: 900, trigger: 'distance'}];
+        expect(pressedLaps(mixed)).toEqual([{start: 0, end: 420}, {start: 420, end: 600}, {start: 600, end: 900}]);
+        // laps without a trigger (older files, the app's own): all of them, as before
+        expect(pressedLaps([{start: 0, end: 60}, {start: 60, end: 120}])).toHaveLength(2);
+    });
+});
+
+describe('intervals from pace', () => {
+    test('an interval session: six reps with their recoveries', () => {
+        const samples = session();
+        const run = analyseRun(samples);
+        const ivs = detectRunIntervals(run.series.gap);
+        const work = ivs.filter(iv => iv.kind === 'work');
+        expect(work).toHaveLength(6);
+        for(const [i, w] of work.entries()) {
+            expect(Math.abs(w.start - starts[i])).toBeLessThanOrEqual(10);
+            expect(Math.abs((w.end - w.start) - repSeconds(i))).toBeLessThanOrEqual(15);
+        }
+        expect(ivs.filter(iv => iv.kind === 'rest')).toHaveLength(5);
+    });
+
+    test('a steady run, or a hilly one, has none (grade-adjusted pace)', () => {
+        expect(detectRunIntervals(analyseRun(runOf([[3000, 3.0, 145]])).series.gap)).toEqual([]);
+        // up and down at an even effort: the same grade-adjusted pace
+        const even = g => 3.0 / gapFactor(g / 100);
+        const hills = runOf(Array.from({length: 10}, () => [[150, even(8), 150, 8], [150, even(-8), 148, -8]]).flat());
+        expect(detectRunIntervals(analyseRun(hills).series.gap).filter(iv => iv.kind === 'work').length).toBeLessThanOrEqual(1);
+    });
+
+    test('the set in one line: 6 × 800 m, the recovery, how much the last rep faded', () => {
+        const samples = session();
+        const run = analyseRun(samples);
+        const a = analyseRide({samples, gap: run.series.gap, ftp: 250});
+        expect(a.intervalSource).toBe('detected-pace');
+        expect(a.sets).toHaveLength(1);
+        const [set] = a.sets;
+        expect(set.count).toBe(6);
+        expect(set.label).toBe('800 m');
+        expect(set.rest).toBeGreaterThan(75);
+        expect(set.rest).toBeLessThan(110);
+        expect(set.fade).toBeGreaterThan(1);                   // the last rep 0.1 m/s slower
+    });
+
+    test('pressed laps on a run: work and recovery by pace, then heart-rate recovery after each rep', () => {
+        const samples = session();
+        const laps = [{start: 0, end: 600, trigger: 'manual'}];
+        for(let i = 0; i < 6; i++) {
+            const s = starts[i], e = s + repSeconds(i);
+            laps.push({start: s, end: e, trigger: 'manual'}, {start: e, end: e + 90, trigger: 'manual'});
+        }
+        laps.push({start: laps.at(-1).end, end: samples.length, trigger: 'session_end'});
+        const run = analyseRun(samples);
+        const a = analyseRide({samples, laps, gap: run.series.gap, ftp: 250});
+        expect(a.intervalSource).toBe('laps');
+        expect(a.intervals.filter(iv => iv.kind === 'work')).toHaveLength(6);
+        // heart rate falls from ~170 to the jog's 140 in the minute after each rep
+        const rec = hrRecovery(samples, a, 250);
+        expect(rec.length).toBeGreaterThanOrEqual(5);
+        expect(rec.every(r => r.drop >= 20)).toBe(true);
+    });
+
+    test('a run without heart rate still finds its reps', () => {
+        const samples = session().map(s => ({...s, heartRate: null}));
+        expect(detectRunIntervals(analyseRun(samples).series.gap).filter(iv => iv.kind === 'work')).toHaveLength(6);
+    });
+
+    test('a ride keeps power-based detection (no gap): no pace intervals', () => {
+        const a = analyseRide({samples: runOf([[600, 8, 140]]).map(s => ({...s, power: 150})), ftp: 250});
+        expect(a.intervalSource).not.toBe('detected-pace');
+        expect(a.sets).toEqual([]);
+    });
+});
+
+describe('the run page\'s extra cards', () => {
+    test('pace curve: 5 s to the run\'s length, against the 90 days before', () => {
+        const samples = session();
+        const run = analyseRun(samples);
+        const summaries = [{id: 'old', sport: 'running', day: '2026-11-10', name: 'Track', bestGap: {300: 4.6, 60: 5.0}},
+                           {id: 'older', sport: 'running', day: '2026-06-01', bestGap: {300: 9}}];
+        const c = runPaceCurve(run, samples, {summaries, day: '2026-12-01', id: 'this'});
+        const at = d => c.run[c.durations.indexOf(d)];
+        expect(at(5)).toBeGreaterThan(4.3);
+        expect(at(60)).toBeGreaterThan(4.3);
+        expect(c.before[c.durations.indexOf(300)].speed).toBe(4.6);    // June is more than 90 days back
+    });
+
+    test('form by gradient: bands with enough running, first half and second', () => {
+        const hills = runOf(Array.from({length: 8}, () => [[180, 2.6, 150, 7], [180, 3.4, 140, -7], [180, 3.0, 145, 0]]).flat());
+        const run = analyseRun(hills);
+        const g = dynamicsByGrade(hills, run);
+        const band = k => g.bands.find(b => b.key === k);
+        expect(band('steep-up').values.cadence[0]).toBeGreaterThan(0);
+        expect(band('flat').seconds).toBeGreaterThan(600);
+        expect(g.has.stanceTime).toBe(true);
+        expect(dynamicsByGrade(runOf([[1200, 3, 140]], {dyn: false}), analyseRun(runOf([[1200, 3, 140]], {dyn: false}))).has.stanceTime).toBe(false);
+    });
+
+    test('first third against last: slower per beat and longer contact show', () => {
+        const fade = runOf([[1200, 3.2, 140], [1200, 3.1, 146], [1200, 3.0, 152]]);
+        const rows = thirds(fade, analyseRun(fade));
+        const row = k => rows.find(r => r.key === k);
+        expect(row('ef').change).toBeLessThan(-5);
+        expect(row('stanceTime').change).toBeGreaterThan(0);
+        expect(thirds(runOf([[300, 3, 140]]), analyseRun(runOf([[300, 3, 140]])))).toBeNull();   // too short
+    });
+
+    test('rep by rep on a run: pace, not watts', () => {
+        const samples = session();
+        const run = analyseRun(samples);
+        const a = analyseRide({samples, gap: run.series.gap, ftp: 250});
+        for(const iv of a.intervals) if(iv.stats) iv.stats.pace = 1000 / 4.4;
+        expect(reps(a, 250).every(r => r.pace > 0 && r.power === null)).toBe(true);
+    });
+});
+
+describe('on the run page', () => {
+    test('the interval table says the set in one line', () => {
+        const samples = session();
+        const run = analyseRun(samples);
+        const a = analyseRide({samples, gap: run.series.gap, ftp: 250});
+        for(const iv of a.intervals) if(iv.stats) iv.stats.pace = 1000 / 4.4;
+        document.body.innerHTML = '<interval-table></interval-table>';
+        const el = document.querySelector('interval-table');
+        el.data = {analysis: a, ftp: 250};
+        expect(el.querySelector('[data-k="sets"]').textContent).toMatch(/^6 × 800 m @ \d:\d\d \/km, 1:\d\d recovery, last \d+ % slower than the first$/);
+        expect(el.textContent).toMatch(/grade-adjusted pace/);
+    });
+
+    test('<run-insights> shows the cards the run has data for', () => {
+        const orig = UPlotCard.uPlot;
+        UPlotCard.uPlot = class { constructor(o, d, root) { this.over = document.createElement('div'); root.append(this.over); } setScale() {} setSize() {} destroy() {} };
+        try {
+            const hills = runOf(Array.from({length: 8}, () => [[180, 2.6, 150, 7], [180, 3.4, 140, -7], [180, 3.0, 145, 0]]).flat());
+            document.body.innerHTML = '<run-insights></run-insights>';
+            const el = document.querySelector('run-insights');
+            el.data = {samples: hills, run: analyseRun(hills), summaries: [], day: '2026-12-01', id: 'x'};
+            expect([...el.children].map(c => c.tagName.toLowerCase())).toEqual(['run-curve-card', 'run-grade-card', 'run-thirds-card']);
+            expect(el.querySelectorAll('[data-k="thirds"] tbody tr').length).toBeGreaterThanOrEqual(4);
+            expect(el.textContent).not.toMatch(/NaN|undefined/);
+            // no running dynamics, no heart rate: only the pace curve (pace alone isn't a first/last comparison)
+            const bare = runOf([[1500, 3.0, 0]], {dyn: false, hr: false}).map(s => ({...s, cadence: null}));
+            el.data = {samples: bare, run: analyseRun(bare), summaries: [], day: '2026-12-01', id: 'y'};
+            expect([...el.children].map(c => c.tagName.toLowerCase())).toEqual(['run-curve-card']);
+        } finally {
+            UPlotCard.uPlot = orig;
+        }
+    });
+});

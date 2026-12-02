@@ -55,6 +55,7 @@ function reps(analysis, ftp) {
         target: num(iv.stats?.avgTarget) && iv.stats.avgTarget > 0 ? iv.stats.avgTarget : (num(iv.target) && iv.target > 0 ? iv.target : null),
         hr: iv.stats?.avgHr ?? null,
         maxHr: iv.stats?.maxHr ?? null,
+        ...(num(iv.stats?.pace) && iv.stats.pace > 0 ? {pace: iv.stats.pace} : {}),     // a run's (s/km, ride-page.js)
     }));
 }
 

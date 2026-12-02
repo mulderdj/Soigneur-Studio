@@ -18,7 +18,15 @@ const SOURCE = {
     workout: 'From the workout\'s steps.',
     laps: 'From the laps in the ride\'s file.',
     detected: 'Found from your power: 30 s or more at 88 % of FTP or above.',
+    'detected-pace': 'Found from your grade-adjusted pace: 20 s or more, 15 % faster than your easy pace.',
 };
+// a set of similar reps in one line: 6 × 800 m @ 3:42 /km, 1:30 recovery, last 3 % slower
+function setLine(set) {
+    const pace = num(set.speed) && set.speed > 0 ? ` @ ${fmtPace(1000 / set.speed)} /km` : '';
+    const rest = num(set.rest) && set.rest > 0 ? `, ${clock(set.rest)} recovery` : '';
+    const fade = num(set.fade) && Math.abs(set.fade) >= 1 ? `, last ${Math.abs(set.fade).toFixed(0)} % ${set.fade > 0 ? 'slower' : 'faster'} than the first` : '';
+    return `<b>${set.count} × ${esc(set.label)}</b>${pace}${rest}${fade}`;
+}
 const STATUS = {'done': 'Done', 'cut-short': 'Cut short', 'skipped': 'Skipped'};
 const num = x => Number.isFinite(x);
 const w = x => (num(x) ? `${Math.round(x)}` : '–');
@@ -204,6 +212,7 @@ class IntervalTable extends HTMLElement {
                 <h2 class="card__title">Intervals</h2>
                 ${rests ? `<button type="button" class="btn btn--quiet it-rests" data-rests aria-pressed="${this.showRests}">${this.showRests ? 'Hide' : 'Show'} recoveries (${rests})</button>` : ''}
             </div>
+            ${(analysis.sets ?? []).length ? `<p class="it-sets" data-k="sets">${analysis.sets.map(setLine).join('<br>')}</p>` : ''}
             <p class="card__note it-source">${esc(SOURCE[analysis.intervalSource] ?? '')} Tap an interval, here or on the chart, for its details.</p>
             <ul class="it-list">${rows}</ul>
             ${this.climbSection(climbs, power)}

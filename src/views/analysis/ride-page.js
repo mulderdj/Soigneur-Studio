@@ -18,6 +18,7 @@ import { history as rideHistory } from '../../training/history.js';
 import './ride-chart.js';
 import '../charts/route-map.js';
 import './ride-insights.js';
+import './run-insights.js';
 import './interval-table.js';
 import './ride-cards.js';
 import './run-cards.js';
@@ -133,14 +134,14 @@ class RidePage extends HTMLElement {
             context.ftp = summary.ftp > 0 ? summary.ftp : context.ftp;
             // the workout written into the ride's own file says what it followed
             context.workout = ride.workout ?? context.workout;
+            // a run: pace, GAP, splits and dynamics first; its intervals come from its GAP
+            const run = isRunSport(summary.sport ?? ride.sport) ? analyseRun(ride.samples, {pauses: ride.pauses ?? [],
+                thresholdSpeed: context.runningPace > 0 ? 1000 / context.runningPace : null}) : null;
             const analysis = analyseRide({
                 samples: ride.samples, pauses: ride.pauses ?? [], laps: ride.laps ?? [], workout: context.workout,
                 ftp: context.ftp, weight: context.weight, wprime: context.wprime, cp: context.cp ?? null, lthr: context.lthr,
-                summaries: context.summaries, day: summary.day, id,
+                summaries: context.summaries, day: summary.day, id, gap: run?.series?.gap ?? null,
             });
-            // a run: pace, GAP, splits and dynamics, and a pace for every interval and climb
-            const run = isRunSport(summary.sport ?? ride.sport) ? analyseRun(ride.samples, {pauses: ride.pauses ?? [],
-                thresholdSpeed: context.runningPace > 0 ? 1000 / context.runningPace : null}) : null;
             if(run) for(const iv of [...analysis.intervals, ...(analysis.climbs ?? [])]) withPace(iv, ride.samples);
             this.ride = ride; this.analysis = analysis; this.context = context; this.run = run;
             this.renderRide();
@@ -237,7 +238,8 @@ class RidePage extends HTMLElement {
             <section class="rp-intervals"></section>
             ${hasRoute ? '<section class="card rp-route"><div class="card__head"><h2 class="card__title">Route</h2></div><route-map class="rp-map"></route-map></section>' : ''}
             <ride-notes class="card rp-notes" hidden></ride-notes>
-            ${this.run ? '' : '<ride-insights class="rp-insights"></ride-insights>'}
+            <ride-insights class="rp-insights"></ride-insights>
+            ${this.run ? '<run-insights class="rp-insights"></run-insights>' : ''}
             <section class="rp-cards"></section>`;
         this.$chart = this.querySelector('ride-chart');
         this.$chart.data = {samples: this.ride.samples, analysis: a, ftp: this.context.ftp, run: this.run};
@@ -260,7 +262,10 @@ class RidePage extends HTMLElement {
         this.$chart.addEventListener('ride-chart:pick', e => table.openAt(e.detail.index));
         const insights = this.querySelector('ride-insights');
         if(insights) insights.data = {samples: this.ride.samples, pauses: this.ride.pauses ?? [], analysis: a,
-            ftp: this.context.ftp, summaries: this.context.summaries ?? [], day: this.summary.day, id: this.rideId};
+            ftp: this.context.ftp, summaries: this.context.summaries ?? [], day: this.summary.day, id: this.rideId, run: this.run};
+        const runInsights = this.querySelector('run-insights');
+        if(runInsights) runInsights.data = {samples: this.ride.samples, pauses: this.ride.pauses ?? [], run: this.run,
+            summaries: this.context.summaries ?? [], day: this.summary.day, id: this.rideId};
         if(this.run) {
             const runCards = document.createElement('run-cards');
             runCards.className = 'rp-run-cards';
