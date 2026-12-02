@@ -15,6 +15,7 @@ import './panel-pager.js';
 import './workout-list.js';
 import './active-list-item.js';
 import './activity-list.js';
+import './ride-storage.js';
 import './workout-graph.js';
 import './moxy-graph.js';
 import './watch.js';

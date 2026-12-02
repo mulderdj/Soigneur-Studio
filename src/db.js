@@ -415,6 +415,14 @@ xf.reg('watch:discarded', (payload, state) => {
     xf.dispatch('activity:discarded');
 });
 
+// how many rides this device keeps: lowering it removes the oldest
+xf.reg('ui:rides-kept-set', (n, state) => {
+    if (!Array.isArray(state.activity)) state.activity = [];
+    const removed = models.activity.setCapacity(n, state.activity);
+    if (removed.length) xf.dispatch('activity:trimmed', removed);
+    xf.dispatch('rides:kept', models.activity.capacity);
+});
+
 xf.reg('activity:save:success', (_, state) => {
     models.session.reset(state);
 });

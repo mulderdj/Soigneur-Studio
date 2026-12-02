@@ -16,6 +16,9 @@ class ActivityList extends HTMLElement {
 
         xf.sub('activity:add', self.onAdd.bind(this), this.signal);
         xf.sub('db:activity', self.onRestore.bind(this), this.signal);
+        xf.sub('activity:trimmed', ids => {
+            for(const id of ids ?? []) this.querySelector(`activity-item[data-id="${CSS.escape(id)}"]`)?.remove();
+        }, this.signal);
     }
     disconnectedCallback() {
         this.abortController.abort();
