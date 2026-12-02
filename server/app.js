@@ -17,6 +17,7 @@ const { DatabaseSync } = require('node:sqlite');
 const { createConnections } = require('./connections.js');
 const { createIntervalsSync } = require('./intervals-sync.js');
 const { createGarminSync } = require('./garmin-sync.js');
+const { sealAll } = require('./secrets.js');
 const { createRideFiles } = require('./ride-files.js');
 
 const SESSION_DAYS = 90;
@@ -388,6 +389,8 @@ function createApp(options = {}) {
     connections.setIntervalsStatus(userId => intervalsSync.status(userId));
     const garminSync = createGarminSync({db, options: options.garmin});
     connections.setGarminStatus(userId => garminSync.status(userId));
+    // service keys still stored plain are sealed once SOIGNEUR_SECRET is set (secrets.js)
+    sealAll(db, options.log ?? console);
 
     const q = {
         userCount:     db.prepare('SELECT COUNT(*) AS n FROM users'),

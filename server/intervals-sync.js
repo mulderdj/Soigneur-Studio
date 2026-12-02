@@ -11,6 +11,7 @@
 //
 
 const { isStub, toSummary, sportOf } = require('./intervals.js');
+const { sealJson, openJson } = require('./secrets.js');
 
 const DAY_MS = 86400000;
 const FIRST_DAYS = 730;
@@ -132,7 +133,7 @@ function createIntervalsSync({db, options = {}}) {
 
     function apiKey(userId) {
         const row = q.key.get(userId);
-        return row ? JSON.parse(row.data).apiKey : null;
+        return row ? openJson(row.data).apiKey : null;
     }
 
     // one paced request; waits on 429; a revoked key throws SyncError(revoked)

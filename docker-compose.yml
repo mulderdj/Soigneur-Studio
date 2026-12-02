@@ -50,6 +50,11 @@ services:
       # "true": intervals.icu activities and planned workouts come in, but
       # nothing is written back (no uploads, no plan changes on intervals.icu).
       INTERVALS_READ_ONLY: ${INTERVALS_READ_ONLY:-false}
+      # seals the riders' intervals.icu, Garmin and Strava keys in the
+      # database (AES-256-GCM); kept here in .env, not in the data volume.
+      # Make one with: openssl rand -base64 32. Losing it means reconnecting
+      # those services; unset, the keys are stored unencrypted.
+      SOIGNEUR_SECRET: ${SOIGNEUR_SECRET:-}
     volumes:
       - api-data:/data     # SQLite database: accounts, profiles, workouts, rides
 
