@@ -97,7 +97,7 @@ for(const t of ALL.filter(x => only.includes(x))) {
 }
 
 // checksums and what this is
-const files = fs.readdirSync(OUT).filter(f => f !== 'SHA256SUMS' && f !== 'BUILD.txt').sort();
+const files = fs.readdirSync(OUT, {withFileTypes: true}).filter(e => e.isFile() && e.name !== 'SHA256SUMS' && e.name !== 'BUILD.txt').map(e => e.name).sort();
 const sums = files.map(f => `${crypto.createHash('sha256').update(fs.readFileSync(path.join(OUT, f))).digest('hex')}  ${f}`);
 fs.writeFileSync(path.join(OUT, 'SHA256SUMS'), sums.join('\n') + '\n');
 const commit = execSync('git rev-parse --short HEAD', {cwd: ROOT}).toString().trim();
