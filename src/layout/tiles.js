@@ -38,6 +38,7 @@ const RIDE_TILES = [
     {id: 'speed',                 category: 'Speed & Distance', name: 'Speed',            description: 'Live speed', sizes: NUMBER, size: 'small'},
     {id: 'speed-avg',             category: 'Speed & Distance', name: 'Avg Speed',        description: 'Average speed for the ride', sizes: NUMBER, size: 'small'},
     {id: 'distance',              category: 'Speed & Distance', name: 'Distance',         description: 'Distance covered', sizes: NUMBER, size: 'small'},
+    {id: 'partner-gap',           category: 'Speed & Distance', name: 'Partner',          description: 'On a route: seconds behind or ahead of your virtual partner', sizes: NUMBER, size: 'small'},
     {id: 'route-left',            category: 'Speed & Distance', name: 'Route Left',       description: 'Distance to the end of the route you are riding', sizes: NUMBER, size: 'small'},
     {id: 'slope',                 category: 'Speed & Distance', name: 'Slope',            description: 'Slope in slope mode', sizes: NUMBER, size: 'small'},
     {id: 'interval-time',         category: 'Time & Load',      name: 'Interval Time',    description: 'Time left in this interval', sizes: NUMBER, size: 'small'},
