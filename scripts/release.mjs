@@ -1,4 +1,4 @@
-// npm run release [-- --only server,web,android,linux,windows]
+// npm run release [-- --only server,web,android,linux,windows] [--sums-only]
 //
 // Every build from one version (package.json) into release/<version>/:
 //
@@ -8,11 +8,14 @@
 //            (docker-compose.yml), saved as a .tar.gz
 //   android  the debug APK (npm run android:apk)
 //   linux    the AppImage, and an .rpm when rpmbuild is installed
-//   windows  a portable .exe and a zip (built with Wine)
+//   windows  a portable .exe and a zip (built with Wine); on Windows (CI)
+//            also the installer
 //
 // Dev builds: debug APK, unsigned desktop apps. The apps talk to the server
 // in .env SOIGNEUR_HOST until Settings > Server says otherwise.
 // Afterwards: SHA256SUMS and BUILD.txt (version, commit, date, server).
+// --sums-only: no builds, only those two for the files already there (CI
+// gathers the jobs' files, then runs this; .github/workflows/builds.yml).
 
 import { execSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -28,7 +31,8 @@ const OUT = path.join(ROOT, 'release', version);
 const BUILDER = path.join(ROOT, 'release', '.builder');
 
 const arg = process.argv.indexOf('--only');
-const only = arg > 0 ? process.argv[arg + 1].split(',').map(s => s.trim()).filter(Boolean) : ALL;
+const sumsOnly = process.argv.includes('--sums-only');
+const only = sumsOnly ? [] : arg > 0 ? process.argv[arg + 1].split(',').map(s => s.trim()).filter(Boolean) : ALL;
 const unknown = only.filter(t => !ALL.includes(t));
 if(unknown.length) { console.error(`Unknown build: ${unknown.join(', ')} (use ${ALL.join(', ')})`); process.exit(2); }
 
@@ -74,13 +78,15 @@ const builds = {
     },
     windows() {
         // a wineserver left from an earlier run makes every wine call hang
+        // the installer only on Windows: making its uninstaller fails under Wine
+        const targets = process.platform === 'win32' ? 'nsis portable zip' : 'portable zip';
         spawnSync('wineserver', ['-k']);
         try {
-            run('vite build && node electron/write-config.cjs && electron-builder --win --x64 --publish never');
+            run(`vite build && node electron/write-config.cjs && electron-builder --win ${targets} --x64 --publish never`);
         } finally {
             spawnSync('wineserver', ['-k']);
         }
-        for(const f of fromBuilder(/windows-x64(-portable)?\.(exe|zip)$/)) copy(f, path.basename(f));
+        for(const f of fromBuilder(/windows-x64(-portable|-setup)?\.(exe|zip)$/)) copy(f, path.basename(f));
     },
 };
 
@@ -101,8 +107,8 @@ try { server = JSON.parse(fs.readFileSync(path.join(ROOT, 'electron/server.json'
 fs.writeFileSync(path.join(OUT, 'BUILD.txt'), [
     `Soigneur Studio ${version} (dev build)`,
     `commit ${commit}${dirty}, built ${new Date().toISOString()}`,
-    `this run built: ${done.join(", ")} (earlier runs may have left more files: see SHA256SUMS)`,
-    server ? `apps talk to ${server} until Settings > Server says otherwise` : '',
+    sumsOnly ? `files: ${files.length} (see SHA256SUMS)` : `this run built: ${done.join(", ")} (earlier runs may have left more files: see SHA256SUMS)`,
+    server ? `apps talk to ${server} until Settings > Server says otherwise` : 'apps: no server set; enter it once under Settings > Server',
     '',
     'server:  docker load < soigneur-studio-*-server-docker.tar.gz; docker compose -f docker-compose.yml -f docker-compose.server.yml up -d',
     'web:     docker load < soigneur-studio-*-web-docker.tar.gz; docker compose up -d',
