@@ -22,6 +22,8 @@ const FASTER = 1.2;         // work: 20 % faster than usual…
 const CONTRAST = 1.15;      // …and 15 % faster than the 90 s before and after it (a recovery between)
 const AROUND = 90;          // s
 const MIN_WORK = 30;        // s
+const MIN_REP_SPEED = 2.2;  // m/s grade-adjusted (7:30 /km): slower is a hike, however it compares with the run
+const MIN_REP_MOVING = 1.8; // m/s over the ground (9:15 /km): a steep hike's GAP can pass the first, never this
 const MERGE_GAP = 15;       // s: a stumble or a corner doesn't split a rep
 const MIN_REST = 10;        // s
 const MIN_REPS = 3;         // a session: three reps, or one block of
@@ -29,7 +31,8 @@ const MIN_BLOCK = 480;      // s: a tempo block (2 × 10 min) needs no set aroun
 const REST_LIKE = 0.5;      // recoveries within 50 % of each other: a set, not a trail's surges
 const REST_MAX = 3;         // and no longer than 3 reps…
 const REST_MAX_S = 300;     // …or 5 minutes
-const HR_RISE = 4;          // bpm: reps that don't raise heart rate above the recoveries weren't efforts
+const HR_RISE = 4;          // bpm: heart rate rising in a rep, or falling after it (it lags: never rep against recovery averages)
+const HR_AFTER = 60;        // s
 const AUTO_LENGTHS = [1000, 1609.34, 5000, 8046.7, 10000];   // m: a watch's usual automatic laps
 const AUTO_NEAR = 0.03;     // laps within 3 % of one…
 const AUTO_SHARE = 0.75;    // …for three quarters of them: automatic laps
@@ -90,9 +93,10 @@ function percentile(xs, p) {
 
 /**
  * @param {Array<number | null>} gap grade-adjusted speed per sample
- * @param {{pauses?: Array<{start: number, end: number}>, hr?: Array<number | null>}} [opts] hr: heart rate per sample
+ * @param {{pauses?: Array<{start: number, end: number}>, hr?: Array<number | null>, speed?: Array<number | null>}} [opts]
+ *   hr: heart rate per sample; speed: speed over the ground per sample
  */
-function detectRunIntervals(gap = [], {pauses = [], hr = []} = {}) {
+function detectRunIntervals(gap = [], {pauses = [], hr = [], speed = []} = {}) {
     const sm = smooth(gap, pauses);
     const moving = sm.filter(v => num(v) && v > 0.5);
     if(moving.length < 120) return [];
@@ -120,24 +124,31 @@ function detectRunIntervals(gap = [], {pauses = [], hr = []} = {}) {
     const long = merged.filter(e => e.end - e.start >= MIN_WORK);
     let work = long.filter(e => {
         const v = meanSpeed(sm, e.start, e.end), base = around(e, long);
-        return num(v) && (base === null || v >= base * CONTRAST);
+        const ground = speed.length ? meanSpeed(speed, e.start, e.end) : null;
+        return num(v) && v >= MIN_REP_SPEED && (ground === null || ground >= MIN_REP_MOVING) && (base === null || v >= base * CONTRAST);
     });
     // a session: three or more reps in a row of about one length with about one
     // recovery between them (a trail's random surges aren't), or long blocks;
     // a "rep" taking most of the run is the run
     const keep = new Set();
     let group = [];
-    const hrOf = (a, b) => {
+    // heart rate around one moment (5 s)
+    const hrAt = (t, before = true) => {
         const xs = [];
-        for(let t = a; t < b; t++) if(num(hr[t]) && hr[t] > 0) xs.push(hr[t]);
-        return xs.length >= 0.8 * (b - a) ? xs.reduce((x, y) => x + y, 0) / xs.length : null;
+        for(let k = before ? t - 5 : t; k < (before ? t : t + 5); k++) if(num(hr[k]) && hr[k] > 0) xs.push(hr[k]);
+        return xs.length >= 3 ? xs.reduce((x, y) => x + y, 0) / xs.length : null;
     };
-    // with heart rate: the reps raise it above the recoveries between them
+    // with heart rate: in a real set it rises during a rep or falls in the minute
+    // after it (a trail's surges do neither); without, the pace has to do
     const effort = g => {
-        const reps = g.map(w => hrOf(w.start, w.end)), rests = g.slice(1).map((w, i) => hrOf(g[i].end, w.start));
-        if(reps.some(x => x === null) || rests.some(x => x === null)) return true;
-        const mean = xs => xs.reduce((a, b) => a + b, 0) / xs.length;
-        return mean(reps) - mean(rests) >= HR_RISE;
+        const moves = g.map((w, i) => {
+            const end = hrAt(w.end), start = hrAt(w.start, false);
+            const after = hrAt(Math.min(g[i + 1]?.start ?? Infinity, w.end + HR_AFTER));
+            const rise = num(end) && num(start) ? end - start : null, fall = num(end) && num(after) ? end - after : null;
+            return rise === null && fall === null ? null : Math.max(rise ?? -Infinity, fall ?? -Infinity);
+        }).filter(num);
+        if(moves.length < g.length / 2) return true;
+        return moves.reduce((a, b) => a + b, 0) / moves.length >= HR_RISE;
     };
     const close = () => { if(group.length >= MIN_REPS && effort(group)) group.forEach(w => keep.add(w)); group = []; };
     for(const w of work) {

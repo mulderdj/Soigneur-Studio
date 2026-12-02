@@ -312,3 +312,43 @@ describe('editing on the Intervals card', () => {
         expect(el.querySelector('[data-edit]')).toBeNull();
     });
 });
+
+describe('a session like 9 September', () => {
+    // 10 × 55 s at 4.9 m/s, 65 s walking at 1.4 m/s; heart rate lags: it keeps rising into the walk
+    function session9() {
+        const samples = [];
+        let t = 0, d = 0, hr = 140;
+        const push = (n, v, target) => { for(let i = 0; i < n; i++) { hr += (target - hr) / 25; samples.push({t, distance: d, altitude: 200, speed: v, heartRate: Math.round(hr), cadence: 80, power: 300}); t++; d += v; } };
+        push(900, 2.7, 150);
+        for(let r = 0; r < 10; r++) { push(55, 4.9, 186); push(15, 1.4, 186); push(50, 1.4, 168); }
+        push(700, 2.7, 160);
+        return samples;
+    }
+    test('ten reps found though heart rate is about as high in the walk as in the rep', () => {
+        const samples = session9();
+        const run = analyseRun(samples);
+        // a lap pressed before the session and one after it
+        const laps = [{start: 0, end: 900, trigger: 'manual'}, {start: 900, end: 2100, trigger: 'manual'}, {start: 2100, end: samples.length, trigger: 'session_end'}];
+        const a = analyseRide({samples, laps, gap: run.series.gap, ftp: 250});
+        expect(a.intervalSource).toBe('detected-pace');                  // the set beats three pressed laps
+        expect(a.intervals.filter(iv => iv.kind === 'work')).toHaveLength(10);
+        expect(a.sets[0].count).toBe(10);
+    });
+    test('a steep hike\'s short pushes are no reps', () => {
+        // 45 s at 1.4 m/s up 18 %, 30 s standing still-ish, three times, in a slow mountain run
+        const hike = runOf([[1800, 2.0, 140, 5], ...Array.from({length: 3}, () => [[45, 1.4, 165, 18], [30, 0.8, 160, 18]]).flat(), [1800, 2.0, 140, -5]]);
+        const run = analyseRun(hike);
+        expect(detectRunIntervals(run.series.gap, {speed: hike.map(s => s.speed), hr: hike.map(s => s.heartRate)}).filter(iv => iv.kind === 'work')).toHaveLength(0);
+    });
+});
+
+test('a run\'s lap details: no % FTP, cadence in steps a minute', () => {
+    const a = analyseRide({samples: session(), gap: analyseRun(session()).series.gap, ftp: 250});
+    for(const iv of a.intervals) if(iv.stats) { iv.stats.pace = 220; iv.stats.np = 350; iv.stats.avgCadence = 82; }
+    document.body.innerHTML = '<interval-table></interval-table>';
+    const el = document.querySelector('interval-table');
+    el.data = {analysis: {...a, hasPower: true}, ftp: 250, run: true};
+    el.querySelector('[data-toggle="0"], [data-toggle]').click();
+    expect(el.querySelector('[data-l="% FTP"]')).toBeNull();
+    expect(el.querySelector('[data-l="Cadence"]').textContent).toBe('164 spm');
+});

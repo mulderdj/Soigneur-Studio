@@ -23,11 +23,11 @@ class InsightCard extends UPlotCard {
 class RepsCard extends InsightCard {
     get title() { return 'Rep by rep'; }
     get note() {
-        return this.data?.run && !this.data.analysis?.hasPower
+        return this.data?.run
             ? 'Pace per rep (bars: taller is faster) and heart rate (right-hand scale). Rising heart rate at the same pace is fatigue building.'
             : 'Average power per effort (bars) against the target, and heart rate (right-hand scale). Rising heart rate at the same power is fatigue building.';
     }
-    chart() { return repsChart({analysis: this.data.analysis, ftp: this.data.ftp}, colors(this)); }
+    chart() { return repsChart({analysis: this.data.analysis, ftp: this.data.ftp, run: this.data.run}, colors(this)); }
 }
 
 class RecoveryCard extends InsightCard {
@@ -53,7 +53,7 @@ class PowerHrCard extends InsightCard {
 }
 
 const CARDS = [
-    ['reps-card', RepsCard, d => repsChart({analysis: d.analysis, ftp: d.ftp})],
+    ['reps-card', RepsCard, d => repsChart({analysis: d.analysis, ftp: d.ftp, run: d.run})],
     ['recovery-card', RecoveryCard, d => recoveryChart(d)],
     ['ride-curve-card', RideCurveCard, d => rideCurveChart({samples: d.samples, summaries: d.summaries, today: d.day, id: d.id, run: d.run})],
     ['power-hr-card', PowerHrCard, d => powerHrChart(d)],

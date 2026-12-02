@@ -169,12 +169,14 @@ class IntervalTable extends HTMLElement {
         const s = iv.stats;
         const items = [
             ...(num(s?.pace) ? [['Pace', `${fmtPace(s.pace)} /km`]] : []),
-            ...(power ? [['NP', `${w(s?.np)} W`], ['% FTP', num(s?.pctFtp) ? `${Math.round(s.pctFtp)} %` : '–']] : []),
+            // a run's power (a watch's or a pod's) isn't measured against the bike's FTP
+            ...(power ? [['NP', `${w(s?.np)} W`], ...(this._data?.run ? [] : [['% FTP', num(s?.pctFtp) ? `${Math.round(s.pctFtp)} %` : '–']])] : []),
             ...(planned && power && iv.kind === 'work' ? [['± target', rep ? signed(rep.diffW, ' W') : '–'], ['On target', pct(s?.onTarget)]] : []),
             ...(power ? [['Fade', num(s?.fade) ? signed(s.fade * 100, ' %') : '–']] : []),
             ['HR', num(s?.avgHr) ? `${s.avgHr}${num(s.maxHr) ? ` / ${s.maxHr}` : ''} bpm` : '–'],
             ['HR drift', num(s?.hrDrift) ? `${signed(s.hrDrift)} bpm` : '–'],
-            ['Cadence', num(s?.avgCadence) ? `${w(s.avgCadence)} rpm` : '–'],
+            // a run's cadence in steps a minute (the file keeps strides)
+            ['Cadence', num(s?.avgCadence) ? (this._data?.run ? `${w(s.avgCadence * 2)} spm` : `${w(s.avgCadence)} rpm`) : '–'],
         ];
         return `<dl class="it-detail">${items.map(([k, v]) => `<div><dt>${k}</dt><dd data-l="${k}">${v}</dd></div>`).join('')}</dl>`;
     }
@@ -188,7 +190,7 @@ class IntervalTable extends HTMLElement {
             ['Gradient', `${grade(cl.avgGrade)} avg, ${grade(cl.maxGrade)} max`],
             ['VAM', num(cl.vam) ? `${cl.vam} m/h` : '–'],
             ...(num(s?.pace) ? [['Pace', `${fmtPace(s.pace)} /km`]] : []),
-            ...(power ? [['W/kg', num(cl.wkg) ? cl.wkg.toFixed(2) : '–'], ['NP', `${w(s?.np)} W`], ['% FTP', num(s?.pctFtp) ? `${Math.round(s.pctFtp)} %` : '–'],
+            ...(power ? [['W/kg', num(cl.wkg) ? cl.wkg.toFixed(2) : '–'], ['NP', `${w(s?.np)} W`], ...(this._data?.run ? [] : [['% FTP', num(s?.pctFtp) ? `${Math.round(s.pctFtp)} %` : '–']]),
                 ['Fade', num(s?.fade) ? signed(s.fade * 100, ' %') : '–']] : []),
             ['HR', num(s?.avgHr) ? `${s.avgHr}${num(s.maxHr) ? ` / ${s.maxHr}` : ''} bpm` : '–'],
             ['HR drift', num(s?.hrDrift) ? `${signed(s.hrDrift)} bpm` : '–'],

@@ -28,10 +28,11 @@ const empty = () => ({model: {x: [], series: []}, readout: () => null});
 // a run without power: its reps by pace (as speed, so faster stands taller)
 const fmtPaceS = s => (num(s) && s > 0 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '–');
 
-function repsChart({analysis, ftp}, c = {}) {
+// run: a run's reps by pace (its power, a watch's, isn't the measure of a run)
+function repsChart({analysis, ftp, run = null}, c = {}) {
     const list = reps(analysis, ftp);
     if(list.length < 2) return empty();
-    const byPace = !list.some(r => num(r.power)) && list.some(r => num(r.pace));
+    const byPace = (run || !list.some(r => num(r.power))) && list.some(r => num(r.pace));
     const model = {
         time: false,
         x: list.map(r => r.n),
