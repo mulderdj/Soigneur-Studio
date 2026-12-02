@@ -122,7 +122,7 @@ function createGarminSync({db, options = {}}) {
                                 ON CONFLICT (user_id, day) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`),
         newestDay:  db.prepare('SELECT MAX(day) AS day FROM wellness WHERE user_id = ?'),
         countDays:  db.prepare('SELECT COUNT(*) AS n FROM wellness WHERE user_id = ?'),
-        days:       db.prepare('SELECT data FROM wellness WHERE user_id = ? AND updated_at > ? ORDER BY day'),
+        days:       db.prepare('SELECT data FROM wellness WHERE user_id = ? AND updated_at >= ? ORDER BY day'),
     };
 
     const running = new Map();
