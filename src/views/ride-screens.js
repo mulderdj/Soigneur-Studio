@@ -585,10 +585,16 @@ class RideScreens extends HTMLElement {
     say(text) { this.$live.textContent = text; }
 
     changeTiles(list) {
+        // rebuilding the screen empties it for a moment: keep where it was scrolled to
+        const $screen = this.$track.querySelector(`[data-screen="${this.screen}"]`);
+        const top = $screen?.scrollTop ?? 0;
+        const pageTop = document.scrollingElement?.scrollTop ?? 0;
         this.draft.ride[this.cls].screens[this.screen].tiles = list;
         this.renderScreen(this.screen);
         this.place();
         this.editor?.refresh();
+        if($screen) $screen.scrollTop = top;
+        if(document.scrollingElement) document.scrollingElement.scrollTop = pageTop;
     }
 
     end() {
