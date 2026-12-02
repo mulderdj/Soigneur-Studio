@@ -252,12 +252,13 @@ class WorkoutGraph extends HTMLElement {
             const height = $parent.getBoundingClientRect().height;
             const width = $parent.getBoundingClientRect().width;
             const left = translate(distance, 0, totalDistance, 0, width);
-            $dom.active.style.left   = `${left % width}px`;
+            const at = equals(this.type, 'course') ? Math.min(left, width) : left % width;   // a route ends; it doesn't start over
+            $dom.active.style.left   = `${at}px`;
             $dom.active.style.width  = `2px`;
             $dom.active.style.height = `${height}px`;
 
             if(equals(this.type, 'course')) {
-                $dom.progress.style.left   = `${left % width}px`;
+                $dom.progress.style.left   = `${at}px`;
             }
         }
         return;

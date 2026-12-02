@@ -24,6 +24,7 @@ const RIDE_METRICS = {
     'cadence-avg': {label: 'Avg Cadence',      unit: 'rpm',  prop: 'db:cadenceAvg',   read: () => db.cadenceAvg,   fmt: fmtInt},
     'cadence-lap': {label: 'Lap Cadence',      unit: 'rpm',  prop: 'db:cadenceLap',   read: () => db.cadenceLap,   fmt: fmtInt},
     'speed-avg':   {label: 'Avg Speed',        unit: 'km/h', custom: 'speedAvg'},
+    'route-left':  {label: 'Route Left',       unit: 'km',   custom: 'routeLeft'},
     'tss':         {label: 'TSS',              unit: '',     analytics: s => s.tss,                                fmt: fmtInt},
     'if':          {label: 'IF',               unit: '',     analytics: s => s.intensity,                          fmt: v => fmtDec(v, 2)},
     'kj':          {label: 'Work',             unit: 'kJ',   analytics: s => s.kj,                                 fmt: fmtInt},
@@ -78,6 +79,20 @@ class RideMetric extends HTMLElement {
             render();
             xf.sub('db:distance', render, signal);
             xf.sub('db:elapsed', render, signal);
+            xf.sub('db:measurement', render, signal);
+        } else if(def.custom === 'routeLeft') {
+            // riding a route (src/course.js): the distance to its end
+            let left = null;
+            const render = () => {
+                const imperial = db.measurement === 'imperial';
+                if(this.$unit) this.$unit.textContent = imperial ? 'mi' : 'km';
+                if(!Number.isFinite(left)) { this.setVal('--'); return; }
+                const v = left / (imperial ? 1609.344 : 1000);
+                this.setVal(v.toFixed(v < 10 ? 2 : 1));
+            };
+            render();
+            xf.sub('course:progress', p => { left = p?.left; render(); }, signal);
+            xf.sub('db:workout', () => { left = null; render(); }, signal);
             xf.sub('db:measurement', render, signal);
         }
     }

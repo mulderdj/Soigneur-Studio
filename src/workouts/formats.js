@@ -1,6 +1,6 @@
 // @ts-check
 
-const TEXT_EXTENSIONS = ['zwo', 'xml', 'erg', 'mrc', 'txt'];
+const TEXT_EXTENSIONS = ['zwo', 'xml', 'erg', 'mrc', 'txt', 'gpx', 'tcx'];  // .gpx, .tcx: routes (route-file.js)
 const BINARY_EXTENSIONS = ['fit'];
 const EXTENSIONS = [...TEXT_EXTENSIONS, ...BINARY_EXTENSIONS];
 const ACCEPT = EXTENSIONS.map(ext => `.${ext}`).join(',');
