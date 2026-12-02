@@ -923,3 +923,17 @@ div.graph--bar-group {
     border-top: var(--line-w) solid var(--line);
 }
 .welcome__skip .btn { min-height: 44px; }
+
+/* a route's profile: altitude and the climbing done so far, top left */
+.course--elevation {
+    position: absolute;
+    top: var(--space-2);
+    left: var(--space-2);
+    display: flex;
+    gap: var(--space-3);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.875rem;
+    color: var(--muted);
+    pointer-events: none;
+    z-index: var(--z-controls);
+}
