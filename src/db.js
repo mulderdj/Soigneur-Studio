@@ -362,6 +362,17 @@ xf.reg('ui:workout:remove', (id, state) => {
     state.workouts = models.workouts.remove(state.workouts, id);
 });
 
+xf.reg('ui:workout:save', (workout, state) => {
+    if (!workout) return;
+    const item = idb.setId(workout);
+    const idx = state.workouts.findIndex(w => w.id === item.id);
+    if (idx >= 0) state.workouts[idx] = item;
+    else state.workouts.push(item);
+    models.workouts.save(item);
+    state.workouts = state.workouts;
+    xf.dispatch('workout:saved', item);
+});
+
 xf.reg('ui:workout:upload', async (files, state) => {
     const failures = [];
     for (const file of Object.values(files)) {
@@ -389,9 +400,9 @@ xf.sub('activity:add', summary => {
     if (summary?.id) lastSavedActivityId = summary.id;
 });
 
-xf.reg('watch:stopped', (_, state) => {
+xf.reg('watch:stopped', async (_, state) => {
     try {
-        models.activity.createFromCurrent(state);
+        await models.activity.createFromCurrent(state);
         xf.dispatch('activity:save:success');
     } catch (err) {
         console.error('Failed to save activity:', err);
@@ -439,6 +450,11 @@ xf.reg('course:index', (index, state) => {
 xf.reg('course:position', (pos, state) => {
     state.position_lat = pos.position_lat;
     state.position_long = pos.position_long;
+});
+
+xf.reg('gps:position', (pos, state) => {
+    state.position_lat = pos.lat;
+    state.position_long = pos.lon;
 });
 
 // Wake lock session checkpoints

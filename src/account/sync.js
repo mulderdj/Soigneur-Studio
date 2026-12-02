@@ -112,7 +112,8 @@ function markProfileSynced() {
 async function pullProfile() {
     const remote = await api.get('/me/profile');
     const dirty = local('profileDirty', false);
-    if(remote.data && (!dirty || remote.updatedAt > local('profileChangedAt', 0))) {
+    const baseUpdatedAt = local('profileBaseUpdatedAt', 0);
+    if(remote.data && (!dirty || remote.updatedAt > baseUpdatedAt)) {
         applyingRemote = true;
         try {
             if(remote.data.ftp > 0 && remote.data.ftp !== db.ftp) xf.dispatch('ui:ftp-set', remote.data.ftp);
@@ -138,7 +139,7 @@ async function pullProfile() {
         } finally {
             applyingRemote = false;
         }
-        setLocal('profileChangedAt', remote.updatedAt);
+        setLocal('profileBaseUpdatedAt', remote.updatedAt);
         markProfileSynced();
     } else if(dirty || !remote.data) {
         await pushProfile();
@@ -148,7 +149,7 @@ async function pullProfile() {
 async function pushProfile() {
     const sent = localProfile();
     const res = await api.put('/me/profile', {data: sent});
-    setLocal('profileChangedAt', res.updatedAt);
+    setLocal('profileBaseUpdatedAt', res.updatedAt);
     // changed again while it was being sent: stays dirty for the next push
     if(profileKey(localProfile()) === profileKey(sent)) markProfileSynced();
 }
@@ -158,7 +159,6 @@ function profileChanged() {
     const synced = local('profileSynced', null);
     // before this device has synced its profile once, only a change after the app has loaded counts
     if(synced === null ? !restored : sameProfile(localProfile(), synced)) return;
-    if(!local('profileDirty', false)) setLocal('profileChangedAt', Date.now());
     setLocal('profileDirty', true);
     clearTimeout(pushTimer);
     pushTimer = setTimeout(() => {
@@ -220,6 +220,13 @@ async function syncWorkouts() {
 
     setLocal('workoutIds', [...known]);
     setLocal('workoutsSince', remote.now);
+}
+
+let workoutPushChain = Promise.resolve();
+
+function enqueuePushWorkout(workout) {
+    workoutPushChain = workoutPushChain.then(() => pushWorkout(workout), () => pushWorkout(workout));
+    return workoutPushChain;
 }
 
 async function pushWorkout(workout) {
@@ -392,8 +399,12 @@ function start() {
         if(applyingRemote || !linked()) return;
         idb.getAll('workouts').then(stored => {
             const known = new Set(local('workoutIds', []));
-            (stored ?? []).filter(w => !known.has(w.id)).forEach(pushWorkout);
+            for(const w of (stored ?? []).filter(w => !known.has(w.id))) enqueuePushWorkout(w);
         }).catch(() => {});
+    });
+    xf.sub('workout:saved', workout => {
+        if(applyingRemote || !linked() || !workout?.id) return;
+        enqueuePushWorkout(workout);
     });
     xf.sub('ui:workout:remove', deleteWorkout);
     xf.sub('activity:add', onRideSaved);

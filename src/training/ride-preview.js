@@ -33,7 +33,15 @@ function ridePreview(samples = [], {points = 120, trackPoints = 200} = {}) {
         const vals = samples.map(s => s?.[key]);
         // altitude can be 0 or below (sea level); a flat line says nothing
         const ok = key === 'altitude' ? vals.filter(num) : vals.filter(v => num(v) && v > 0);
-        if(ok.length < 30 || (key === 'altitude' && Math.max(...ok) - Math.min(...ok) < 5)) continue;
+        if(ok.length < 30) continue;
+        if(key === 'altitude') {
+            let lo = ok[0], hi = ok[0];
+            for(let i = 1; i < ok.length; i++) {
+                if(ok[i] < lo) lo = ok[i];
+                if(ok[i] > hi) hi = ok[i];
+            }
+            if(hi - lo < 5) continue;
+        }
         plot = {key, values: downsample(vals, points)};
         break;
     }

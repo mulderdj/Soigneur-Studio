@@ -94,7 +94,7 @@ class SessionStats {
         this.ftp         = args.ftp ?? 200;
         this.weight      = args.weight ?? 75;
         this.percentages = args.percentages ?? DEFAULT_PERCENTAGES;
-        this.wprime      = args.wprime ?? DEFAULT_WPRIME;
+        this.wprime      = args.wprime > 0 ? args.wprime : DEFAULT_WPRIME;
         this.cp          = args.cp > 0 ? args.cp : null;   // the rider model's CP for W′bal; FTP when not set
         this.reset();
     }

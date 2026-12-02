@@ -225,9 +225,13 @@ function createConnections({db, fail, options = {}}) {
 
     function record(userId, rideId, service, fields) {
         const prev = q.upload.get(userId, rideId, service) ?? {};
-        q.setUpload.run(userId, rideId, service, fields.status,
-                        fields.remoteId ?? prev.remote_id ?? null, fields.remoteUrl ?? prev.remote_url ?? null,
-                        fields.error ?? null, fields.attempts ?? prev.attempts ?? 0, Date.now());
+        try {
+            q.setUpload.run(userId, rideId, service, fields.status,
+                            fields.remoteId ?? prev.remote_id ?? null, fields.remoteUrl ?? prev.remote_url ?? null,
+                            fields.error ?? null, fields.attempts ?? prev.attempts ?? 0, Date.now());
+        } catch(err) {
+            if(!/FOREIGN KEY/i.test(String(err?.message))) console.error(err);
+        }
     }
 
     async function runUpload(userId, rideId, service) {
@@ -245,10 +249,13 @@ function createConnections({db, fail, options = {}}) {
                                              error: out.note ?? null, attempts});
         } catch(e) {
             const permanent = e.permanent || attempts > retryDelays.length;
-            if(e.disconnect) q.remove.run(userId, service);
+            if(e.disconnect) {
+                q.remove.run(userId, service);
+                onRemove(userId, service);
+            }
             record(userId, rideId, service, {status: permanent ? 'failed' : 'retrying',
                                              error: String(e.message ?? e).slice(0, 300), attempts});
-            if(!permanent) later(() => runUpload(userId, rideId, service), retryDelays[attempts - 1]);
+            if(!permanent) later(() => runUpload(userId, rideId, service).catch(err => console.error(err)), retryDelays[attempts - 1]);
         } finally {
             running.delete(key);
         }
@@ -256,7 +263,7 @@ function createConnections({db, fail, options = {}}) {
 
     function queue(userId, rideId, service) {
         record(userId, rideId, service, {status: 'queued', attempts: 0});
-        setImmediate(() => runUpload(userId, rideId, service));
+        setImmediate(() => runUpload(userId, rideId, service).catch(err => console.error(err)));
     }
 
     // called after a ride is stored
@@ -269,7 +276,7 @@ function createConnections({db, fail, options = {}}) {
 
     // uploads interrupted by a restart
     function resume() {
-        for(const u of q.pending.all()) later(() => runUpload(u.user_id, u.activity_id, u.service), 2000);
+        for(const u of q.pending.all()) later(() => runUpload(u.user_id, u.activity_id, u.service).catch(err => console.error(err)), 2000);
     }
 
     function uploadsFor(userId, rideId) {
@@ -387,10 +394,10 @@ function createConnections({db, fail, options = {}}) {
             if(row && service === 'strava') {
                 try {
                     const token = await stravaAccess(auth.user.id);
-                    await fetchImpl(`${stravaBase}/oauth/deauthorize`, {
+                    await fetchImpl(`${stravaBase}/oauth/deauthorize`, withTimeout({
                         method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'},
                         body: new URLSearchParams({access_token: token}),
-                    });
+                    }));
                 } catch(e) { /* removing locally is what matters */ }
             }
             q.remove.run(auth.user.id, service);

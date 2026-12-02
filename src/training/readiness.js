@@ -17,6 +17,7 @@
 
 import { dailyTss, pmc } from './load.js';
 import { hrvRangeOn, sortedDays } from './wellness.js';
+import { localDay } from './dates.js';
 import { fmtDuration } from '../views/training/format.js';
 
 const DAY_MS = 86400000;
@@ -34,7 +35,7 @@ const REST_AVERAGE_DAYS = 30;
 
 const anyHealth = d => [d?.hrv, d?.restingHr, d?.sleepSeconds, d?.bodyBattery].some(has);
 
-function readiness({today = undefined, days = [], summaries = [], ftp = 250} = {}) {
+function readiness({today = localDay(), days = [], summaries = [], ftp = 250} = {}) {
     const list = sortedDays(days);
     // last night: Garmin files it under the morning's date; a day behind still counts
     const night = [today, addDays(today, -1)].map(d => list.find(x => x.day === d)).find(anyHealth) ?? null;

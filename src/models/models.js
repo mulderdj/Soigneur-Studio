@@ -271,7 +271,6 @@ const ZONE_COLORS = {
     one: '#636468',
     two: '#328AFF',
     three: '#44A5AB',
-    thee: '#44A5AB',
     four: '#57C057',
     five: '#F8C73A',
     six: '#FF663A',
@@ -292,7 +291,7 @@ class FTP extends BaseModel {
             five: 1.05,
             six: 1.20,
         });
-        this.minAbsValue = 9;
+        this.minAbsValue = 10;
         this.storage = options.storage({
             key: this.prop,
             fallback: this.defaultValue(),
@@ -306,7 +305,9 @@ class FTP extends BaseModel {
     }
 
     toRelative(value, ftpValue) {
-        return value > this.minAbsValue ? toFixed(value / ftpValue, 2) : value;
+        if (value < this.minAbsValue) return value;
+        const refFtp = ftpValue ?? this.state;
+        return refFtp > 0 ? toFixed(value / refFtp, 2) : 0;
     }
 
     toAbsolute(value, ftpValue) {
@@ -568,7 +569,7 @@ class Activity extends BaseModel {
 
     defaultValue() { return []; }
 
-    createFromCurrent(dbState) {
+    async createFromCurrent(dbState) {
         const id = uuid();
         const blob = fileHandler.toBlob(this.encode(dbState));
         const name = dbState.workout?.meta?.name ?? 'Soigneur Studio workout';
@@ -582,8 +583,8 @@ class Activity extends BaseModel {
         };
         const record = { id, blob, summary };
 
+        await idb.put('activity', record);
         this.add(summary, dbState.activity);
-        idb.put('activity', record);
         xf.dispatch('activity:add', summary);
     }
 
@@ -1031,7 +1032,7 @@ class ReactiveModel {
         this.init(options);
         const defaults = this.getDefaults();
         this.prop = options.prop ?? defaults.prop;
-        this.disabled = options.default ?? defaults.disabled;
+        this.disabled = options.disabled ?? defaults.disabled;
         this.default = options.default ?? defaults.default;
         this.state = options.state ?? this.default;
         this.name = options.name ?? 'reactive-prop';
@@ -1107,6 +1108,8 @@ class RunningAverage extends ReactiveModel {
 
     reset() {
         this.count = 0;
+        this.state = this.default;
+        this.prev = this.default;
     }
 
     subsConfig() {
@@ -1250,13 +1253,22 @@ class PowerInZone {
         this.abortController = new AbortController();
         this.signal = { signal: this.abortController.signal };
         xf.reg(this.prop, (val, dbState) => this.onUpdate(val, dbState), this.signal);
+        xf.sub('watch:stopped', () => this.reset(), this.signal);
     }
 
     unsubs() {
         this.abortController?.abort();
     }
 
+    reset() {
+        this.count = 0;
+        this.weights = this.ftpModel.zones.map(() => 0);
+        this.state = this.ftpModel.zones.map(() => [0, 0]);
+        xf.dispatch('powerInZone', this.state);
+    }
+
     onUpdate(_elapsed, dbState) {
+        if (!equals(dbState.watchStatus, TimerStatus.started)) return;
         this.updateState(dbState.power);
     }
 
@@ -1265,16 +1277,14 @@ class PowerInZone {
     }
 
     updateState(watts) {
-        if (equals(watts, 0)) return this.state;
+        if (!Number.isFinite(watts) || watts < 0) return this.state;
 
         const zone = this.powerToZone(watts);
         this.count += 1;
         this.weights[zone.index] += 1;
 
         for (let i = 0; i < this.state.length; i++) {
-            if (!equals(this.weights[i], 0)) {
-                this.state[i] = [this.weights[i] / this.count, this.weights[i]];
-            }
+            this.state[i] = [this.weights[i] / this.count, this.weights[i]];
         }
 
         xf.dispatch('powerInZone', this.state);
@@ -1327,6 +1337,7 @@ class VirtualState extends ReactiveModel {
         xf.sub('db:sources', val => this.onSources(val), this.signal);
         xf.sub('db:weight', val => this.onWeight(val), this.signal);
         xf.sub('watch:started', () => this.onStarted(), this.signal);
+        xf.sub('watch:resumed', () => this.onStarted(), this.signal);
     }
 
     onSources(sourcesState) {
@@ -1361,9 +1372,10 @@ class VirtualState extends ReactiveModel {
         if (hasGps && equals(dbState.sources?.speed, 'gps')) return;
 
         const nowMs = Date.now();
-        const dt = (nowMs - this.lastUpdate) / 1000;
+        const rawDt = this.lastUpdate === undefined ? 0.25 : (nowMs - this.lastUpdate) / 1000;
         this.lastUpdate = nowMs;
-        if (equals(dt, 0)) return;
+        if (!(rawDt > 0)) return;
+        const dt = Math.min(rawDt, 5);
 
         const next = this.cycling.virtualSpeedCF({
             power: dbState.power,
@@ -1373,7 +1385,7 @@ class VirtualState extends ReactiveModel {
             ascent: dbState.ascent,
             mass: this.mass,
             speed: this.speed,
-            dt: Number.isNaN(dt) ? 0.25 : dt,
+            dt,
         });
 
         this.speed = next.speed;
@@ -1410,8 +1422,10 @@ class SpeedState extends VirtualState {
         if (hasGps && equals(dbState.sources?.speed, 'gps')) return;
 
         const nowMs = Date.now();
-        const dt = (nowMs - this.lastUpdate) / 1000;
+        const rawDt = this.lastUpdate === undefined ? 0.25 : (nowMs - this.lastUpdate) / 1000;
         this.lastUpdate = nowMs;
+        if (!(rawDt > 0)) return;
+        const dt = Math.min(rawDt, 5);
 
         const next = this.cycling.trainerSpeed({
             slope: dbState.slopeTarget / 100,
@@ -1421,7 +1435,7 @@ class SpeedState extends VirtualState {
             ascent: dbState.ascent,
             speedPrev: this.speedPrev,
             mass: this.mass,
-            dt: Number.isNaN(dt) ? 0.25 : dt,
+            dt,
         });
 
         this.speedPrev = measuredSpeed;

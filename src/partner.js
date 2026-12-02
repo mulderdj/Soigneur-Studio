@@ -171,7 +171,7 @@ const partner = createPartner();
 // the time of a finished route, told once
 xf.sub('partner:result', r => {
     if(!r) return;
-    const clock = s => { const m = Math.floor(s / 60), x = Math.round(s % 60); return `${m}:${String(x).padStart(2, '0')}`; };
+    const clock = s => { const total = Math.max(0, Math.round(s)), m = Math.floor(total / 60), x = total % 60; return `${m}:${String(x).padStart(2, '0')}`; };
     const diff = r.previous === null ? '' : ` (${clock(Math.abs(r.time - r.previous))} ${r.time < r.previous ? 'faster than' : 'slower than'} your best)`;
     xf.dispatch('ui:toast', `Route done in ${clock(r.time)}${diff}`);
 });

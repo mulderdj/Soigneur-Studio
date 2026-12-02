@@ -46,3 +46,19 @@ test('on start, keys stored plain are sealed once', () => {
         assert.deepEqual(rows.map(r => openJson(r.data).apiKey), ['g-1', 'icu-1']);
     });
 });
+
+test('sealAll also seals plaintext 2FA secrets in users when table exists', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec('CREATE TABLE connections (user_id TEXT, service TEXT, data TEXT, PRIMARY KEY (user_id, service))');
+    db.exec('CREATE TABLE users (id TEXT PRIMARY KEY, totp_secret TEXT, totp_pending TEXT)');
+    db.prepare('INSERT INTO users VALUES (?, ?, ?)').run('u1', '{"secret":"S1"}', '{"secret":"P1"}');
+    assert.equal(withSecret(null, () => sealAll(db, quiet)), 0);
+    withSecret('s3cret', () => {
+        assert.equal(sealAll(db, quiet), 2);
+        assert.equal(sealAll(db, quiet), 0);
+        const row = db.prepare('SELECT totp_secret, totp_pending FROM users WHERE id = ?').get('u1');
+        assert.ok(sealed(row.totp_secret) && sealed(row.totp_pending));
+        assert.deepEqual(openJson(row.totp_secret), {secret: 'S1'});
+        assert.deepEqual(openJson(row.totp_pending), {secret: 'P1'});
+    });
+});

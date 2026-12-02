@@ -65,7 +65,7 @@ function registerTools(server, data) {
         inputSchema: {
             from: DAY.optional().describe('first day, YYYY-MM-DD'),
             to: DAY.optional().describe('last day, YYYY-MM-DD (default today)'),
-            sport: z.string().optional().describe('only this sport, e.g. cycling, running'),
+            sport: z.string().optional().describe('only this sport, e.g. cycling, run, swim, walk, hike'),
         },
         annotations: READ,
     }, run(a => data.listRides(a)));

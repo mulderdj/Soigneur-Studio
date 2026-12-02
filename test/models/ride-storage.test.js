@@ -6,6 +6,8 @@ jest.mock('../../src/storage/idb.js', () => ({
     idb: {remove: jest.fn(), put: jest.fn(), get: jest.fn(), getAll: jest.fn(async () => [])},
 }));
 
+import { xf } from '../../src/functions.js';
+import { db } from '../../src/db.js';
 import { models } from '../../src/models/models.js';
 import { idb } from '../../src/storage/idb.js';
 
@@ -59,5 +61,33 @@ describe('rides kept on this device', () => {
     test('usage counts rides and their file sizes', async () => {
         idb.getAll.mockResolvedValueOnce([{blob: {size: 1000}}, {blob: {size: 2500}}]);
         await expect(models.activity.usage()).resolves.toEqual({count: 2, bytes: 3500});
+    });
+
+    test('watch:stopped preserves session records and dispatches activity:save:fail on QuotaExceededError', async () => {
+        const quotaErr = Object.assign(new Error('QuotaExceededError'), { name: 'QuotaExceededError' });
+        idb.put.mockRejectedValueOnce(quotaErr);
+
+        const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const events = [];
+        const ac = new AbortController();
+        xf.sub('activity:save:success', () => events.push('success'), { signal: ac.signal });
+        xf.sub('activity:save:fail', () => events.push('fail'), { signal: ac.signal });
+        xf.sub('activity:add', () => events.push('add'), { signal: ac.signal });
+
+        db.records = [{ timestamp: Date.now(), power: 220, cadence: 90, speed: 8, distance: 100 }];
+        db.elapsed = 120;
+        db.activity = [];
+
+        try {
+            xf.dispatch('watch:stopped');
+            await new Promise(resolve => setTimeout(resolve, 0));
+
+            expect(events).toEqual(['fail']);
+            expect(db.records).toHaveLength(1);
+            expect(db.activity).toEqual([]);
+        } finally {
+            ac.abort();
+            errSpy.mockRestore();
+        }
     });
 });

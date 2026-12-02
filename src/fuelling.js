@@ -9,6 +9,7 @@
 //
 
 import { xf as defaultXf, clamp } from './functions.js';
+import { workoutSteps } from './training/plan.js';
 
 /** Valid reminder intervals in minutes (`0` means Off). */
 const REMINDER_INTERVALS = [0, 15, 20, 30];
@@ -189,17 +190,8 @@ function estimateFuelling(input = {}) {
  * @returns {number}
  */
 function workoutPlannedDurationSec(workout) {
-    const intervals = workout?.intervals;
-    if(!Array.isArray(intervals)) return 0;
     let total = 0;
-    for(let i = 0; i < intervals.length; i++) {
-        const steps = intervals[i]?.steps;
-        if(!Array.isArray(steps)) continue;
-        for(let s = 0; s < steps.length; s++) {
-            const dur = steps[s]?.duration;
-            if(Number.isFinite(dur) && dur > 0) total += dur;
-        }
-    }
+    for(const s of workoutSteps(workout)) total += s.duration;
     return total;
 }
 

@@ -197,3 +197,11 @@ test('comments on a ride: athlete, coach and AI write its analysis; the AI\'s no
     assert.equal((await call('GET', '/api/me/comments?from=2026-12-01&to=2026-12-01', {token: athlete.token})).json.comments.length, 4);
     assert.equal((await call('DELETE', `/api/me/comments/${note.json.comment.id}`, {token: athlete.token})).status, 200);
 });
+
+test('accepting an invite from a disabled athlete returns 404', async t => {
+    const {call, athlete, coach, other} = await start(t);
+    const inv = (await call('POST', '/api/me/shares', {token: other.token, body: {username: 'anna'}})).json.share;
+    assert.equal((await call('PATCH', `/api/users/${other.id}`, {token: athlete.token, body: {disabled: true}})).status, 200);
+    const accept = await call('POST', `/api/me/shares/${inv.id}/accept`, {token: coach.token, body: {}});
+    assert.equal(accept.status, 404);
+});

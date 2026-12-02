@@ -159,8 +159,9 @@ function createIntervalsSync({db, options = {}}) {
                 if(res.status === 429) {
                     limited++;
                     if(limited >= MAX_RATE_LIMITS) throw new SyncError('intervals.icu rate limit reached; the sync continues later.');
-                    const retry = Number(res.headers.get('retry-after'));
-                    await wait(Math.min(Number.isFinite(retry) ? retry * 1000 : 60000, maxWaitMs));
+                    const rawRetry = res.headers.get('retry-after');
+                    const retry = rawRetry !== null && rawRetry.trim() !== '' ? Number(rawRetry) : NaN;
+                    await wait(Math.min(Number.isFinite(retry) && retry > 0 ? retry * 1000 : 60000, maxWaitMs));
                     continue;
                 }
                 limited = 0;
@@ -386,7 +387,7 @@ function createIntervalsSync({db, options = {}}) {
             error = plan.error;
         } catch(e) {
             error = String(e.message ?? e).slice(0, 300);
-            if(e.revoked) q.revoke.run(userId);
+            if(e.revoked && apiKey(userId) === key) q.revoke.run(userId);
         }
         q.setStatus.run(userId, now(), error, planSkipped, error ? 0 : 1);
         return {...status(userId), error};

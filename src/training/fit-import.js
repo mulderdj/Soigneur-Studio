@@ -37,9 +37,9 @@ async function importFitFiles(files = [], {ftp = undefined, weight = undefined} 
         }
         const s = rideSummary(read.samples, {
             id: `fit-${read.start}`, start: read.start, name: baseName(file.name), workoutId: null,
-            ftp, weight, distance: read.distance,
+            ftp: read.ftp ?? ftp, weight, distance: read.distance,
         });
-        await history.saveImported({...s, source: 'fit'});
+        await history.saveImported({...s, ...(read.sport ? {sport: read.sport} : {}), source: 'fit'});
         starts.push(read.start);
         added.push(file.name);
     }

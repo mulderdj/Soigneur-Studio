@@ -23,6 +23,8 @@ const ROLES = {
     'ble:smo2':               'Moxy',
     'ble:coreTemp':           'Core temperature',
     'ble:openBikeControl':    'Bike controls',
+    'ant:controllable':       'Trainer (ANT+)',
+    'ant:hrm':                'Heart rate (ANT+)',
     'gps':                    'GPS',
 };
 
@@ -77,9 +79,11 @@ function isAuto() {
 // asks each saved role to reconnect; results arrive as 'sensor:reconnect-result'
 function reconnectAll() {
     const canBle = canReconnect();
+    const canUsb = typeof navigator !== 'undefined' && Boolean(/** @type {any} */ (navigator).usb);
     let dispatched = false;
     list().forEach(d => {
-        if(d.identifier === 'gps' || canBle) {
+        const ok = d.identifier === 'gps' || (d.identifier.startsWith('ant:') ? canUsb : canBle);
+        if(ok) {
             xf.dispatch(`ui:${d.identifier}:reconnect`, d.id);
             dispatched = true;
         }

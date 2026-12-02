@@ -647,6 +647,14 @@ function createBleSession(config) {
                     return;
                 }
                 const resolvedName = await setupGattServices(droppedDevice, server);
+                if (userDisconnected || tokenAtConnect !== connectionToken) {
+                    clearCharacteristicListeners();
+                    try { droppedDevice.gatt.disconnect?.(); } catch (_) {}
+                    recovering = false;
+                    status = Status.disconnected;
+                    bus.dispatch(`${identifier}:disconnected`);
+                    return;
+                }
                 recovering = false;
                 status = Status.connected;
                 log('connect', `Reconnected to ${resolvedName}`);

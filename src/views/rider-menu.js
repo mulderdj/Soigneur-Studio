@@ -134,6 +134,7 @@ class RiderMenu extends HTMLElement {
         this._measurement = models.measurement.restore() || models.measurement.default;
         this._metricsSaved = false;
         this._metricsSavedTimer = null;
+        this._timers = new Set();
 
         this.innerHTML = `
             <button type="button" class="rm--pill pill" aria-haspopup="dialog">
@@ -228,6 +229,18 @@ class RiderMenu extends HTMLElement {
                 this.open().then(() => this.say(text, level));
             }, 300);
         }
+    }
+
+    scheduleSyncRender(ms) {
+        const id = setTimeout(() => {
+            this._timers?.delete(id);
+            syncNow().then(() => {
+                if(this.isConnected && this.isOpen() && this.tab === 'account' && !this.$body.contains(document.activeElement)) {
+                    this.render();
+                }
+            }).catch(() => {});
+        }, ms);
+        this._timers?.add(id);
     }
 
     // --- pill ---
@@ -629,6 +642,7 @@ class RiderMenu extends HTMLElement {
                 ${!linked.strava && !linked.intervals ? '<p class="rm--note">Connect Strava or intervals.icu under Account to send rides there automatically.</p>' : ''}`;
             if(pending) this.ridesTimer = setTimeout(() => { if(this.tab === 'rides' && this.$dialog.open) this.render_rides(); }, 3000);
         } catch(e) {
+            if(this.tab !== 'rides' || !this.$dialog.open) return;
             this.$body.innerHTML = `<p class="rm--empty">${esc(e.message)}</p>`;
         }
     }
@@ -774,12 +788,12 @@ class RiderMenu extends HTMLElement {
             case 'sync-garmin':
                 await api.post('/me/garmin/sync', {});
                 this.say('Garmin sync started. New health data and activities show up on the Training page in a minute.');
-                setTimeout(() => syncNow().then(() => this.render()).catch(() => {}), 30 * 1000);
+                this.scheduleSyncRender(30 * 1000);
                 break;
             case 'sync-intervals':
                 await api.post('/me/intervals/sync', {});
                 this.say('intervals.icu sync started. New rides and workouts show up on the Training page in a minute.');
-                setTimeout(() => syncNow().then(() => this.render()).catch(() => {}), 30 * 1000);
+                this.scheduleSyncRender(30 * 1000);
                 break;
             case 'signout': {
                 const r = riders.current();
@@ -1017,7 +1031,7 @@ class RiderMenu extends HTMLElement {
                 await api.put('/me/connections/garmin', {apiKey: data.apiKey, ...(data.expiresOn ? {expiresOn: data.expiresOn} : {})});
                 this.say('Garmin connected. Your health data and activities are on their way; the first sync takes a few minutes.');
                 this.renderConnections();
-                setTimeout(() => syncNow().then(() => this.render()).catch(() => {}), 60 * 1000);
+                this.scheduleSyncRender(60 * 1000);
                 break;
             case 'intervals-key':
                 await api.put('/me/connections/intervals', {apiKey: data.apiKey});
@@ -1055,6 +1069,8 @@ class RiderMenu extends HTMLElement {
         this.abort?.abort();
         clearTimeout(this.ridesTimer);
         clearTimeout(this._metricsSavedTimer);
+        for(const id of this._timers ?? []) clearTimeout(id);
+        this._timers?.clear();
     }
 }
 

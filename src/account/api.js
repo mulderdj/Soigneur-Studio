@@ -49,6 +49,7 @@ function setServerOrigin(text) {
 }
 
 const PROBE_TIMEOUT_MS = 8000;   // a server that does not answer is "offline", not a hang
+const REQUEST_TIMEOUT_MS = 15000;
 
 let availability; // Promise<{available, needsSetup, signup}> or {available: false, offline: true}
 
@@ -57,11 +58,13 @@ function probe(force = false) {
     if(availability && !force) return availability;
     availability = (async () => {
         if(navigator.onLine === false) return {available: false, offline: true};
+        const ac = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = setTimeout(() => ac?.abort(), PROBE_TIMEOUT_MS);
         try {
-            const res = await Promise.race([
-                fetch(`${serverOrigin()}/api/setup`, {headers: {Accept: 'application/json'}}),
-                new Promise((_, fail) => setTimeout(() => fail(new Error('timeout')), PROBE_TIMEOUT_MS)),
-            ]);
+            const res = await fetch(`${serverOrigin()}/api/setup`, {
+                headers: {Accept: 'application/json'},
+                ...(ac ? {signal: ac.signal} : {}),
+            });
             const isJson = String(res.headers.get('content-type')).includes('json');
             if(!res.ok && res.status === 502 && isJson) {
                 // the desktop app's own answer: the server's certificate isn't trusted yet, or no answer
@@ -76,10 +79,12 @@ function probe(force = false) {
             return {available: true, needsSetup: !!s.needsSetup, signup: !!s.signup, setupCode: !!s.setupCode};
         } catch(e) {
             return {available: false, offline: true};   // no answer at all: not reachable now, not "no server"
+        } finally {
+            clearTimeout(timer);
         }
     })();
-    // an unreachable server is asked again next time
-    availability.then(s => { if(s.offline) availability = null; });
+    // an unreachable or untrusted server is asked again next time
+    availability.then(s => { if(s.offline || s.untrusted) availability = null; });
     return availability;
 }
 
@@ -90,11 +95,13 @@ function tokenOf(rider = riders.current()) {
 /**
  * @param {string} method
  * @param {string} path
- * @param {{body?: any, token?: string, raw?: boolean, athlete?: string}} [opts]
+ * @param {{body?: any, token?: string, raw?: boolean, athlete?: string, timeoutMs?: number}} [opts]
  *   athlete: act on this athlete's training under a share (sharing)
  */
-async function request(method, path, {body, token = tokenOf(), raw = false, athlete} = {}) {
+async function request(method, path, {body, token = tokenOf(), raw = false, athlete, timeoutMs = REQUEST_TIMEOUT_MS} = {}) {
     let res;
+    const ac = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = timeoutMs > 0 ? setTimeout(() => ac?.abort(), timeoutMs) : null;
     try {
         res = await fetch(`${serverOrigin()}/api${path}`, {
             method,
@@ -105,9 +112,12 @@ async function request(method, path, {body, token = tokenOf(), raw = false, athl
                 ...(athlete ? {'X-Soigneur-Athlete': athlete} : {}),
             },
             body: body !== undefined ? JSON.stringify(body) : undefined,
+            ...(ac ? {signal: ac.signal} : {}),
         });
     } catch(e) {
         throw new ApiError(0, 'The account server cannot be reached.');
+    } finally {
+        if(timer !== null) clearTimeout(timer);
     }
     if(raw && res.ok) return res;
     let data = null;

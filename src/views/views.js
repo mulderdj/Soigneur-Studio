@@ -45,12 +45,17 @@ ReadinessNote.source = readinessSource;
 // the Feed, Plan and Progress pages share one module (<training-page view=…>)
 const TRAINING_PAGES = new Set(['training', 'plan', 'progress']);
 let trainingLoaded = null;
+let wantedTrainingPage = null;
 function loadTraining(page) {
+    wantedTrainingPage = page;
     if(!trainingLoaded) {
         trainingLoaded = import('./training/training-page.js').then(() => {
             for(const el of /** @type {any[]} */ ([...document.querySelectorAll('training-page')])) {
-                if(el.pageName === page) { el.current = page; el.onShow?.(); }
+                if(el.pageName === wantedTrainingPage) { el.current = wantedTrainingPage; el.onShow?.(); }
             }
+        }).catch(e => {
+            trainingLoaded = null;
+            console.warn(':views :training', e);
         });
     }
     return trainingLoaded;
@@ -74,6 +79,9 @@ function loadAnalysis() {
             } else {
                 el?.fromHash?.();
             }
+        }).catch(e => {
+            analysisLoaded = null;
+            console.warn(':views :analysis', e);
         });
     }
     return analysisLoaded;

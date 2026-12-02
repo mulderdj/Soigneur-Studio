@@ -282,7 +282,7 @@ class ANTDeviceRequest extends HTMLElement {
         xf.dispatch('ant:search:pair', this.selected);
     }
     deviceItemTemplate(args = { deviceNumber: '--', deviceType: '--'}) {
-        return `<div class="device-request--item" id="${args.deviceNumber}">
+        return `<div class="device-request--item" id="${args.deviceNumber}" data-device-number="${args.deviceNumber}">
         <div class="device-request--item--protocol">ANT+</div>
         <div class="device-request--item--number">${args.deviceNumber}</div>
         <div class="device-request--item--type">${args.deviceType}</div>
@@ -296,8 +296,9 @@ class ANTDeviceRequest extends HTMLElement {
         this.$list.insertAdjacentHTML('beforeend', item);
     }
     remove(device) {
-        const item = this.$list.querySelector(`#${device.deviceNumber}`);
-        this.$list.removeChild(item);
+        this.devices?.delete(device?.deviceNumber);
+        const item = this.$list.querySelector(`[data-device-number="${device?.deviceNumber}"]`);
+        item?.remove();
     }
     clear() {
         this.$list.innerHTML = '';

@@ -291,15 +291,28 @@ function calcTotalElapsedTime(recordItems, laps, events) {
  */
 function calcLapTimerTime(lapStartMs, lapEndMs, events) {
     const elapsed = elapsedSeconds(lapStartMs, lapEndMs);
+    const timerEvents = (events ?? [])
+        .map(ev => ({ ev, ms: toUnixMs(ev?.timestamp) }))
+        .filter(item => item.ms !== undefined && (isStopEvent(item.ev) || isStartEvent(item.ev)))
+        .sort((a, b) => /** @type {number} */ (a.ms) - /** @type {number} */ (b.ms));
+
     let paused = 0;
-    for(let i = 0; i < events.length; i++) {
-        const ev = events[i];
-        const evMs = toUnixMs(ev?.timestamp);
-        if(evMs !== undefined && evMs >= lapStartMs && evMs <= lapEndMs && isStopEvent(ev)) {
-            const nextMs = toUnixMs(events[i + 1]?.timestamp) ?? lapEndMs;
-            const clampedEnd = Math.min(nextMs, lapEndMs);
-            paused += elapsedSeconds(evMs, clampedEnd);
+    /** @type {number | null} */
+    let stopMs = null;
+    for(const { ev, ms } of timerEvents) {
+        const t = /** @type {number} */ (ms);
+        if(isStopEvent(ev)) {
+            if(stopMs === null) stopMs = t;
+        } else if(isStartEvent(ev) && stopMs !== null) {
+            const a = Math.max(lapStartMs, stopMs);
+            const b = Math.min(lapEndMs, t);
+            if(b > a) paused += elapsedSeconds(a, b);
+            stopMs = null;
         }
+    }
+    if(stopMs !== null && stopMs < lapEndMs) {
+        const a = Math.max(lapStartMs, stopMs);
+        if(lapEndMs > a) paused += elapsedSeconds(a, lapEndMs);
     }
     return elapsed - Math.max(0, Math.min(paused, elapsed));
 }

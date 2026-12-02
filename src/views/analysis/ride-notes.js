@@ -55,15 +55,19 @@ class RideNotes extends HTMLElement {
     }
 
     async load() {
+        const token = (this._loadToken = Symbol());
         const {rideId, day} = this._data ?? {};
         this.list = [];
+        this.error = null;
         this.render(true);
         try {
             // the ride's thread, then the day's general comments
             const all = await this.commenter.list();
+            if(this._loadToken !== token || this._data?.rideId !== rideId) return;
             this.list = all.filter(c => c.rideId === rideId || (!c.rideId && c.day === day))
                 .sort((a, b) => a.createdAt - b.createdAt);
         } catch(e) {
+            if(this._loadToken !== token || this._data?.rideId !== rideId) return;
             this.error = e?.message ?? 'The notes could not be read.';
         }
         this.render();

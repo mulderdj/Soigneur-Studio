@@ -62,7 +62,9 @@ class TrainingLayout {
             const b = e.target.closest('[data-tl-add]');
             if(b) this.add(b.dataset.tlAdd);
         });
-        xf.sub('layouts:changed', () => { if(!this.editing) this.apply(); });
+        this.abort = new AbortController();
+        const sig = {signal: this.abort.signal};
+        xf.sub('layouts:changed', () => { if(!this.editing) this.apply(); }, sig);
         window.addEventListener('resize', () => {
             const cls = screenClass(currentLayout());
             if(cls !== this.cls) {
@@ -71,12 +73,18 @@ class TrainingLayout {
                 return;
             }
             this.syncCols();
-        });
+        }, sig);
         if(typeof ResizeObserver === 'function') {
             this.ro = new ResizeObserver(() => this.syncCols());
             this.ro.observe(this.$grid);
         }
         this.apply();
+    }
+
+    destroy() {
+        this.abort?.abort();
+        this.ro?.disconnect();
+        this.editor?.stop();
     }
 
     layout() { return this.editing ? this.draft : layouts.get(); }
@@ -148,7 +156,8 @@ class TrainingLayout {
     setVisible(list) {
         const on = new Set(list.map(c => c.id));
         const hidden = this.all().filter(c => !on.has(c.id)).map(c => ({...c, hidden: true}));
-        this.draft.training[this.cls].cards = [...list.map(c => ({...c, hidden: false})), ...hidden];
+        const other = this.draft.training[this.cls].cards.filter(c => !(c.id in this.cards));
+        this.draft.training[this.cls].cards = [...other, ...list.map(c => ({...c, hidden: false})), ...hidden];
         this.apply();
         this.editor?.refresh();
     }

@@ -16,17 +16,31 @@ const SLOPE_ONLY_POWER = 0.65; // relative power assumed for steps without a pow
 
 const WATTS_FROM = 10; // like models.ftp.toAbsolute: 10 and up is watts, below is relative to FTP
 
+function workoutSteps(workout) {
+    const out = [];
+    for(const iv of workout?.intervals ?? []) {
+        if(Array.isArray(iv?.steps) && iv.steps.length > 0) {
+            const fallbackDur = Number.isFinite(iv.duration) && iv.duration > 0 ? iv.duration / iv.steps.length : 0;
+            for(const s of iv.steps) {
+                const duration = Number.isFinite(s?.duration) && s.duration > 0 ? s.duration : fallbackDur;
+                const power = Number.isFinite(s?.power) ? s.power : (Number.isFinite(iv?.power) ? iv.power : undefined);
+                if(duration > 0) out.push({duration, power});
+            }
+        } else if(Number.isFinite(iv?.duration) && iv.duration > 0) {
+            out.push({duration: iv.duration, power: Number.isFinite(iv?.power) ? iv.power : undefined});
+        }
+    }
+    return out;
+}
+
 // TSS = Σ duration × IF² / 3600 × 100. Most workouts store power relative
 // to FTP; .erg files without an FTP header store watts, which need the FTP.
 function plannedTss(workout, ftp = 250) {
     let tss = 0;
-    for(const interval of workout?.intervals ?? []) {
-        for(const s of interval.steps ?? []) {
-            const duration = Number.isFinite(s.duration) ? s.duration : (interval.duration ?? 0);
-            let p = Number.isFinite(s.power) ? s.power : SLOPE_ONLY_POWER;
-            if(p >= WATTS_FROM) p = ftp > 0 ? p / ftp : 0;
-            tss += duration * p * p / 36;
-        }
+    for(const s of workoutSteps(workout)) {
+        let p = Number.isFinite(s.power) ? s.power : SLOPE_ONLY_POWER;
+        if(p >= WATTS_FROM) p = ftp > 0 ? p / ftp : 0;
+        tss += s.duration * p * p / 36;
     }
     return tss;
 }
@@ -49,4 +63,4 @@ function autoSelectWorkout({entries, today, watchStatus, handPickedDay}) {
     return entry?.workout ?? null;
 }
 
-export { plannedTss, planStatus, matchRide, autoSelectWorkout, isGoalEvent, SLOPE_ONLY_POWER };
+export { workoutSteps, plannedTss, planStatus, matchRide, autoSelectWorkout, isGoalEvent, SLOPE_ONLY_POWER };

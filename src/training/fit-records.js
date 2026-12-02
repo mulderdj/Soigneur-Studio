@@ -64,25 +64,43 @@ function ftpOf(decoded) {
  * @param {ArrayBuffer | ArrayBufferView} view
  */
 function fitToSamples(view) {
-    let records;
+    let decoded;
     try {
-        records = decodeFit(view);
+        decoded = decodeFit(view) ?? [];
     } catch {
-        records = [];
+        decoded = [];
     }
-    const data = (records ?? []).filter(r => r?.type === 'data' && r?.name === 'record' && r.fields);
-    if(data.length === 0) return {start: null, distance: null, ftp: ftpOf(records), samples: []};
+    const data = decoded.filter(r => r?.type === 'data' && r.fields);
+    const of = name => data.filter(r => r.name === name).map(r => r.fields);
+    const rawSport = of('session')[0]?.sport ?? of('sport')[0]?.sport ?? null;
+    const sport = typeof rawSport === 'string' ? (rawSport === 'running' ? 'run' : rawSport) : null;
+    const ftp = ftpOf(decoded);
 
-    const samples = data.map(r => ({
-        power:     valid(r.fields.power, 4000) ?? 0,
-        heartRate: valid(r.fields.heart_rate, 255) ?? 0,
-        cadence:   readCadence(r.fields) ?? 0,
-        speed:     valid(r.fields.speed, 100) ?? valid(r.fields.enhanced_speed, 100),
-        distance:  valid(r.fields.distance, 1e7),
-    }));
-    const lastDistance = [...samples].reverse().find(s => s.distance !== null)?.distance ?? null;
+    const out = samplesFromRecords(of('record'), [], of('event'));
+    if(out.samples.length === 0) return {start: null, distance: null, ftp, ...(sport ? {sport} : {}), samples: []};
 
-    return {start: toMs(data[0].fields.timestamp), distance: lastDistance, ftp: ftpOf(records), samples};
+    const paused = new Uint8Array(out.samples.length);
+    for(const p of out.pauses) {
+        const a = Math.max(0, p.start), b = Math.min(out.samples.length, p.end);
+        for(let t = a; t < b; t++) paused[t] = 1;
+    }
+
+    const samples = [];
+    let lastDistance = null;
+    for(let t = 0; t < out.samples.length; t++) {
+        if(paused[t]) continue;
+        const s = out.samples[t];
+        if(s.distance !== null) lastDistance = s.distance;
+        samples.push({
+            power:     s.power ?? 0,
+            heartRate: s.heartRate ?? 0,
+            cadence:   s.cadence ?? 0,
+            speed:     s.speed,
+            distance:  s.distance,
+        });
+    }
+
+    return {start: out.start, distance: lastDistance, ftp, ...(sport ? {sport} : {}), samples};
 }
 
 // --- ride analysis ---------------------------------------------------------

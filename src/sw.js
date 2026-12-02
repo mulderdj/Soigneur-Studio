@@ -101,7 +101,11 @@ self.addEventListener('fetch', e => {
     if(url.origin !== self.location.origin) return;
     if(url.pathname.startsWith('/api/') || url.pathname === '/soigneur-root.crt') return;
 
-    if(request.mode === 'navigate') { e.respondWith(page(request, '/', keep)); return; }
+    if(request.mode === 'navigate') {
+        const navKey = (url.pathname === '/' || url.pathname === '/index.html') ? '/' : url.pathname;
+        e.respondWith(page(request, navKey, keep));
+        return;
+    }
     if(url.pathname === '/manifest.webmanifest') { e.respondWith(page(request, '/manifest.webmanifest', keep)); return; }
     e.respondWith(cacheFirst(request, CACHE, keep));
 });

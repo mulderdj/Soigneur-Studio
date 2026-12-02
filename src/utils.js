@@ -69,14 +69,6 @@ function isoDate(date = new Date(), local = true) {
     return `${year}-${month}-${day}`;
 }
 
-function isoDateToWeekDay(isoDateString = isoDate()) {
-    const date = new Date(isoDateString);
-    return {
-        day: date.getDate(),
-        weekDay: date.toLocaleString('en-US', { weekday: 'short' }),
-    };
-}
-
 function getStartEndOfWeek(fromDate = new Date(), iso = false) {
     const base = new Date(fromDate);
     const weekday = base.getDay();
@@ -169,17 +161,6 @@ function lt(a, b) { return a < b; }
 
 function inRange(min, max, value, lowerCmp = gte, upperCmp = lte) {
     return lowerCmp(value, min) && upperCmp(value, max);
-}
-
-function divisors(n) {
-    const result = [1];
-    const limit = n / 2;
-    for (let d = 2; d < limit; d++) {
-        if (n % d === 0) {
-            result.push(d);
-        }
-    }
-    return result;
 }
 
 function translate(value, inMin, inMax, outMin, outMax) {
@@ -302,7 +283,6 @@ export {
     formatTime,
     dateToDashString,
     isoDate,
-    isoDateToWeekDay,
     getStartEndOfWeek,
     isToday,
     format,
@@ -320,7 +300,6 @@ export {
     gt,
     lt,
     inRange,
-    divisors,
     translate,
     hexColorToArray,
     arrayToHexColor,

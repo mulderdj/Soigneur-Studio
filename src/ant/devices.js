@@ -88,6 +88,7 @@ function createAntDevices(options = {}) {
         try {
             return await stickOpening;
         } catch(err) {
+            try { await stick?.close?.(); } catch(_) {}
             stick = null;
             stickReady = false;
             throw err;
@@ -218,7 +219,7 @@ function createAntDevices(options = {}) {
     }
 
     function sendPowerTarget(watts) {
-        if(!feSensor || !feConnected || mode !== ControlMode.erg) return;
+        if(!feSensor || !feConnected || mode !== ControlMode.erg || !isSource('control', 'ant:controllable')) return;
         const adjusted = watts > 0 ? Math.max(0, Math.round(watts + powerMatchOffset)) : 0;
         feSensor.setTargetPower?.(adjusted);
     }
@@ -244,22 +245,25 @@ function createAntDevices(options = {}) {
         bus.dispatch('sensor:reconnect-result', { identifier: 'ant:controllable', ok });
     }, signal);
 
-    bus.sub('db:mode', m => { mode = m; }, signal);
+    bus.sub('db:mode', m => {
+        mode = m;
+        if(mode !== ControlMode.erg) powerMatchOffset = 0;
+    }, signal);
     bus.sub('db:powerTarget', w => {
         lastPowerTarget = w;
         sendPowerTarget(w);
     }, signal);
     bus.sub('power-match:offset', payload => {
-        powerMatchOffset = Number.isFinite(payload?.offset) ? payload.offset : 0;
+        powerMatchOffset = payload?.active && Number.isFinite(payload?.offset) ? payload.offset : 0;
         if(lastPowerTarget > 0) sendPowerTarget(lastPowerTarget);
     }, signal);
     bus.sub('db:resistanceTarget', r => {
-        if(feSensor && feConnected && mode === ControlMode.resistance) {
+        if(feSensor && feConnected && mode === ControlMode.resistance && isSource('control', 'ant:controllable')) {
             feSensor.setBasicResistance?.(r);
         }
     }, signal);
     bus.sub('db:slopeTarget', grade => {
-        if(feSensor && feConnected && mode === ControlMode.sim) {
+        if(feSensor && feConnected && mode === ControlMode.sim && isSource('control', 'ant:controllable')) {
             feSensor.setTrackResistance?.(grade);
         }
     }, signal);

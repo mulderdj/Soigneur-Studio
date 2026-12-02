@@ -7,6 +7,7 @@ import { fileHandler } from '../file.js';
 import { uuid } from '../storage/uuid.js';
 import { intervalsToGraph } from './workout-graph.js';
 import { plannedTss } from '../training/plan.js';
+import { showToast } from './toast.js';
 
 function stringToSeconds(str) {
     const values = str.split(':').map(Number);
@@ -303,6 +304,7 @@ function Editor() {
     const rows = [];
 
     let workout = {
+        id: uuid(),
         meta: {
             name: 'New Workout',
             author: 'Soigneur Studio',
@@ -383,7 +385,7 @@ function Editor() {
         const built = buildWorkout();
         workout.meta = built.meta;
         workout.intervals = built.intervals;
-        console.log(workout);
+        return workout;
     }
     function format(args = {}) {
         return toZwo(workout);
@@ -615,6 +617,8 @@ class WorkoutEditor extends HTMLElement {
     disconnectedCallback() {
         this.resizeObserver?.disconnect();
         this.abortController.abort();
+        for(const rowView of this.rows.values()) rowView.disconnect();
+        this.rows.clear();
     }
     setTimeRefs() {
         this.$durationInputs = this.$body.querySelectorAll('.editor--td.duration');
@@ -689,9 +693,11 @@ class WorkoutEditor extends HTMLElement {
         if(this.rows.size > 0) {
             this.editor.remove();
             const $row = this.$body.lastChild;
-            const rowView = this.rows.get(this.rows.size-1);
-            rowView.disconnect();
-            $row.remove();
+            const lastKey = this.rows.size - 1;
+            const rowView = this.rows.get(lastKey);
+            rowView?.disconnect();
+            this.rows.delete(lastKey);
+            $row?.remove();
 
             this.setTimeRefs();
             this.setTime();
@@ -716,7 +722,9 @@ class WorkoutEditor extends HTMLElement {
         this.validate(this.download.bind(this));
     }
     save() {
-        this.editor.save();
+        const saved = this.editor.save();
+        xf.dispatch('ui:workout:save', saved);
+        showToast({text: 'Workout saved'});
     }
     download() {
         this.editor.save();

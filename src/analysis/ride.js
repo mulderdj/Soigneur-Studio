@@ -10,7 +10,7 @@
 
 import { SessionStats, ZONES, BEST_WINDOWS } from '../analytics.js';
 import { decouplingOf, DECOUPLING_MIN, DECOUPLING_SKIP, STEADY_VI, DURABILITY_KJ } from '../training/summary.js';
-import { pickIntervals } from './intervals.js';
+import { pickIntervals, pausedIn } from './intervals.js';
 import { classifyLaps, groupSets } from './run-intervals.js';
 import { detectClimbs } from './climbs.js';
 
@@ -81,7 +81,7 @@ function intervalStats(samples, iv, ftp, target = null) {
         np: long && hasPower ? round(npOf(powers)) : null,
         pctFtp: hasPower && ftp > 0 ? round(avgPower / ftp * 100, 1) : null,
         avgHr: round(mean(hrs)),
-        maxHr: hrs.length ? Math.max(...hrs) : null,
+        maxHr: hrs.length ? hrs.reduce((m, x) => (x > m ? x : m), hrs[0]) : null,
         avgCadence: round(mean(cads)),
         avgTarget: round(mean(pairs.map(([, t]) => t))),
         onTarget: round(onTarget, 3),
@@ -166,10 +166,11 @@ function analyseRide({samples = [], pauses = [], laps = [], workout = null, ftp 
     const reps = picked.source === 'workout' ? plannedVsActual(picked.intervals, samples) : [];
     // climbs, analysed like intervals, plus how fast they went up (VAM, m/h)
     const climbs = detectClimbs(samples).map(cl => {
-        const stats = intervalStats(samples, cl, ftp);
+        const paused = pausedIn(cl.start, cl.end, pauses);
+        const stats = intervalStats(samples, paused ? {...cl, paused} : cl, ftp);
         const hours = stats?.duration > 0 ? stats.duration / 3600 : null;
         return {
-            ...cl, stats,
+            ...cl, ...(paused ? {paused} : {}), stats,
             vam: hours ? Math.round(cl.gain / hours) : null,
             wkg: num(stats?.avgPower) && weight > 0 ? round(stats.avgPower / weight, 2) : null,
         };

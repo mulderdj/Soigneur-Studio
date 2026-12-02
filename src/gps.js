@@ -79,6 +79,7 @@ function geolocationErrorMessage(err) {
 function createGpsDevice(opts = {}) {
     const bus = opts.xf ?? defaultXf;
     const stateDb = opts.db ?? defaultDb;
+    const injectedDb = 'db' in opts && opts.db !== defaultDb;
     const stateModels = opts.models ?? defaultModels;
     const toast = opts.showToast ?? defaultShowToast;
     const watchOptions = opts.watchOptions ?? DEFAULT_WATCH_OPTIONS;
@@ -157,7 +158,8 @@ function createGpsDevice(opts = {}) {
         bus.dispatch('gps:accuracy', '--');
 
         if(stateModels?.sources?.isSource?.('speed', 'gps')) {
-            stateDb.speed = 0;
+            bus.dispatch('speed', 0);
+            if(injectedDb) stateDb.speed = 0;
         }
     }
 
@@ -196,17 +198,23 @@ function createGpsDevice(opts = {}) {
         bus.dispatch('gps:coords', `${lat.toFixed(5)}, ${lon.toFixed(5)}`);
 
         // Update live position in db (degrees; FIT encoder converts to semicircles)
-        stateDb.position_lat = lat;
-        stateDb.position_long = lon;
+        bus.dispatch('gps:position', {lat, lon});
+        if(injectedDb) {
+            stateDb.position_lat = lat;
+            stateDb.position_long = lon;
+        }
 
         // Update altitude and track ascent when recording
         if(altitude !== null) {
-            stateDb.altitude = altitude;
+            bus.dispatch('altitude', altitude);
+            if(injectedDb) stateDb.altitude = altitude;
             if(stateDb.watchStatus === 'started') {
                 if(lastAlt === null) {
                     lastAlt = altitude;
                 } else if(altitude - lastAlt >= MIN_ASCENT_STEP_M) {
-                    stateDb.ascent = (stateDb.ascent || 0) + (altitude - lastAlt);
+                    const nextAscent = (stateDb.ascent || 0) + (altitude - lastAlt);
+                    bus.dispatch('ascent', nextAscent);
+                    if(injectedDb) stateDb.ascent = nextAscent;
                     lastAlt = altitude;
                 } else if(altitude < lastAlt) {
                     lastAlt = altitude;
@@ -246,7 +254,8 @@ function createGpsDevice(opts = {}) {
         if(isGpsSpeedActive()) {
             if(speed !== null) {
                 bus.dispatch('gps:speed', speed);
-                stateDb.speed = speed;
+                bus.dispatch('speed', speed);
+                if(injectedDb) stateDb.speed = speed;
             }
 
             if(stateDb.watchStatus === 'started') {
@@ -254,7 +263,9 @@ function createGpsDevice(opts = {}) {
                     if(lastFix === null || dt > MAX_DELTA_TIME_S) {
                         lastFix = {lat, lon, timestamp};
                     } else if(deltaM >= minDistanceM) {
-                        stateDb.distance = (stateDb.distance || 0) + deltaM;
+                        const nextDistance = (stateDb.distance || 0) + deltaM;
+                        bus.dispatch('distance', nextDistance);
+                        if(injectedDb) stateDb.distance = nextDistance;
                         lastFix = {lat, lon, timestamp};
                     }
                 }
@@ -268,6 +279,11 @@ function createGpsDevice(opts = {}) {
 
     /** @param {GeolocationPositionError|any} err */
     function onError(err) {
+        const fatal = err?.code === 1 || watchId === null;
+        if(!fatal) {
+            bus.dispatch('gps:accuracy', '--');
+            return;
+        }
         const geo = getGeolocation();
         if(watchId !== null && geo && typeof geo.clearWatch === 'function') {
             try { geo.clearWatch(watchId); } catch(_) {}

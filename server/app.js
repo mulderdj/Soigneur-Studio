@@ -572,15 +572,36 @@ function createApp(options = {}) {
         return q.userCount.get().n === 0;
     }
 
-    async function createUser({username, password, displayName, role}) {
+    function inImmediateTx(fn) {
+        db.exec('BEGIN IMMEDIATE');
+        try {
+            const out = fn();
+            db.exec('COMMIT');
+            return out;
+        } catch(e) {
+            try { db.exec('ROLLBACK'); } catch(_) {}
+            throw e;
+        }
+    }
+
+    async function createUser({username, password, displayName, role, check}) {
         const name = validUsername(username);
         validPassword(password, name);
-        if(q.userByName.get(name)) fail(409, 'That username is taken.');
-        const t = now();
-        const id = newId();
+        const display = validDisplayName(displayName, name);
         const hash = await hashPasswordAsync(password);
-        q.insertUser.run(id, name, validDisplayName(displayName, name), hash, roleOf(role), t, t);
-        return q.userById.get(id);
+        return inImmediateTx(() => {
+            const resolvedRole = check ? check() : role;
+            if(q.userByName.get(name)) fail(409, 'That username is taken.');
+            const t = now();
+            const id = newId();
+            try {
+                q.insertUser.run(id, name, display, hash, roleOf(resolvedRole), t, t);
+            } catch(e) {
+                if(/UNIQUE/i.test(String(e?.message))) fail(409, 'That username is taken.');
+                throw e;
+            }
+            return q.userById.get(id);
+        });
     }
 
     function issueSession(user, req) {
@@ -758,7 +779,14 @@ function createApp(options = {}) {
                 fail(403, 'Enter the setup code from the server\'s .env (SETUP_CODE).', 'setup-code');
             }
         }
-        const user = await createUser({...body, role: first ? 'admin' : 'rider'});
+        const user = await createUser({
+            ...body,
+            check: () => {
+                const isFirst = setupNeeded();
+                if(!isFirst && !allowSignup) fail(403, 'Sign-up is closed. Ask an admin to create your account.');
+                return isFirst ? 'admin' : 'rider';
+            },
+        });
         return {status: 201, body: {token: issueSession(user, req), user: me(user)}};
     });
 
@@ -771,18 +799,23 @@ function createApp(options = {}) {
             noteLoginFail(req, body.username);
             fail(401, 'Wrong username or password.');
         }
-        if(user.disabled) fail(403, 'This account is disabled.');
-        if(user.totp_secret) {
-            const code = String(body.code ?? '').trim();
-            if(!code) fail(401, 'Enter the 6-digit code from your authenticator app, or a backup code.', 'two-factor');
-            if(!secondFactor(user, code)) {
-                noteLoginFail(req, body.username);
-                fail(401, 'That code is wrong or was already used.', 'two-factor');
+        const authCheck = inImmediateTx(() => {
+            const current = q.userById.get(user.id);
+            if(!current || current.disabled) return {status: 403, message: 'This account is disabled.'};
+            if(current.totp_secret) {
+                const code = String(body.code ?? '').trim();
+                if(!code) return {status: 401, message: 'Enter the 6-digit code from your authenticator app, or a backup code.', reason: 'two-factor'};
+                if(!secondFactor(current, code)) return {status: 401, message: 'That code is wrong or was already used.', reason: 'two-factor', failed: true};
             }
+            return {ok: true, user: current};
+        });
+        if(!authCheck.ok) {
+            if(authCheck.failed) noteLoginFail(req, body.username);
+            fail(authCheck.status, authCheck.message, authCheck.reason);
         }
         q.failDelete.run(`user:${clientKey(req, body.username)}`);
         q.purgeSessions.run(now());
-        return {token: issueSession(user, req), user: me(user)};
+        return {token: issueSession(authCheck.user, req), user: me(authCheck.user)};
     });
 
     route('POST', '/api/auth/logout', ({auth}) => {
@@ -901,6 +934,8 @@ function createApp(options = {}) {
         if(auth.access) fail(403, 'AI access can\'t accept shares.');
         const s = q.shareById.get(validId(params.id));
         if(!s || s.coach_id !== auth.user.id) fail(404, 'Not found.');
+        const athlete = q.userById.get(s.athlete_id);
+        if(!athlete || athlete.disabled) fail(404, 'Not found.');
         q.acceptShare.run(now(), s.id);
         return {share: publicShare(q.sharesReceived.all(auth.user.id).find(x => x.id === s.id), 'athlete')};
     }, {auth: true});
@@ -1139,7 +1174,7 @@ function createApp(options = {}) {
     route('POST', '/api/me/plan/batch', ({auth, body}) => {
         const remove = Array.isArray(body.remove) ? body.remove : [];
         const put = Array.isArray(body.put) ? body.put : [];
-        if(remove.length + put.length > 200) fail(400, 'Batch too large.');
+        if(remove.length + put.length > 400) fail(400, 'Batch too large.');
         for(const id of remove) validId(id);
         for(const item of put) {
             validId(item?.id);
@@ -1250,10 +1285,11 @@ function createApp(options = {}) {
         const stored = db.prepare('SELECT COALESCE(SUM(length(fit)), 0) AS b FROM activities WHERE user_id = ?').get(auth.user.id).b;
         if(stored + fit.length > quota.rideBytes) fail(413, 'This account has reached its storage limit for rides on this server.', 'quota');
         const summary = typeof body.summary === 'object' && body.summary !== null ? body.summary : {};
+        const rawDur = Number(summary.duration);
         const keep = {
             name: String(summary.name ?? 'Ride').slice(0, 200),
             timestamp: Number.isFinite(Number(summary.timestamp)) ? Number(summary.timestamp) : now(),
-            duration: Number(summary.duration) || 0,
+            duration: Number.isFinite(rawDur) ? Math.min(7 * 86400, Math.max(0, Math.round(rawDur))) : 0,
             stats: typeof summary.stats === 'object' && summary.stats !== null && !Array.isArray(summary.stats) ? summary.stats : undefined,
             ...(typeof summary.workoutId === 'string' ? {workoutId: summary.workoutId.slice(0, 128)} : {}),
             ...(typeof summary.training === 'object' && summary.training !== null && !Array.isArray(summary.training) ? {training: summary.training} : {}),

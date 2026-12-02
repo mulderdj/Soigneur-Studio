@@ -84,6 +84,12 @@ describe('IDB', () => {
 
         expect(resGetAll).toEqual([]);
     });
+
+    test('write errors reject instead of resolving to []', async () => {
+        await idb.add('numbers', { id: 'dup-key', one: 1 });
+        await expect(idb.add('numbers', { id: 'dup-key', one: 2 })).rejects.toThrow();
+        await idb.clear('numbers');
+    });
 });
 
 

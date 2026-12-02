@@ -60,8 +60,13 @@ function openJson(text) {
 function sealAll(db, log = console) {
     const rows = db.prepare('SELECT user_id, service, data FROM connections').all();
     const plain = rows.filter(r => !sealed(r.data));
+    const hasUsers = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'").get();
+    const totpRows = hasUsers
+        ? db.prepare('SELECT id, totp_secret, totp_pending FROM users WHERE totp_secret IS NOT NULL OR totp_pending IS NOT NULL').all()
+        : [];
+    const plainTotp = totpRows.reduce((n, r) => n + (r.totp_secret && !sealed(r.totp_secret) ? 1 : 0) + (r.totp_pending && !sealed(r.totp_pending) ? 1 : 0), 0);
     if(!key()) {
-        if(rows.length) log.warn(`SOIGNEUR_SECRET is not set: ${rows.length} service key(s) are stored unencrypted.`);
+        if(rows.length || plainTotp) log.warn(`SOIGNEUR_SECRET is not set: ${rows.length} service key(s) and ${plainTotp} 2FA secret(s) are stored unencrypted.`);
         return 0;
     }
     const update = db.prepare('UPDATE connections SET data = ? WHERE user_id = ? AND service = ?');
@@ -74,8 +79,17 @@ function sealAll(db, log = console) {
             if(!sealed(r.token)) { seal.run(sealJson({token: r.token}), r.user_id); tokens++; }
         }
     }
-    if(plain.length + tokens) log.log(`Sealed ${plain.length} service key(s) and ${tokens} token(s) with SOIGNEUR_SECRET.`);
-    return plain.length + tokens;
+    let totpSealed = 0;
+    if(hasUsers && plainTotp) {
+        const sealSecret = db.prepare('UPDATE users SET totp_secret = ? WHERE id = ?');
+        const sealPending = db.prepare('UPDATE users SET totp_pending = ? WHERE id = ?');
+        for(const r of totpRows) {
+            if(r.totp_secret && !sealed(r.totp_secret)) { sealSecret.run(sealJson(JSON.parse(r.totp_secret)), r.id); totpSealed++; }
+            if(r.totp_pending && !sealed(r.totp_pending)) { sealPending.run(sealJson(JSON.parse(r.totp_pending)), r.id); totpSealed++; }
+        }
+    }
+    if(plain.length + tokens + totpSealed) log.log(`Sealed ${plain.length} service key(s), ${tokens} token(s) and ${totpSealed} 2FA secret(s) with SOIGNEUR_SECRET.`);
+    return plain.length + tokens + totpSealed;
 }
 
 module.exports = { sealJson, openJson, sealAll, sealed };

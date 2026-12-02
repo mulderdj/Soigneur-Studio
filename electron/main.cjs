@@ -20,15 +20,18 @@ const { pathToFileURL } = require('node:url');
 const SCHEME = 'app';
 const HOST = 'soigneur';
 const ROOT = path.join(__dirname, '..', 'dist');
-const RES = app.isPackaged ? process.resourcesPath : path.join(__dirname, '..');
+const IN_ELECTRON = !!(app && typeof app.commandLine?.appendSwitch === 'function');
+const RES = IN_ELECTRON && app.isPackaged ? process.resourcesPath : path.join(__dirname, '..');
 
-// Web Bluetooth is behind this switch on Linux
-app.commandLine.appendSwitch('enable-experimental-web-platform-features');
-app.setName('Soigneur Studio');
+if(IN_ELECTRON) {
+    // Web Bluetooth is behind this switch on Linux
+    app.commandLine.appendSwitch('enable-experimental-web-platform-features');
+    app.setName('Soigneur Studio');
 
-protocol.registerSchemesAsPrivileged([
-    {scheme: SCHEME, privileges: {standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true}},
-]);
+    protocol.registerSchemesAsPrivileged([
+        {scheme: SCHEME, privileges: {standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true}},
+    ]);
+}
 
 function readJson(file) {
     try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch(_) { return null; }
@@ -62,12 +65,15 @@ function validChain(cert, host) {
     if(!chain.length || !(chain[0].checkHost(host) || chain[0].checkIP(host))) return null;
     const now = Date.now();
     for(const c of chain) if(Date.parse(c.validFrom) > now || Date.parse(c.validTo) < now) return null;
+    for(let i = 1; i < chain.length; i++) if(!chain[i].ca) return null;
     for(let i = 0; i < chain.length - 1; i++) if(!chain[i].verify(chain[i + 1].publicKey)) return null;
     return chain;
 }
 
 // the chain ends at `root` (or is signed by it)
 function endsAt(chain, root) {
+    const now = Date.now();
+    if(!root?.ca || Date.parse(root.validFrom) > now || Date.parse(root.validTo) < now) return false;
     const last = chain[chain.length - 1];
     return last.fingerprint256 === root.fingerprint256 || last.verify(root.publicKey);
 }
@@ -121,6 +127,7 @@ function trustServer() {
 // the server's root, from the server itself (Caddy serves it), taken only
 // when the chain the server sent ends at it; the rider still confirms it
 function fetchRoot(base) {
+    if(typeof base !== 'string' || !base.startsWith('https://')) return Promise.resolve(null);
     return new Promise(resolve => {
         const req = https.get(`${base}/soigneur-root.crt`, {rejectUnauthorized: false, timeout: 5000}, res => {
             let body = '';
@@ -206,7 +213,9 @@ function serve() {
             }
         }
         // the app's own files; anything else is the app (it routes by hash)
-        const file = path.normalize(path.join(ROOT, decodeURIComponent(url.pathname)));
+        let pathname = '/index.html';
+        try { pathname = decodeURIComponent(url.pathname); } catch(_) {}
+        const file = path.normalize(path.join(ROOT, pathname));
         const inside = file.startsWith(ROOT + path.sep);
         const target = inside && fs.existsSync(file) && fs.statSync(file).isFile() ? file : path.join(ROOT, 'index.html');
         return net.fetch(pathToFileURL(target).toString());
@@ -219,6 +228,12 @@ const SCAN_MS = 10000, SETTLE_MS = 2500;
 
 function bluetoothChooser(win) {
     let pending = null;
+    win.on('closed', () => {
+        if(pending) {
+            clearTimeout(pending.timeout);
+            pending = null;
+        }
+    });
     win.webContents.on('select-bluetooth-device', (event, devices, callback) => {
         event.preventDefault();
         if(!pending) {
@@ -237,6 +252,10 @@ function bluetoothChooser(win) {
         const p = pending;
         pending = null;
         if(!p) return;
+        if(win.isDestroyed()) {
+            p.callback('');
+            return;
+        }
         const list = p.devices.slice(0, 8);
         if(process.env.SOIGNEUR_SMOKE) {
             console.log(`smoke: bluetooth found ${JSON.stringify(list.map(d => d.deviceName || d.deviceId))}`);
@@ -289,7 +308,9 @@ function createWindow() {
     return win;
 }
 
-if(!app.requestSingleInstanceLock()) {
+if(!IN_ELECTRON) {
+    module.exports = { validChain, endsAt, fetchRoot, normalizeOrigin };
+} else if(!app.requestSingleInstanceLock()) {
     app.quit();
 } else {
     app.on('second-instance', () => {

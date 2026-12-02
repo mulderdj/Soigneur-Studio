@@ -118,3 +118,47 @@ test('limits: a misused account can\'t fill the disk', async (t) => {
     assert.equal((await call('POST', '/api/me/activities', {token, body: {id: 'a1', fit: fit(40), summary: {}}})).status, 201);
     assert.equal((await call('POST', '/api/me/activities', {token, body: {id: 'a2', fit: fit(40), summary: {}}})).status, 413);
 });
+
+test('concurrent registration creates at most one admin and returns 409 on duplicate username', async (t) => {
+    const s1 = await start({allowSignup: false});
+    t.after(s1.stop);
+    const [r1, r2] = await Promise.all([
+        s1.call('POST', '/api/auth/register', {body: {username: 'alice', password: PW}}),
+        s1.call('POST', '/api/auth/register', {body: {username: 'bob', password: PW}}),
+    ]);
+    assert.deepEqual([r1.status, r2.status].sort((a, b) => a - b), [201, 403]);
+
+    const s2 = await start({allowSignup: true});
+    t.after(s2.stop);
+    const [a1, a2] = await Promise.all([
+        s2.call('POST', '/api/auth/register', {body: {username: 'alice', password: PW}}),
+        s2.call('POST', '/api/auth/register', {body: {username: 'bob', password: PW}}),
+    ]);
+    assert.deepEqual([a1.status, a2.status], [201, 201]);
+    assert.deepEqual([a1.json.user.role, a2.json.user.role].sort(), ['admin', 'rider']);
+
+    const [d1, d2] = await Promise.all([
+        s2.call('POST', '/api/auth/register', {body: {username: 'charlie', password: PW}}),
+        s2.call('POST', '/api/auth/register', {body: {username: 'charlie', password: PW}}),
+    ]);
+    assert.deepEqual([d1.status, d2.status].sort((a, b) => a - b), [201, 409]);
+});
+
+test('plan batch accepts up to 400 ops and activity duration is clamped and rounded', async (t) => {
+    const {call, stop} = await start();
+    t.after(stop);
+    const token = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: PW}})).json.token;
+    const put = Array.from({length: 150}, (_, i) => ({id: `p${i}`, data: {day: '2026-12-01'}}));
+    const remove = Array.from({length: 150}, (_, i) => `old-${i}`);
+    assert.equal((await call('POST', '/api/me/plan/batch', {token, body: {put, remove}})).status, 200);
+    const tooBig = Array.from({length: 401}, (_, i) => `x-${i}`);
+    assert.equal((await call('POST', '/api/me/plan/batch', {token, body: {remove: tooBig}})).status, 400);
+
+    const fit = Buffer.concat([Buffer.from([14, 0x20, 0, 0, 0, 0, 0, 0]), Buffer.from('.FIT'), Buffer.alloc(28)]).toString('base64');
+    assert.equal((await call('POST', '/api/me/activities', {token, body: {id: 'neg', fit, summary: {duration: -42}}})).status, 201);
+    assert.equal((await call('POST', '/api/me/activities', {token, body: {id: 'frac', fit, summary: {duration: 3600.7}}})).status, 201);
+    const list = (await call('GET', '/api/me/activities', {token})).json.activities;
+    const byId = Object.fromEntries(list.map(a => [a.id, a.duration]));
+    assert.equal(byId.neg, 0);
+    assert.equal(byId.frac, 3601);
+});

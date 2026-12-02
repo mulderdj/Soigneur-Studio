@@ -103,3 +103,9 @@ test('aerobic decoupling is kept for long steady cycling rides, null otherwise',
     assert.equal(toSummary({...ride, moving_time: 2400, icu_weighted_avg_watts: 210, icu_average_watts: 200, average_heartrate: 145, decoupling: 4.0}, {}).decoupling, null);
     assert.equal(toSummary({...ride, moving_time: 5400, icu_weighted_avg_watts: 240, icu_average_watts: 200, average_heartrate: 145, decoupling: 4.0}, {}).decoupling, null);
 });
+
+test('EMountainBikeRide is classified as cycling with ebike subSport', () => {
+    const s = toSummary({...ride, type: 'EMountainBikeRide'}, {});
+    assert.equal(s.sport, 'cycling');
+    assert.equal(s.subSport, 'ebike');
+});

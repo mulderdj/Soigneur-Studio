@@ -192,7 +192,7 @@ function readRecords(view, start, end, out, devFields) {
             if(header & 0x80) {
                 // compressed timestamp: local type in bits 5–6, seconds offset in bits 0–4
                 const def = defs[(header >> 5) & 0x03];
-                if(!def) break;
+                if(!def || at + def.size > end) break;
                 const offset = header & 0x1F;
                 if(lastTimestamp !== null) {
                     let ts = (lastTimestamp & ~0x1F) + offset;
@@ -209,17 +209,21 @@ function readRecords(view, start, end, out, devFields) {
             const local = header & 0x0F;
             if(header & 0x40) {
                 // definition
+                if(at + 5 > end) break;
                 const little = view.getUint8(at + 1) === 0;
                 const mesgNum = view.getUint16(at + 2, little);
                 const count = view.getUint8(at + 4);
                 at += 5;
+                if(at + count * 3 > end) break;
                 const fields = [];
                 for(let i = 0; i < count; i++, at += 3) {
                     fields.push({num: view.getUint8(at), size: view.getUint8(at + 1), base: BASE_BY_ID.get(view.getUint8(at + 2) & 0x1F) ?? 'byte'});
                 }
                 const dev = [];
                 if(header & 0x20) {
+                    if(at + 1 > end) break;
                     const n = view.getUint8(at++);
+                    if(at + n * 3 > end) break;
                     for(let i = 0; i < n; i++, at += 3) {
                         dev.push({num: view.getUint8(at), size: view.getUint8(at + 1), index: view.getUint8(at + 2)});
                     }
@@ -419,27 +423,28 @@ function rawValue(def, v) {
     }
     const n = Number(v);
     if(!Number.isFinite(n)) return null;
-    return Math.round((n + def.offset) * def.scale);
+    const scaled = (n + def.offset) * def.scale;
+    return BASE[def.base]?.float ? scaled : Math.round(scaled);
 }
 
-/** @param {DataView} view @param {number} at @param {string} base @param {number | null} v */
+/** @param {DataView} view @param {number} at @param {string} base @param {number | bigint | null} v */
 function writeOne(view, at, base, v) {
     const t = BASE[base];
     if(v === null) {
         if(t.float) { for(let i = 0; i < t.size; i++) view.setUint8(at + i, 0xFF); return; }
-        v = typeof t.invalid === 'bigint' ? Number(t.invalid) : t.invalid ?? 0;
+        v = t.invalid ?? 0;
     }
     switch(base) {
-        case 'sint8': view.setInt8(at, v); break;
-        case 'sint16': view.setInt16(at, v, true); break;
-        case 'uint16': case 'uint16z': view.setUint16(at, v, true); break;
-        case 'sint32': view.setInt32(at, v, true); break;
-        case 'uint32': case 'uint32z': view.setUint32(at, v, true); break;
-        case 'float32': view.setFloat32(at, v, true); break;
-        case 'float64': view.setFloat64(at, v, true); break;
-        case 'sint64': view.setBigInt64(at, BigInt(v), true); break;
-        case 'uint64': case 'uint64z': view.setBigUint64(at, BigInt(v), true); break;
-        default: view.setUint8(at, v);
+        case 'sint8': view.setInt8(at, Number(v)); break;
+        case 'sint16': view.setInt16(at, Number(v), true); break;
+        case 'uint16': case 'uint16z': view.setUint16(at, Number(v), true); break;
+        case 'sint32': view.setInt32(at, Number(v), true); break;
+        case 'uint32': case 'uint32z': view.setUint32(at, Number(v), true); break;
+        case 'float32': view.setFloat32(at, Number(v), true); break;
+        case 'float64': view.setFloat64(at, Number(v), true); break;
+        case 'sint64': view.setBigInt64(at, typeof v === 'bigint' ? v : BigInt(Math.round(v)), true); break;
+        case 'uint64': case 'uint64z': view.setBigUint64(at, typeof v === 'bigint' ? v : BigInt(Math.round(v)), true); break;
+        default: view.setUint8(at, Number(v));
     }
 }
 

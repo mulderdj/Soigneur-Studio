@@ -94,6 +94,17 @@ function createIdbManager() {
         const store = tx.objectStore(storeName);
         const req = arg === undefined ? store[method]() : store[method](arg);
 
+        if (mode === 'readwrite') {
+            return new Promise((resolve, reject) => {
+                let result;
+                req.onsuccess = () => { result = req.result; };
+                req.onerror = () => reject(req.error);
+                tx.oncomplete = () => resolve(result);
+                tx.onabort = () => reject(tx.error ?? req.error ?? new Error('IndexedDB transaction aborted'));
+                tx.onerror = () => reject(tx.error ?? req.error);
+            });
+        }
+
         return wrapRequest(req).catch(() => []);
     }
 

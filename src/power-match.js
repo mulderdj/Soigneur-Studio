@@ -305,7 +305,7 @@ function startPowerMatch(options = {}) {
     function autoSelectPowerSourceOnConnect() {
         if(!blePowerMeter) return;
         if(controllableId && powerMeterId && controllableId === powerMeterId) return;
-        if(powerSource === 'ble:controllable') {
+        if(powerSource === 'ble:controllable' || powerSource === 'ant:controllable') {
             bus.dispatch('sources', { power: 'ble:powerMeter' });
         }
     }
@@ -384,7 +384,7 @@ function startPowerMatch(options = {}) {
         powerMeterId = null;
         resetOffset();
         if(powerSource === 'ble:powerMeter' && controllableConnected()) {
-            bus.dispatch('sources', { power: 'ble:controllable' });
+            bus.dispatch('sources', { power: bleControllable ? 'ble:controllable' : 'ant:controllable' });
         }
     }, signal);
 

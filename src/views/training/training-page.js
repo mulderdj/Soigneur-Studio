@@ -198,6 +198,7 @@ class TrainingPage extends HTMLElement {
 
     disconnectedCallback() {
         this.abort?.abort();
+        this.layout?.destroy();
     }
 
     // the cards and the calendar count only rides that aren't hidden; the
@@ -267,6 +268,7 @@ class TrainingPage extends HTMLElement {
     // force: load even if this view isn't on screen (it's about to be)
     async refresh(force = false) {
         if(!force && !this.shown) { this.stale = true; return; }
+        const token = (this._refreshToken = Symbol());
         const source = coachView.source();
         // the day dialog writes to the athlete's plan when allowed, else to the rider's own
         if(this.$dialog) this.$dialog.actions = coachView.actions() ?? history;
@@ -275,11 +277,13 @@ class TrainingPage extends HTMLElement {
         const signedIn = !!riders.current()?.account?.token;
         this.commenter = !signedIn ? null : v ? (v.comment ? createCommenter({api, athleteId: v.athlete.id}) : null) : createCommenter({api});
         if(this.$dialog) this.$dialog.commenter = this.commenter;
-        this.state.comments = this.commenter ? await this.commenter.list().catch(() => this.state.comments ?? []) : [];
+        const comments = this.commenter ? await this.commenter.list().catch(() => this.state.comments ?? []) : [];
+        if(this._refreshToken !== token) return;
+        this.state.comments = comments;
         const team = coachView.team();
         this.toggleAttribute('data-team', !!team);
         if(team) return this.refreshTeam(team);
-        if(source) return this.refreshAthlete(source);
+        if(source) return this.refreshAthlete(source, token);
         this.athlete = null;
         // a coach account has no training of its own: nothing to show until an athlete is chosen
         if(isCoach()) {
@@ -289,9 +293,12 @@ class TrainingPage extends HTMLElement {
             return;
         }
         try {
-            this.state.summaries = await history.summaries();
-            this.state.plan = await history.planEntries();
-            this.state.wellness = await history.wellnessDays();
+            const [summaries, plan, wellness] = await Promise.all([
+                history.summaries(), history.planEntries(), history.wellnessDays()]);
+            if(this._refreshToken !== token) return;
+            this.state.summaries = summaries;
+            this.state.plan = plan;
+            this.state.wellness = wellness;
         } catch(e) {
             return; // database not open yet
         }
@@ -343,12 +350,12 @@ class TrainingPage extends HTMLElement {
         this.push();
     }
 
-    async refreshAthlete(source) {
+    async refreshAthlete(source, token = this._refreshToken) {
         const viewing = coachView.viewing();
         try {
             const [profile, summaries, plan, wellness] = await Promise.all([
                 source.profile(), source.summaries(), source.planEntries(), source.wellnessDays()]);
-            if(coachView.source() !== source) return; // switched meanwhile
+            if(this._refreshToken !== token || coachView.source() !== source) return; // switched meanwhile
             this.state.summaries = summaries;
             this.state.plan = plan;
             this.state.wellness = wellness;
@@ -357,6 +364,7 @@ class TrainingPage extends HTMLElement {
                                         settings: {mode: 'ask', use: null, table: 'men'}});
             this.athlete = {profile, model, viewing};
         } catch(e) {
+            if(this._refreshToken !== token || coachView.source() !== source) return;
             this.$status.hidden = false;
             this.$status.textContent = `${viewing?.athlete?.displayName ?? 'This athlete'}'s training could not be loaded: ${e.message}`;
             return;

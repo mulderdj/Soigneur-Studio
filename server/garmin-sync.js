@@ -184,8 +184,9 @@ function createGarminSync({db, options = {}}) {
                 if(res.status === 429) {
                     limited++;
                     if(limited >= MAX_RATE_LIMITS) throw new GarminError('Garmin rate limit reached; the sync continues later.', {status: 429});
-                    const retry = Number(res.headers.get('retry-after'));
-                    await wait(Math.min(Number.isFinite(retry) ? retry * 1000 : 60000, maxWaitMs));
+                    const rawRetry = res.headers.get('retry-after');
+                    const retry = rawRetry !== null && rawRetry.trim() !== '' ? Number(rawRetry) : NaN;
+                    await wait(Math.min(Number.isFinite(retry) && retry > 0 ? retry * 1000 : 60000, maxWaitMs));
                     continue;
                 }
                 limited = 0;

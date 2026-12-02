@@ -2,6 +2,7 @@
 var interval;
 
 function onStart() {
+    clearInterval(interval);
     interval = setInterval(function(){
         self.postMessage('tick');
     }, 1000);
@@ -9,6 +10,7 @@ function onStart() {
 
 function onStop() {
     clearInterval(interval);
+    interval = undefined;
 }
 
 self.addEventListener('message', function(e) {

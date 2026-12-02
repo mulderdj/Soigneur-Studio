@@ -60,9 +60,10 @@ function intervalsFromSteps(workout, samples, {ftp = 0, pauses = [], laps = []} 
     for(const iv of workout?.intervals ?? []) {
         const duration = Math.max(0, Math.round(iv.duration ?? 0));
         const steps = (iv.steps?.length ? iv.steps : [{duration, power: iv.power}]);
-        const avg = steps.reduce((a, s) => a + toFrac(s.power ?? 0, ftp) * (s.duration ?? 0), 0) / Math.max(1, steps.reduce((a, s) => a + (s.duration ?? 0), 0));
+        const stepTotal = Math.max(1, steps.reduce((a, s) => a + (s.duration ?? 0), 0));
+        const avg = steps.reduce((a, s) => a + toFrac(s.power ?? 0, ftp) * (s.duration ?? 0), 0) / stepTotal;
         const kind = avg >= WORK ? 'work' : 'rest';
-        const watts = Math.round(avg * ftp);
+        const watts = Math.round(steps.reduce((a, s) => a + (Number.isFinite(s.power) ? toWatts(s.power, ftp) : 0) * (s.duration ?? 0), 0) / stepTotal);
         advance();
         if(t >= n) {
             intervals.push({start: null, end: null, kind, target: watts, planned: duration, ...(kind === 'work' ? {rep: ++rep} : {})});
@@ -93,11 +94,13 @@ function stepsOnLaps(workout, samples, {ftp, pauses, laps}) {
     workout.intervals.forEach((iv, i) => {
         const duration = Math.max(0, Math.round(iv.duration ?? 0));
         const steps = (iv.steps?.length ? iv.steps : [{duration, power: iv.power}]);
-        const avg = steps.reduce((a, s) => a + toFrac(s.power ?? 0, ftp) * (s.duration ?? 0), 0) / Math.max(1, steps.reduce((a, s) => a + (s.duration ?? 0), 0));
+        const stepTotal = Math.max(1, steps.reduce((a, s) => a + (s.duration ?? 0), 0));
+        const avg = steps.reduce((a, s) => a + toFrac(s.power ?? 0, ftp) * (s.duration ?? 0), 0) / stepTotal;
+        const watts = Math.round(steps.reduce((a, s) => a + (Number.isFinite(s.power) ? toWatts(s.power, ftp) : 0) * (s.duration ?? 0), 0) / stepTotal);
         const kind = avg >= WORK ? 'work' : 'rest';
         const extra = kind === 'work' ? {rep: ++rep} : {};
         const lap = laps[i];
-        if(!lap || lap.start >= n) { intervals.push({start: null, end: null, kind, target: Math.round(avg * ftp), planned: duration, ...extra}); return; }
+        if(!lap || lap.start >= n) { intervals.push({start: null, end: null, kind, target: watts, planned: duration, ...extra}); return; }
         const start = lap.start, end = Math.min(lap.end, n);
         let paused = 0, stepIndex = 0, stepLeft = steps[0]?.duration ?? duration;
         for(let t = start; t < end; t++) {
@@ -187,25 +190,33 @@ function markedIntervals(marked = []) {
     return out;
 }
 
+function withPaused(list, pauses) {
+    return list.map(iv => {
+        if(iv.start === null || iv.start === undefined || iv.end === null || iv.end === undefined || iv.paused !== undefined) return iv;
+        const paused = pausedIn(iv.start, iv.end, pauses);
+        return paused ? {...iv, paused} : iv;
+    });
+}
+
 // the rider's choice for this ride (history.js): how to find them, or their own
 function chosenIntervals(choice, {laps, samples, pauses, ftp, gap}) {
     switch(choice.mode) {
     case 'none': return {source: 'none', intervals: [], target: null};
     case 'laps': {
         const all = laps.length >= 2 ? laps.map((l, i) => ({start: l.start, end: l.end, kind: 'lap', lap: i + 1})) : [];
-        return {source: all.length ? 'laps' : 'none', intervals: all, target: null};
+        return {source: all.length ? 'laps' : 'none', intervals: withPaused(all, pauses), target: null};
     }
     case 'km': case 'mile': {
         const splits = distanceSplits(samples, choice.mode === 'km' ? 1000 : 1609.34);
-        return {source: splits.length ? 'splits' : 'none', intervals: splits, target: null};
+        return {source: splits.length ? 'splits' : 'none', intervals: withPaused(splits, pauses), target: null};
     }
     case 'found': {
         const found = gap ? detectRunIntervals(gap, {pauses, hr: samples.map(s => s?.heartRate ?? null), speed: samples.map(s => s?.speed ?? null)}) : detectIntervals(samples, ftp, pauses);
-        return {source: found.length ? (gap ? 'detected-pace' : 'detected') : 'none', intervals: found, target: null};
+        return {source: found.length ? (gap ? 'detected-pace' : 'detected') : 'none', intervals: withPaused(found, pauses), target: null};
     }
     case 'mine': {
         const marked = markedIntervals(choice.intervals);
-        return {source: 'mine', intervals: marked, target: null};
+        return {source: 'mine', intervals: withPaused(marked, pauses), target: null};
     }
     default: return null;
     }
@@ -225,14 +236,14 @@ function pickIntervals({workout = null, laps = [], samples = [], pauses = [], ft
         // a run: a set found in the pace beats a few pressed laps around it (a lap
         // pressed at the start of the session, another at the end)
         if(gap) {
-            const fromPace = detectRunIntervals(gap, {pauses, hr: samples.map(s => s?.heartRate ?? null), speed: samples.map(s => s?.speed ?? null)});
+            const fromPace = withPaused(detectRunIntervals(gap, {pauses, hr: samples.map(s => s?.heartRate ?? null), speed: samples.map(s => s?.speed ?? null)}), pauses);
             const reps = fromPace.filter(iv => iv.kind === 'work').length;
             if(reps >= 3 && fromLaps.length < reps) return {source: 'detected-pace', intervals: fromPace, target: null};
         }
         return {source: 'laps', intervals: fromLaps, target: null};
     }
     if(gap) {
-        const fromPace = detectRunIntervals(gap, {pauses, hr: samples.map(s => s?.heartRate ?? null), speed: samples.map(s => s?.speed ?? null)});
+        const fromPace = withPaused(detectRunIntervals(gap, {pauses, hr: samples.map(s => s?.heartRate ?? null), speed: samples.map(s => s?.speed ?? null)}), pauses);
         return fromPace.length ? {source: 'detected-pace', intervals: fromPace, target: null} : {source: 'none', intervals: [], target: null};
     }
     const found = detectIntervals(samples, ftp, pauses);
@@ -240,4 +251,4 @@ function pickIntervals({workout = null, laps = [], samples = [], pauses = [], ft
     return {source: 'none', intervals: [], target: null};
 }
 
-export { intervalsFromSteps, intervalsFromLaps, detectIntervals, pickIntervals, distanceSplits, markedIntervals, WORK };
+export { intervalsFromSteps, intervalsFromLaps, detectIntervals, pickIntervals, distanceSplits, markedIntervals, pausedIn, WORK };

@@ -11,31 +11,33 @@ import { rideSource } from '../analysis/ride-source.js';
 import { ridePreview } from '../../training/ride-preview.js';
 import '../charts/route-map.js';
 
-const cache = new Map();          // id -> preview | null
+const cache = new Map();          // `${athlete ?? ''}:${id}` -> preview | null
 const waiting = [];
 let running = 0;
 const MAX_RUNNING = 2;
 
+const cacheKey = (id, athlete) => `${athlete ?? ''}:${id}`;
+
 async function load(id, athlete) {
-    try {
-        const got = await rideSource.ride(id, athlete);
-        return got.ride ? ridePreview(got.ride.samples) : null;
-    } catch(e) {
-        return null;
-    }
+    const got = await rideSource.ride(id, athlete);
+    return got.ride ? ridePreview(got.ride.samples) : null;
 }
 
 function next() {
     while(running < MAX_RUNNING && waiting.length) {
-        const {id, athlete, done} = waiting.shift();
+        const {id, athlete, key, done} = waiting.shift();
         running++;
-        load(id, athlete).then(p => { cache.set(id, p); done(p); }).finally(() => { running--; next(); });
+        load(id, athlete)
+            .then(p => { cache.set(key, p); done(p); })
+            .catch(() => { done(null); })
+            .finally(() => { running--; next(); });
     }
 }
 
 function preview(id, athlete = null) {
-    if(cache.has(id)) return Promise.resolve(cache.get(id));
-    return new Promise(done => { waiting.push({id, athlete, done}); next(); });
+    const key = cacheKey(id, athlete);
+    if(cache.has(key)) return Promise.resolve(cache.get(key));
+    return new Promise(done => { waiting.push({id, athlete, key, done}); next(); });
 }
 
 const COLOR = {power: 'var(--accent)', altitude: 'var(--good)', heartRate: 'var(--hr, #e5484d)', speed: 'var(--good)'};

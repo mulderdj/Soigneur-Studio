@@ -9,6 +9,7 @@ class FileHandler {
     Type = {
         OctetStream: 'application/octet-stream',
         textPlain: 'text/plain',
+        TextPlain: 'text/plain',
     }
 
     constructor(args) {}
@@ -58,15 +59,16 @@ class FileHandler {
     }
     download() {
         const self = this;
-        let a = document.createElement('a');
-        document.body.appendChild(a);
-        a.style = 'display: none';
         return function (buffer, name, type) {
-            let url = window.URL.createObjectURL(self.toBlob(buffer, type));
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            const url = window.URL.createObjectURL(self.toBlob(buffer, type));
             a.href = url;
             a.download = name;
+            document.body.appendChild(a);
             a.click();
-            window.URL.revokeObjectURL(url);
+            a.remove();
+            setTimeout(() => window.URL.revokeObjectURL(url), 1000);
         };
     };
 }

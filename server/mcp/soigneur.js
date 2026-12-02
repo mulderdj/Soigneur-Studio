@@ -171,7 +171,6 @@ function createSoigneur({api, today = localToday, cacheMs = CACHE_MS, now = () =
     const forget = () => cache.clear();
 
     const profile = () => cached('profile', async () => (await api.get('/me/profile'))?.data ?? {});
-    const ftpNow = async () => ((await profile()).ftp > 0 ? (await profile()).ftp : 250);
 
     const thresholds = () => cached('thresholds', async () => {
         const own = (await profile()).hrThresholds ?? null;
@@ -195,7 +194,7 @@ function createSoigneur({api, today = localToday, cacheMs = CACHE_MS, now = () =
                 return rideSummary(read.samples, {...meta, start, distance: read.distance});
             }
         } catch(e) { /* below: what the ride's record knows */ }
-        const duration = num(r.duration) ? r.duration : 0;
+        const duration = num(r.duration) ? Math.min(7 * 86400, Math.max(0, Math.round(r.duration))) : 0;
         const start = (r.timestamp ?? now()) - duration * 1000;
         return {...rideSummary(new Array(duration).fill({power: 0}), {...meta, start, distance: null}), unreadable: true};
     }
@@ -296,7 +295,8 @@ function createSoigneur({api, today = localToday, cacheMs = CACHE_MS, now = () =
         const [all, plan] = await Promise.all([summaries(), planEntries()]);
         const plannedName = new Map(plan.filter(e => !isGoalEvent(e) && e.rideId).map(e => [e.rideId, e.workout?.meta?.name ?? e.name ?? null]));
         let list = all.filter(s => s.day >= from && s.day <= to);
-        if(sport) list = list.filter(s => (s.sport ?? 'cycling') === sport);
+        const normSport = x => (x === 'running' ? 'run' : x);
+        if(sport) list = list.filter(s => normSport(s.sport ?? 'cycling') === normSport(sport));
         const rows = list.map(s => rideRow(s, plannedName.get(s.id)));
         return {
             from, to, count: rows.length,
@@ -655,7 +655,7 @@ function createSoigneur({api, today = localToday, cacheMs = CACHE_MS, now = () =
         return e;
     }
 
-    async function setGoalEvent({goal_id, day, name, priority = 'A', event_type, target_duration_s, target_tss, notes}) {
+    async function setGoalEvent({goal_id, day, name, priority, event_type, target_duration_s, target_tss, notes}) {
         forget();
         const entries = await planEntries();
         let existing = null;

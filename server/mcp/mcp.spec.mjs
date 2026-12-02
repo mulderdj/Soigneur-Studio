@@ -417,11 +417,12 @@ test('goal events, weekly phases and race-day form forecast through MCP', async 
     assert.ok(typeof form.race_forecast.projected_form === 'number');
     assert.ok(form.race_forecast.guidance.length > 5);
 
-    // Updating and removing a goal event
+    // Updating and removing a goal event (omitting priority preserves existing 'B')
     const edited = await tool('set_goal_event', {
-        goal_id: goalB.json.goal_id, name: 'Autumn Circuit Race', priority: 'B',
+        goal_id: goalB.json.goal_id, name: 'Autumn Circuit Race',
     }, writer);
     assert.equal(edited.json.name, 'Autumn Circuit Race');
+    assert.equal(edited.json.priority, 'B');
     assert.equal((await tool('remove_goal_event', {goal_id: goalB.json.goal_id}, writer)).json.removed, true);
     assert.equal((await tool('remove_goal_event', {goal_id: goalA.json.goal_id}, writer)).json.removed, true);
     assert.deepEqual((await tool('get_plan', {}, writer)).json.goal_events, []);

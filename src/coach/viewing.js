@@ -114,7 +114,10 @@ xf.sub('db:page', page => {
     if(back && (page === 'training' || page === 'plan' || page === 'progress')) openTeam(back);
 });
 
-// signing out ends viewing someone else (switching riders reloads the app)
-xf.sub('account:signed-out', close);
+// signing out ends viewing someone else and clears cached athlete sources
+xf.sub('account:signed-out', () => {
+    sources.clear();
+    close();
+});
 
 export const coachView = { open, openTeam, peek, close, viewing, team: teamView, source, actions, sourceFor };

@@ -18,7 +18,7 @@
 //
 
 import { bestPowers, DURATIONS, DECOUPLING_MIN, STEADY_VI, DURABILITY_KJ } from '../training/summary.js';
-import { plannedTss, planStatus, isGoalEvent } from '../training/plan.js';
+import { workoutSteps, plannedTss, planStatus, isGoalEvent } from '../training/plan.js';
 import { dailyTss, pmc } from '../training/load.js';
 import { isCycling } from '../training/merge.js';
 import { cpTrend } from '../training/rider-model.js';
@@ -37,7 +37,6 @@ function addDays(day, n) {
 }
 
 const inPause = (t, pauses = []) => pauses.some(p => t >= p.start && t < p.end);
-const slice = (samples, start, end) => samples.filter(s => s.t >= start && s.t < end);
 
 // --- per ride ---------------------------------------------------------------
 
@@ -341,13 +340,7 @@ function classifyIntensity(summaries = [], today, {weeks = 4} = {}) {
 
 function plannedDuration(workout) {
     let sec = 0;
-    for(const iv of workout?.intervals ?? []) {
-        if(iv.steps?.length) {
-            for(const s of iv.steps) sec += num(s.duration) ? s.duration : (num(iv.duration) ? iv.duration : 0);
-        } else if(num(iv.duration)) {
-            sec += iv.duration;
-        }
-    }
+    for(const s of workoutSteps(workout)) sec += s.duration;
     return sec;
 }
 

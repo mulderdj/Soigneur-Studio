@@ -170,7 +170,7 @@ function analyseRun(samples = [], {pauses = [], thresholdSpeed = null} = {}) {
         ngp, ngpPace: paceOf(ngp),
         intensity: round(intensity, 2), rtss: round(rtss),
         gain: Math.round(gain), loss: Math.round(loss),
-        avgHr: round(mean(hrs)), maxHr: hrs.length ? Math.max(...hrs) : null,
+        avgHr: round(mean(hrs)), maxHr: hrs.length ? hrs.reduce((m, x) => (x > m ? x : m), hrs[0]) : null,
         avgPower: powers.length ? round(mean(powers)) : null,
         dynamics, decoupling,
         bestGap: bestMeans(gapSpeeds),
@@ -198,7 +198,7 @@ function splitsOf(samples, {speed, gap, grade, moving}) {
             if(up > 0) acc.gain += up; else acc.loss -= up;
         }
         // split marks at whole kilometres from the start, so overshoots don't add up
-        if(num(s.distance) && s.distance - from >= SPLIT) {
+        while(num(s.distance) && s.distance - from >= SPLIT) {
             splits.push(closeSplit(acc, splits.length + 1, SPLIT, i + 1));
             from += SPLIT;
             acc = newSplit(i + 1);
@@ -248,15 +248,23 @@ function closeSplit(a, n, metres, end) {
  */
 function bestEfforts(samples = [], distances = [1000, 5000, 10000, 21097]) {
     const pts = [];
-    samples.forEach((s, i) => { if(num(s.distance)) pts.push({t: s.t ?? i, d: s.distance}); });
+    let lastD = -Infinity;
+    samples.forEach((s, i) => {
+        if(num(s.distance) && s.distance >= lastD) {
+            lastD = s.distance;
+            pts.push({t: s.t ?? i, d: s.distance, m: pts.length});
+        }
+    });
     const out = {};
     for(const want of distances) {
         if(!pts.length || pts[pts.length - 1].d - pts[0].d < want) continue;
         let best = Infinity, j = 0;
         for(let i = 0; i < pts.length; i++) {
+            if(j < i) j = i;
             while(j < pts.length && pts[j].d - pts[i].d < want) j++;
             if(j >= pts.length) break;
-            best = Math.min(best, pts[j].t - pts[i].t);
+            const dt = pts[j].m - pts[i].m;
+            if(dt > 0) best = Math.min(best, dt);
         }
         if(Number.isFinite(best)) out[want] = best;
     }

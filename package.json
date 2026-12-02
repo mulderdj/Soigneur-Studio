@@ -16,7 +16,7 @@
         "start": "vite",
         "starttls": "VITE_HTTPS=1 vite",
         "build": "vite build",
-        "android": "SOIGNEUR_API_ORIGIN=${SOIGNEUR_API_ORIGIN-https://$(sed -n 's/^SOIGNEUR_HOST=//p' .env 2>/dev/null || echo localhost):8443} vite build && cap sync android",
+        "android": "h=$(sed -n 's/^SOIGNEUR_HOST=//p' .env 2>/dev/null); SOIGNEUR_API_ORIGIN=${SOIGNEUR_API_ORIGIN-https://${h:-localhost}:8443} vite build && cap sync android",
         "android:open": "npm run android && cap open android",
         "android:apk": "npm run android && cd android && JAVA_HOME=${JAVA_HOME_ANDROID:-$HOME/.local/share/flatpak/app/com.google.AndroidStudio/current/active/files/extra/jbr} ./gradlew -q assembleDebug",
         "preview": "vite preview",

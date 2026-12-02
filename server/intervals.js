@@ -10,7 +10,7 @@
 
 const SUMMARY_VERSION = 1;
 const { DURATIONS: WINDOWS } = require('./durations.js');
-const CYCLING = new Set(['Ride', 'VirtualRide', 'GravelRide', 'MountainBikeRide', 'EBikeRide', 'TrackRide']);
+const CYCLING = new Set(['Ride', 'VirtualRide', 'GravelRide', 'MountainBikeRide', 'EBikeRide', 'EMountainBikeRide', 'TrackRide']);
 const SWEET_SPOT_ZONE = 3; // Auuki's Z4 "Sweet Spot"
 
 // the same names as Garmin's sportOf (server/garmin.js), so one activity from

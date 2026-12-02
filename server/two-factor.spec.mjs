@@ -127,3 +127,23 @@ test('the secret is stored sealed when SOIGNEUR_SECRET is set', async (t) => {
     assert.ok(row.totp_secret.startsWith('enc1:'));
     assert.ok(!row.totp_secret.includes(secret));
 });
+
+test('concurrent logins cannot replay the same TOTP or backup code', async (t) => {
+    const {call, stop} = await start();
+    t.after(stop);
+    const token = await admin(call);
+    const {secret, backupCodes} = await enable(call, token);
+    const code = totp.codeAt(secret, totp.stepOf() + 1);
+    const [r1, r2] = await Promise.all([
+        call('POST', '/api/auth/login', {body: {username: 'dj', password: PW, code}}),
+        call('POST', '/api/auth/login', {body: {username: 'dj', password: PW, code}}),
+    ]);
+    assert.deepEqual([r1.status, r2.status].sort((a, b) => a - b), [200, 401]);
+
+    const backup = backupCodes[0];
+    const [b1, b2] = await Promise.all([
+        call('POST', '/api/auth/login', {body: {username: 'dj', password: PW, code: backup}}),
+        call('POST', '/api/auth/login', {body: {username: 'dj', password: PW, code: backup}}),
+    ]);
+    assert.deepEqual([b1.status, b2.status].sort((a, b) => a - b), [200, 401]);
+});
