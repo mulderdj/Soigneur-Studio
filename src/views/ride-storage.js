@@ -35,7 +35,7 @@ class RideStorage extends HTMLElement {
         `;
         this.$select = /** @type {HTMLSelectElement} */ (this.querySelector('select'));
         this.$usage = this.querySelector('.ride-storage__usage');
-        this.$warn = this.querySelector('.ride-storage__warn');
+        this.$warn = /** @type {HTMLElement} */ (this.querySelector('.ride-storage__warn'));
 
         this.$select.addEventListener('change', () => this.onChange(), signal);
         for(const topic of ['activity:restore', 'activity:add', 'activity:trimmed', 'rides:kept']) {
