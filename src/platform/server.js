@@ -27,6 +27,17 @@ const serverSetting = {
     async set(text) {
         return platform.desktop ? desktop().setServer(text) : setServerOrigin(text);
     },
+
+    /** the desktop app can trust a server's own root (src/views/trust-server.js) */
+    get canTrust() { return !!platform.desktop && !!desktop()?.trustRoot; },
+
+    /**
+     * @param {string} fingerprint the root's SHA-256 fingerprint the rider confirmed
+     * @returns {Promise<boolean>}
+     */
+    async trustRoot(fingerprint) {
+        return this.canTrust ? !!(await desktop().trustRoot(fingerprint)) : false;
+    },
 };
 
 export { serverSetting };

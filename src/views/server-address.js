@@ -9,6 +9,7 @@
 
 import { api } from '../account/api.js';
 import { serverSetting } from '../platform/server.js';
+import { askTrustServer } from './trust-server.js';
 
 class ServerAddress extends HTMLElement {
     connectedCallback() {
@@ -44,7 +45,9 @@ class ServerAddress extends HTMLElement {
 
     async check() {
         this.say('Checking…');
-        const s = await api.probe(true);
+        let s = await api.probe(true);
+        if(s.untrusted && await askTrustServer(s.untrusted)) s = await api.probe(true);
+        if(s.untrusted) { this.say('This server\'s certificate isn\'t trusted on this device, so the app won\'t talk to it.'); return; }
         this.say(s.available ? 'Connected to the server.'
                : s.offline ? 'No answer from this address. Same Wi-Fi? Is the server\'s certificate installed on the phone?'
                : 'Something answers there, but it is not a Soigneur server.');
