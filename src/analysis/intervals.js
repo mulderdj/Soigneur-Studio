@@ -158,8 +158,64 @@ function detectIntervals(samples, ftp, pauses = []) {
     return merged.filter(e => e.end - e.start >= MIN_EFFORT).map((e, i) => ({...e, kind: 'work', rep: i + 1}));
 }
 
+const MIN_GAP_REST = 10;     // s: shorter between two marked intervals is no recovery
+
+// every km or mile as a lap, from the distance
+function distanceSplits(samples, metres) {
+    const out = [];
+    let start = 0, next = metres;
+    samples.forEach((s, i) => {
+        if(Number.isFinite(s?.distance) && s.distance >= next) {
+            out.push({start, end: i, kind: 'lap', lap: out.length + 1});
+            start = i;
+            while(s.distance >= next) next += metres;
+        }
+    });
+    if(samples.length - start >= 30) out.push({start, end: samples.length, kind: 'lap', lap: out.length + 1});
+    return out.length >= 2 ? out : [];
+}
+
+// the rider's own: work, numbered, with the recoveries between them
+function markedIntervals(marked = []) {
+    const out = [];
+    const list = [...marked].filter(m => Number.isFinite(m.start) && Number.isFinite(m.end) && m.end > m.start).sort((a, b) => a.start - b.start);
+    list.forEach((m, i) => {
+        out.push({start: m.start, end: m.end, kind: 'work', rep: i + 1});
+        const next = list[i + 1];
+        if(next && next.start - m.end >= MIN_GAP_REST) out.push({start: m.end, end: next.start, kind: 'rest'});
+    });
+    return out;
+}
+
+// the rider's choice for this ride (history.js): how to find them, or their own
+function chosenIntervals(choice, {laps, samples, pauses, ftp, gap}) {
+    switch(choice.mode) {
+    case 'none': return {source: 'none', intervals: [], target: null};
+    case 'laps': {
+        const all = laps.length >= 2 ? laps.map((l, i) => ({start: l.start, end: l.end, kind: 'lap', lap: i + 1})) : [];
+        return {source: all.length ? 'laps' : 'none', intervals: all, target: null};
+    }
+    case 'km': case 'mile': {
+        const splits = distanceSplits(samples, choice.mode === 'km' ? 1000 : 1609.34);
+        return {source: splits.length ? 'splits' : 'none', intervals: splits, target: null};
+    }
+    case 'found': {
+        const found = gap ? detectRunIntervals(gap, {pauses, hr: samples.map(s => s?.heartRate ?? null)}) : detectIntervals(samples, ftp, pauses);
+        return {source: found.length ? (gap ? 'detected-pace' : 'detected') : 'none', intervals: found, target: null};
+    }
+    case 'mine': {
+        const marked = markedIntervals(choice.intervals);
+        return {source: 'mine', intervals: marked, target: null};
+    }
+    default: return null;
+    }
+}
+
 // gap: a run's grade-adjusted speed per sample (its intervals come from pace, not power)
-function pickIntervals({workout = null, laps = [], samples = [], pauses = [], ftp = 0, gap = null} = {}) {
+// choice: the rider's (history.js), else found as below
+function pickIntervals({workout = null, laps = [], samples = [], pauses = [], ftp = 0, gap = null, choice = null} = {}) {
+    const chosen = choice?.mode ? chosenIntervals(choice, {laps, samples, pauses, ftp, gap}) : null;
+    if(chosen) return chosen;
     if(workout?.intervals?.length) {
         const {intervals, target} = intervalsFromSteps(workout, samples, {ftp, pauses, laps});
         return {source: 'workout', intervals, target};
@@ -175,4 +231,4 @@ function pickIntervals({workout = null, laps = [], samples = [], pauses = [], ft
     return {source: 'none', intervals: [], target: null};
 }
 
-export { intervalsFromSteps, intervalsFromLaps, detectIntervals, pickIntervals, WORK };
+export { intervalsFromSteps, intervalsFromLaps, detectIntervals, pickIntervals, distanceSplits, markedIntervals, WORK };

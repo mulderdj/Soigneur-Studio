@@ -603,3 +603,13 @@ ride-cards {
 .rc-table td[data-tone="good"] { color: var(--good); }
 .rc-table td[data-tone="warn"] { color: var(--warn); }
 .it-sets { margin: 0 0 var(--space-2); font-size: var(--text-s); }
+
+/* editing a ride's intervals (interval-table.js) */
+.it-edit-btn { margin-left: auto; }
+.it-edit { display: grid; gap: var(--space-2); }
+.it-modes { flex-wrap: wrap; }
+.it-mark { color: var(--accent); }
+.it-remove { min-width: 36px; font-size: var(--text-l); }
+/* while marking your own: × beside each rep, its details below as before */
+.it-row:has(.it-remove) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.it-row:has(.it-remove) > :not(.it-sum):not(.it-remove) { grid-column: 1 / -1; }

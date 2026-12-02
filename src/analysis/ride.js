@@ -152,15 +152,15 @@ function recordOf(seconds, watts, {summaries = [], day = null, id = null}) {
 }
 
 function analyseRide({samples = [], pauses = [], laps = [], workout = null, ftp = 250, weight = 75, wprime = 20000, cp = null, lthr = null,
-                      summaries = [], day = null, id = null, gap = null} = {}) {
+                      summaries = [], day = null, id = null, gap = null, choice = null} = {}) {
     const paused = t => pauses.some(p => t >= p.start && t < p.end);
     const active = samples.filter(s => !paused(s.t));
     const hasPower = active.some(s => s.power > 0);
     const hasHr = active.some(s => s.heartRate > 0);
 
     // gap: a run's grade-adjusted speed (run.js); its laps sorted into work and recovery
-    const picked = pickIntervals({workout, laps, samples, pauses, ftp, gap});
-    const sorted = gap && picked.source === 'laps' ? classifyLaps(picked.intervals, gap) : picked.intervals;
+    const picked = pickIntervals({workout, laps, samples, pauses, ftp, gap, choice});
+    const sorted = gap && (picked.source === 'laps' || picked.source === 'splits') ? classifyLaps(picked.intervals, gap) : picked.intervals;
     const intervals = sorted.map(iv => ({...iv, stats: intervalStats(samples, iv, ftp, picked.target)}));
     const sets = gap ? groupSets(intervals, samples) : [];
     const reps = picked.source === 'workout' ? plannedVsActual(picked.intervals, samples) : [];
@@ -202,7 +202,7 @@ function analyseRide({samples = [], pauses = [], laps = [], workout = null, ftp 
     const avgHr = mean(hrs);
     return {
         hasPower, hasHr,
-        intervalSource: picked.source, intervals, reps, sets, target: picked.target,
+        intervalSource: picked.source, intervalChoice: choice?.mode ?? null, intervals, reps, sets, target: picked.target,
         climbs,
         wbal, powerZones,
         hrZones: hasHr ? hrZonesOf(active, lthr) : null,

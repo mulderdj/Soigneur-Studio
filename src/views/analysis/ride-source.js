@@ -55,6 +55,17 @@ const rideSource = {
         const ride = readRide(out.view);
         return ride.samples.length ? {ride} : {reason: 'unreadable', message: 'The ride\'s file holds no samples.'};
     },
+    // the intervals the rider chose for this ride (null: found automatically);
+    // a coach looking at an athlete's sees the automatic ones and can't change them
+    async intervalChoice(id) {
+        if(coachView.source()) return null;
+        return history.rideIntervals(id);
+    },
+    canEditIntervals() { return !coachView.source(); },
+    async setIntervalChoice(id, choice) {
+        if(coachView.source()) return;
+        await history.setRideIntervals(id, choice);
+    },
     async context(summary) {
         const src = coachView.source();
         if(src) return athleteSource.context(src, summary);
