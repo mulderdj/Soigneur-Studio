@@ -60,6 +60,10 @@ describe('running progress charts', () => {
     test('load: running fitness over a year', () => {
         const r = runLoadChart(data, {});
         expect(r.model.x).toHaveLength(365);
+        // the day's load on the right-hand axis, from zero; fitness and fatigue on the left
+        expect(r.model.series.map(x => x.scale ?? 'y')).toEqual(['y2', 'y', 'y']);
+        expect(r.model.y2Range[0]).toBe(0);
+        expect(r.model.y2Range[1]).toBeGreaterThan(90);
     });
 
     test('form: each metric at the usual pace, with Garmin\'s band now', () => {

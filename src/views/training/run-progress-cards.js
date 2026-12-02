@@ -236,10 +236,13 @@ function runLoadChart(data, c = {}) {
     const model = {
         x: rows.map(r => daySec(r.day)),
         series: [
-            {label: 'Load', color: c.muted, kind: 'bars', values: rows.map(r => r.tss || null)},
+            // a run's load (often 50–100) on its own axis, so fitness and fatigue (10–40) keep their shape
+            {label: 'Load', color: c.muted, kind: 'bars', scale: 'y2', values: rows.map(r => r.tss || null)},
             {label: 'Fitness', color: c.accent, width: 2.5, values: rows.map(r => r.ctl)},
             {label: 'Fatigue', color: c.hr, width: 1.5, values: rows.map(r => r.atl)},
         ],
+        y2Range: [0, Math.max(...rows.map(r => r.tss)) * 1.15],
+        y2Format: v => `${Math.round(v)}`,
         ranges: [['3m', '3 months'], ['1y', '1 year']], defaultRange: '3m',
         today: daySec(data.today),
     };
@@ -264,7 +267,7 @@ class RunLoadCard extends ToggleCard {
         const warn = last ? `<p class="card__note pc-nudge" data-k="spike">${esc(shortDay(last.day))}: ${last.km} km, ${last.pct} % longer than your longest run of the 30 days before (${last.longest} km). Single runs that jump more than 10 % go with more overuse injuries.</p>` : '';
         const cap = s.cap ? `<p class="card__note" data-k="cap">Longest run of the last 30 days: ${s.longest30} km; up to ${s.cap} km stays within 10 %.</p>` : '';
         const cons = `<p class="card__note" data-k="consistency">Last 12 weeks: ran in ${c.weeksRun} of ${c.weeks} weeks, ${c.perWeek} runs a week${c.streak > 1 ? `, ${c.streak} weeks in a row now` : ''}${c.longestBreak !== null ? `; longest break ${c.longestBreak} days (90 days)` : ''}.</p>`;
-        const how = '<p class="card__note">Fitness and fatigue from runs only (42 and 7 days), the same load as on the form card.</p>';
+        const how = '<p class="card__note">Fitness and fatigue from runs only (42 and 7 days), the same load as on the form card; bars: each day\'s load (right axis).</p>';
         return warn + cap + cons + how;
     }
     chart() { return runLoadChart(this.data, colors(this)); }
