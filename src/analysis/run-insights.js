@@ -47,7 +47,15 @@ function runPaceCurve(run, samples = [], {summaries = [], day = null, id = null,
         }
         return top;
     });
-    return {durations: CURVE, run: CURVE.map(d => best[d] ?? null), before};
+    // a best over a longer time is a best over every shorter time too (as on the
+    // power curve): a fast–walk–fast stretch can average more over 3 min than
+    // any 2 min of it, which a curve shouldn't show as a dip
+    const mine = CURVE.map(d => best[d] ?? null);
+    for(let i = CURVE.length - 2; i >= 0; i--) {
+        if(num(mine[i + 1]) && (!num(mine[i]) || mine[i + 1] > mine[i])) mine[i] = mine[i + 1];
+        if(before[i + 1] && (!before[i] || before[i + 1].speed > before[i].speed)) before[i] = before[i + 1];
+    }
+    return {durations: CURVE, run: mine, before};
 }
 
 const GRADES = [
