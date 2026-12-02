@@ -484,7 +484,7 @@ function createApp(options = {}) {
         profile:       db.prepare('SELECT data, updated_at FROM profiles WHERE user_id = ?'),
         upsertProfile: db.prepare(`INSERT INTO profiles (user_id, data, updated_at) VALUES (?, ?, ?)
                                    ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`),
-        workouts:      db.prepare('SELECT id, data, deleted, updated_at FROM workouts WHERE user_id = ? AND updated_at > ? ORDER BY updated_at'),
+        workouts:      db.prepare('SELECT id, data, deleted, updated_at FROM workouts WHERE user_id = ? AND updated_at >= ? ORDER BY updated_at'),
         upsertWorkout: db.prepare(`INSERT INTO workouts (user_id, id, data, deleted, updated_at) VALUES (?, ?, ?, 0, ?)
                                    ON CONFLICT(user_id, id) DO UPDATE SET data = excluded.data, deleted = 0, updated_at = excluded.updated_at`),
         deleteWorkout: db.prepare(`UPDATE workouts SET deleted = 1, data = '{}', updated_at = ? WHERE user_id = ? AND id = ?`),
@@ -492,7 +492,7 @@ function createApp(options = {}) {
         activity:      db.prepare('SELECT summary, fit FROM activities WHERE user_id = ? AND id = ?'),
         activitySummary: db.prepare('SELECT summary FROM activities WHERE user_id = ? AND id = ?'),
         updateActivitySummary: db.prepare('UPDATE activities SET summary = ? WHERE user_id = ? AND id = ?'),
-        plan:          db.prepare('SELECT id, data, deleted, updated_at FROM plan WHERE user_id = ? AND updated_at > ? ORDER BY updated_at'),
+        plan:          db.prepare('SELECT id, data, deleted, updated_at FROM plan WHERE user_id = ? AND updated_at >= ? ORDER BY updated_at'),
         upsertPlan:    db.prepare(`INSERT INTO plan (user_id, id, data, deleted, updated_at) VALUES (?, ?, ?, 0, ?)
                                    ON CONFLICT (user_id, id) DO UPDATE SET data = excluded.data, deleted = 0, updated_at = excluded.updated_at`),
         // a deleted entry keeps its intervals.icu link until the sync has deleted the event

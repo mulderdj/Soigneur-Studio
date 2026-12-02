@@ -94,8 +94,8 @@ function createIntervalsSync({db, options = {}}) {
         upsertRide: db.prepare(`INSERT INTO external_rides (user_id, id, summary, day, fingerprint, updated_at) VALUES (?, ?, ?, ?, ?, ?)
                                 ON CONFLICT (user_id, id) DO UPDATE SET summary = excluded.summary, day = excluded.day,
                                 fingerprint = excluded.fingerprint, updated_at = excluded.updated_at`),
-        rides:      db.prepare('SELECT summary FROM external_rides WHERE user_id = ? AND updated_at > ? ORDER BY updated_at'),
-        deletedSince: db.prepare('SELECT id FROM deleted_rides WHERE user_id = ? AND deleted_at > ?'),
+        rides:      db.prepare('SELECT summary FROM external_rides WHERE user_id = ? AND updated_at >= ? ORDER BY updated_at'),
+        deletedSince: db.prepare('SELECT id FROM deleted_rides WHERE user_id = ? AND deleted_at >= ?'),
         deleteRide: db.prepare('DELETE FROM external_rides WHERE user_id = ? AND id = ?'),
         unhide:     db.prepare('DELETE FROM hidden_rides WHERE user_id = ? AND ride_id = ?'),
         tombstone:  db.prepare(`INSERT INTO deleted_rides (user_id, id, deleted_at) VALUES (?, ?, ?)
