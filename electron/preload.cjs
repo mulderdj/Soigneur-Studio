@@ -6,4 +6,5 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('soigneurDesktop', {
     server: () => ipcRenderer.invoke('server:get'),
     setServer: origin => ipcRenderer.invoke('server:set', origin),
+    trustRoot: fingerprint => ipcRenderer.invoke('server:trust-root', fingerprint),
 });

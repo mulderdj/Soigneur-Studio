@@ -73,3 +73,49 @@ describe('server address', () => {
         expect(el.innerHTML).toBe('');
     });
 });
+
+describe('the desktop app and a server it does not trust yet', () => {
+    const FP = '6B:93:00:59:5B:9C:DF:9A:4B:D8:D4:E9:00:35:01:54:2A:65:BF:4E:D6:7A:A1:5F:46:F7:12:1A:AA:D5:D2:A6';
+    const reply = (status, body) => ({ok: status < 300, status, headers: new Headers({'content-type': 'application/json'}), json: async () => body});
+
+    afterEach(() => { delete globalThis.fetch; });
+
+    test('the check tells an untrusted certificate and an unreachable server apart from "not a server"', async () => {
+        globalThis.fetch = jest.fn()
+            .mockResolvedValueOnce(reply(502, {reason: 'untrusted-certificate', fingerprint: FP, subject: 'CN=Caddy Root'}))
+            .mockResolvedValueOnce(reply(502, {reason: 'unreachable', error: 'x'}))
+            .mockResolvedValueOnce(reply(502, {error: 'something else'}));
+        expect(await api.probe(true)).toEqual({available: false, untrusted: {fingerprint: FP, subject: 'CN=Caddy Root'}});
+        expect(await api.probe(true)).toEqual({available: false, offline: true});
+        expect(await api.probe(true)).toEqual({available: false});
+    });
+
+    test('shows the fingerprint; trusting it connects', async () => {
+        mockDesktop = true;
+        const trusted = [];
+        globalThis.soigneurDesktop = {server: async () => 'https://192.168.1.116:8443', setServer: async v => v, trustRoot: async fp => { trusted.push(fp); return true; }};
+        jest.spyOn(api, 'probe')
+            .mockResolvedValueOnce({available: false, untrusted: {fingerprint: FP, subject: 'CN=Caddy Root'}})
+            .mockResolvedValueOnce({available: true});
+        const el = mount();
+        await flush(); await flush();
+        const dlg = document.querySelector('#dialog--confirm');
+        expect(dlg.textContent).toMatch('6B:93:00:59 5B:9C:DF:9A');
+        dlg.querySelector('[data-confirm="ok"]').click();
+        await el.ready;
+        expect(trusted).toEqual([FP]);
+        expect(el.textContent).toMatch(/Connected/);
+    });
+
+    test('not trusting it: the app says so and stays away', async () => {
+        mockDesktop = true;
+        globalThis.soigneurDesktop = {server: async () => 'https://192.168.1.116:8443', setServer: async v => v, trustRoot: jest.fn()};
+        jest.spyOn(api, 'probe').mockResolvedValue({available: false, untrusted: {fingerprint: FP}});
+        const el = mount();
+        await flush(); await flush();
+        document.querySelector('#dialog--confirm [data-confirm="cancel"]').click();
+        await el.ready;
+        expect(globalThis.soigneurDesktop.trustRoot).not.toHaveBeenCalled();
+        expect(el.textContent).toMatch(/isn't trusted on this device/);
+    });
+});

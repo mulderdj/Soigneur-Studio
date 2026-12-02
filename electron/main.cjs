@@ -14,6 +14,7 @@ const { app, BrowserWindow, protocol, net, session, dialog, shell, ipcMain } = r
 const path = require('node:path');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
+const https = require('node:https');
 const { pathToFileURL } = require('node:url');
 
 const SCHEME = 'app';
@@ -51,40 +52,96 @@ function bundledRoot() {
 }
 
 // the chain the server sent (leaf, intermediate…) signed link by link, its
-// last certificate by the bundled root, each valid today, the leaf for `host`
-function chainsTo(cert, root, host) {
+// the chain the server sent (leaf first), each certificate valid today and
+// signed by the next, the leaf for `host`; null when it isn't
+function validChain(cert, host) {
     const chain = [];
     for(let c = cert; c && chain.length < 5; c = c.issuerCert) {
-        try { chain.push(new crypto.X509Certificate(c.data)); } catch(_) { return false; }
+        try { chain.push(new crypto.X509Certificate(c.data)); } catch(_) { return null; }
     }
-    if(!chain.length || !(chain[0].checkHost(host) || chain[0].checkIP(host))) return false;
+    if(!chain.length || !(chain[0].checkHost(host) || chain[0].checkIP(host))) return null;
     const now = Date.now();
-    for(const c of chain) if(Date.parse(c.validFrom) > now || Date.parse(c.validTo) < now) return false;
-    for(let i = 0; i < chain.length - 1; i++) if(!chain[i].verify(chain[i + 1].publicKey)) return false;
+    for(const c of chain) if(Date.parse(c.validFrom) > now || Date.parse(c.validTo) < now) return null;
+    for(let i = 0; i < chain.length - 1; i++) if(!chain[i].verify(chain[i + 1].publicKey)) return null;
+    return chain;
+}
+
+// the chain ends at `root` (or is signed by it)
+function endsAt(chain, root) {
     const last = chain[chain.length - 1];
     return last.fingerprint256 === root.fingerprint256 || last.verify(root.publicKey);
+}
+
+// roots the rider confirmed, per server host: <userData>/trusted-roots.json {host: [pem]}
+const trustedFile = () => path.join(app.getPath('userData'), 'trusted-roots.json');
+
+function storedRoots(host) {
+    const pems = readJson(trustedFile())?.[host];
+    return (Array.isArray(pems) ? pems : []).map(pem => {
+        try { return new crypto.X509Certificate(pem); } catch(_) { return null; }
+    }).filter(Boolean);
+}
+
+function storeRoot(host, pem) {
+    const all = readJson(trustedFile()) ?? {};
+    all[host] = [...new Set([...(Array.isArray(all[host]) ? all[host] : []), pem])];
+    fs.writeFileSync(trustedFile(), JSON.stringify(all, null, 2) + '\n', {mode: 0o600});
 }
 
 // the server in use; Settings > Server changes it (server:set)
 let origin = '';
 
+// a chain from the server that no known root vouches for: kept so the rider
+// can be asked about its root (untrustedRoot)
+let refused = null;       // {host, chain}
+let pendingRoot = null;   // {host, pem, fingerprint, subject}: the root the rider is asked about
+
+// requests to the account server go through a session of their own: after
+// the rider trusts a root, a fresh one (in memory) forgets the cached refusal
+let apiSession = null;
+let apiSessions = 0;
+
+function verifyProc(req, done) {
+    if(req.verificationResult === 'net::OK') return done(0);
+    const host = origin ? new URL(origin).hostname : null;
+    if(req.hostname !== host) return done(-3);   // the browser's own verdict
+    const chain = validChain(req.certificate, host);
+    const roots = [bundledRoot(), ...storedRoots(host)].filter(Boolean);
+    if(chain && roots.some(r => endsAt(chain, r))) return done(0);
+    refused = chain ? {host, chain} : null;
+    done(-2);
+}
+
 function trustServer() {
-    const root = bundledRoot();
-    session.defaultSession.setCertificateVerifyProc((req, done) => {
-        if(req.verificationResult === 'net::OK') return done(0);
-        const host = origin ? new URL(origin).hostname : null;
-        if(req.hostname !== host || !root) return done(-3);   // the browser's own verdict
-        done(chainsTo(req.certificate, root, host) ? 0 : -2);
+    session.defaultSession.setCertificateVerifyProc(verifyProc);
+    apiSession = session.fromPartition(`soigneur-api-${++apiSessions}`);
+    apiSession.setCertificateVerifyProc(verifyProc);
+}
+
+// the server's root, from the server itself (Caddy serves it), taken only
+// when the chain the server sent ends at it; the rider still confirms it
+function fetchRoot(base) {
+    return new Promise(resolve => {
+        const req = https.get(`${base}/soigneur-root.crt`, {rejectUnauthorized: false, timeout: 5000}, res => {
+            let body = '';
+            res.setEncoding('utf8');
+            res.on('data', d => { if(body.length < 20000) body += d; });
+            res.on('end', () => resolve(res.statusCode === 200 ? body : null));
+        });
+        req.on('error', () => resolve(null));
+        req.on('timeout', () => { req.destroy(); resolve(null); });
     });
 }
 
-// "192.168.1.20:8443" -> "https://192.168.1.20:8443"; "" -> ""; else throws
-function normalizeOrigin(text) {
-    const t = String(text ?? '').trim().replace(/\/+$/, '');
-    if(!t) return '';
-    const url = new URL(/^[a-z]+:\/\//i.test(t) ? t : `https://${t}`);
-    if(!/^https?:$/.test(url.protocol)) throw new Error('Use an http(s) address.');
-    return url.origin;
+async function untrustedRoot() {
+    const host = origin ? new URL(origin).hostname : null;
+    if(!refused || refused.host !== host) return null;
+    const pem = await fetchRoot(origin);
+    let root;
+    try { root = new crypto.X509Certificate(pem ?? ''); } catch(_) { return null; }
+    if(!root.ca || !root.verify(root.publicKey) || !endsAt(refused.chain, root)) return null;
+    pendingRoot = {host, pem: root.toString(), fingerprint: root.fingerprint256, subject: root.subject.replace(/\n/g, ', ')};
+    return pendingRoot;
 }
 
 // only the app's own page may read or change the server
@@ -100,7 +157,18 @@ function serverSetting() {
         if(next) fs.writeFileSync(file, JSON.stringify({origin: next}, null, 2) + '\n');
         else fs.rmSync(file, {force: true});
         origin = serverOrigin();
+        refused = pendingRoot = null;
         return origin;
+    });
+    // the rider confirmed the root shown to them (by its fingerprint)
+    ipcMain.handle('server:trust-root', async (e, fingerprint) => {
+        if(!fromApp(e)) throw new Error('Not allowed.');
+        const host = origin ? new URL(origin).hostname : null;
+        if(!pendingRoot || pendingRoot.host !== host || pendingRoot.fingerprint !== fingerprint) return false;
+        storeRoot(host, pendingRoot.pem);
+        refused = pendingRoot = null;
+        trustServer();                                   // a fresh session: no cached refusal
+        return true;
     });
 }
 
@@ -115,12 +183,16 @@ function serve() {
             for(const [k, v] of req.headers) if(!HOP.has(k.toLowerCase())) headers.set(k, v);
             const hasBody = !['GET', 'HEAD'].includes(req.method);
             try {
-                return await net.fetch(`${origin}${url.pathname}${url.search}`, {
+                return await apiSession.fetch(`${origin}${url.pathname}${url.search}`, {
                     method: req.method, headers, body: hasBody ? req.body : undefined, ...(hasBody ? {duplex: 'half'} : {}),
                     bypassCustomProtocolHandlers: true,
                 });
             } catch(e) {
-                return new Response(JSON.stringify({error: 'The account server cannot be reached.'}), {status: 502, headers: {'content-type': 'application/json'}});
+                const root = await untrustedRoot();
+                const body = root
+                    ? {error: "This server's certificate isn't trusted on this device yet.", reason: 'untrusted-certificate', fingerprint: root.fingerprint, subject: root.subject}
+                    : {error: 'The account server cannot be reached.', reason: 'unreachable'};
+                return new Response(JSON.stringify(body), {status: 502, headers: {'content-type': 'application/json'}});
             }
         }
         // the app's own files; anything else is the app (it routes by hash)
@@ -232,6 +304,18 @@ if(!app.requestSingleInstanceLock()) {
                     return {api, post, title: document.title, app: !!document.querySelector('body > *'), bluetooth: 'bluetooth' in navigator, server: await window.soigneurDesktop?.server()};
                 })()`);
                 console.log(`smoke: server=${origin} ${JSON.stringify(out)}`);
+                // SOIGNEUR_SMOKE=trust: a server not trusted yet is offered, trusted as a rider would, asked again
+                if(process.env.SOIGNEUR_SMOKE === 'trust') {
+                    const trust = await win.webContents.executeJavaScript(`(async () => {
+                        const first = await fetch('/api/setup').then(async r => ({status: r.status, body: await r.json().catch(() => null)}));
+                        const fp = first.body?.reason === 'untrusted-certificate' ? first.body.fingerprint : null;
+                        const trusted = fp ? await window.soigneurDesktop.trustRoot(fp) : null;
+                        const wrong = await window.soigneurDesktop.trustRoot('00:11');
+                        const after = await fetch('/api/setup').then(r => r.status + ' ' + r.headers.get('content-type')).catch(e => 'error ' + e.message);
+                        return {first: first.status + ' ' + (first.body?.reason ?? ''), fingerprint: fp, trusted, wrong, after};
+                    })()`);
+                    console.log(`smoke: trust ${JSON.stringify(trust)}`);
+                }
                 if(process.env.SOIGNEUR_SMOKE === 'bluetooth') {
                     const bt = await win.webContents.executeJavaScript(
                         `navigator.bluetooth.requestDevice({acceptAllDevices: true}).then(d => 'chose ' + d.name, e => e.name)`, true);

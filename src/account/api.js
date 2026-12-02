@@ -62,7 +62,16 @@ function probe(force = false) {
                 fetch(`${serverOrigin()}/api/setup`, {headers: {Accept: 'application/json'}}),
                 new Promise((_, fail) => setTimeout(() => fail(new Error('timeout')), PROBE_TIMEOUT_MS)),
             ]);
-            if(!res.ok || !String(res.headers.get('content-type')).includes('json')) return {available: false};
+            const isJson = String(res.headers.get('content-type')).includes('json');
+            if(!res.ok && res.status === 502 && isJson) {
+                // the desktop app's own answer: the server's certificate isn't trusted yet, or no answer
+                const why = await res.json().catch(() => ({}));
+                if(why?.reason === 'untrusted-certificate' && why.fingerprint) {
+                    return {available: false, untrusted: {fingerprint: String(why.fingerprint), subject: String(why.subject ?? '')}};
+                }
+                if(why?.reason === 'unreachable') return {available: false, offline: true};
+            }
+            if(!res.ok || !isJson) return {available: false};
             const s = await res.json();
             return {available: true, needsSetup: !!s.needsSetup, signup: !!s.signup, setupCode: !!s.setupCode};
         } catch(e) {

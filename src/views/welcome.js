@@ -20,6 +20,7 @@ import { api } from '../account/api.js';
 import { completeSignIn } from '../account/sign-in.js';
 import { platform, startPlatform } from '../platform/index.js';
 import { serverSetting } from '../platform/server.js';
+import { askTrustServer } from './trust-server.js';
 
 const SKIPPED = 'soigneur:welcome-skipped';
 
@@ -176,6 +177,12 @@ class WelcomeScreen extends HTMLElement {
                 this.server = await serverSetting.set(data.server);
                 window.dispatchEvent(new Event('account:server-changed'));
                 this.probe = await api.probe(true);
+                // the desktop app, a server with its own certificate: trusted once the rider confirms
+                if(this.probe.untrusted && await askTrustServer(this.probe.untrusted)) this.probe = await api.probe(true);
+                if(this.probe.untrusted) {
+                    this.say('This server\'s certificate isn\'t trusted on this device, so the app won\'t talk to it.');
+                    return;
+                }
                 if(!this.probe.available) {
                     this.say(this.probe.offline
                         ? 'No answer from this address. Same network? Is the server\'s certificate installed on this device?'
