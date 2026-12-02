@@ -200,7 +200,7 @@ function chosenIntervals(choice, {laps, samples, pauses, ftp, gap}) {
         return {source: splits.length ? 'splits' : 'none', intervals: splits, target: null};
     }
     case 'found': {
-        const found = gap ? detectRunIntervals(gap, {pauses, hr: samples.map(s => s?.heartRate ?? null)}) : detectIntervals(samples, ftp, pauses);
+        const found = gap ? detectRunIntervals(gap, {pauses, hr: samples.map(s => s?.heartRate ?? null), speed: samples.map(s => s?.speed ?? null)}) : detectIntervals(samples, ftp, pauses);
         return {source: found.length ? (gap ? 'detected-pace' : 'detected') : 'none', intervals: found, target: null};
     }
     case 'mine': {
@@ -221,9 +221,18 @@ function pickIntervals({workout = null, laps = [], samples = [], pauses = [], ft
         return {source: 'workout', intervals, target};
     }
     const fromLaps = intervalsFromLaps(laps, pauses, samples);
-    if(fromLaps.length) return {source: 'laps', intervals: fromLaps, target: null};
+    if(fromLaps.length) {
+        // a run: a set found in the pace beats a few pressed laps around it (a lap
+        // pressed at the start of the session, another at the end)
+        if(gap) {
+            const fromPace = detectRunIntervals(gap, {pauses, hr: samples.map(s => s?.heartRate ?? null), speed: samples.map(s => s?.speed ?? null)});
+            const reps = fromPace.filter(iv => iv.kind === 'work').length;
+            if(reps >= 3 && fromLaps.length < reps) return {source: 'detected-pace', intervals: fromPace, target: null};
+        }
+        return {source: 'laps', intervals: fromLaps, target: null};
+    }
     if(gap) {
-        const fromPace = detectRunIntervals(gap, {pauses, hr: samples.map(s => s?.heartRate ?? null)});
+        const fromPace = detectRunIntervals(gap, {pauses, hr: samples.map(s => s?.heartRate ?? null), speed: samples.map(s => s?.speed ?? null)});
         return fromPace.length ? {source: 'detected-pace', intervals: fromPace, target: null} : {source: 'none', intervals: [], target: null};
     }
     const found = detectIntervals(samples, ftp, pauses);
