@@ -204,7 +204,17 @@
     pointer-events: auto;
 }
 
-.ride:has(ride-screens.is-editing) .ride__hint ~ .ride__layout { margin-left: 0; }
+/* the dots get a row of their own: with the sensor buttons and the tools in
+   one row they were wider than a phone and pushed the page sideways */
+.ride:has(ride-screens.is-editing) .ride__header { flex-wrap: wrap; }
+.ride:has(ride-screens.is-editing) .ride__hint {
+    order: 10;
+    flex: 1 0 100%;
+    display: flex;
+    justify-content: center;
+    margin-left: 0;
+}
+.ride:has(ride-screens.is-editing) .ride__hint ~ .ride__layout { margin-left: auto; }
 
 .ride:has(ride-screens.is-editing) .ride__hint-name { display: none; }
 
