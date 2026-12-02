@@ -27,7 +27,7 @@ class RideStorage extends HTMLElement {
             .map(n => `<option value="${n}">${label(n)}</option>`).join('');
         this.innerHTML = `
             <div class="ride-storage__row">
-                <label class="ride-storage__label" for="ride-storage-kept">Keep on this device</label>
+                <label class="ride-storage__label" for="ride-storage-kept">Rides kept on this device</label>
                 <select id="ride-storage-kept" class="ride-storage__select">${options}</select>
                 <span class="ride-storage__usage" aria-live="polite"></span>
             </div>
