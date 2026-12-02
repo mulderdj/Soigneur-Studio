@@ -108,7 +108,14 @@ function filled(bests) {
 
 // run: a run's power (a watch's or a pod's) isn't the bike's, so no comparison
 function rideCurveChart({samples, summaries = [], today, id, run = null}, c = {}) {
+    // a best over a longer time counts for every shorter time too: stops between
+    // reps let 5 min average more than any 3 min, which a curve shouldn't show as a dip
     const mine = rideCurve(samples);
+    let carry = null;
+    for(const d of [...DURATIONS].reverse()) {
+        if(num(mine[d]) && (carry === null || mine[d] >= carry)) carry = mine[d];
+        else if(carry !== null && num(mine[d])) mine[d] = carry;
+    }
     const others = run ? [] : summaries.filter(s => s.id !== id);
     const best = filled(meanMaximal(others, today));
     const ever = filled(meanMaximal(others, today, Infinity));

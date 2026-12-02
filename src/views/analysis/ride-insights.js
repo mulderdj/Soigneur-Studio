@@ -15,13 +15,22 @@ const colors = el => ({
     accent: token(el, '--accent'), muted: token(el, '--muted'), hr: token(el, '--hr', '#e5484d'), good: token(el, '--good'), warn: token(el, '--warn'),
 });
 
+// a line of keys under a chart: [color, label, dashed?]
+const legend = keys => `<p class="card__note rc-legend">${keys.map(([color, label, dashed]) =>
+    `<span class="rc-key${dashed ? ' rc-key--dash' : ''}" style="--key:${color}"></span> ${esc(label)}`).join(' ')}</p>`;
+
 class InsightCard extends UPlotCard {
     head() { return `<h2 class="card__title">${esc(this.title)}</h2>`; }
-    foot() { return this.note ? `<p class="card__note">${this.note}</p>` : ''; }
+    foot() { return (this.keys ? legend(this.keys) : '') + (this.note ? `<p class="card__note">${this.note}</p>` : ''); }
 }
 
 class RepsCard extends InsightCard {
     get title() { return 'Rep by rep'; }
+    get keys() {
+        const c = colors(this), labels = (this.model?.series ?? []).map(s => s.label);
+        return [[c.accent, this.data?.run ? 'Pace' : 'Power'], ...(labels.includes('Target') ? [[c.muted, 'Target', true]] : []),
+            ...(labels.includes('Heart rate') ? [[c.hr, 'Average heart rate'], [c.hr, 'Highest heart rate', true]] : [])];
+    }
     get note() {
         return this.data?.run
             ? 'Pace per rep (bars: taller is faster) and heart rate (right-hand scale). Rising heart rate at the same pace is fatigue building.'
@@ -32,6 +41,7 @@ class RepsCard extends InsightCard {
 
 class RecoveryCard extends InsightCard {
     get title() { return 'Heart-rate recovery'; }
+    get keys() { return [[colors(this).good, 'Drop in the 60 s after the rep (bpm)']]; }
     get note() { return 'How far your heart rate drops in the 60 s after each effort (numbered as in Rep by rep). Bigger is fitter; it gets smaller as the session tires you. Efforts followed by another within a minute, like 40/20s, have no bar.'; }
     chart() { return recoveryChart(this.data, colors(this)); }
 }
