@@ -638,9 +638,26 @@ class Activity extends BaseModel {
     }
 }
 
+// riding without a workout: no steps, no targets; resistance, power or slope by hand
+const FREE_RIDE_ID = 'free-ride';
+const freeRide = () => ({
+    id: FREE_RIDE_ID,
+    meta: {
+        name: 'Free ride',
+        author: 'Soigneur Studio',
+        category: 'Free ride',
+        description: 'No workout: ride as you like and set the resistance, power or slope yourself.',
+    },
+    intervals: [],
+});
+
 class Workout extends BaseModel {
     defaultValue() {
-        return this.parse(first(builtinWorkouts));
+        return freeRide();
+    }
+
+    isFreeRide(workout) {
+        return workout?.id === FREE_RIDE_ID;
     }
 
     defaultIsValid(value) {
@@ -731,7 +748,7 @@ class Workouts extends BaseModel {
             ...this.workoutModel.parse(xml),
             id: uuid(),
         }));
-        return builtIn.concat(testProtocols());
+        return [freeRide(), ...builtIn, ...testProtocols()];
     }
 
     defaultIsValid(value) {
