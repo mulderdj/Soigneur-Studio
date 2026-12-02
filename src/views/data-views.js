@@ -1,4 +1,5 @@
 import { compatibilityProblem, esc } from './compatibility.js';
+import { startPlatform } from '../platform/index.js';
 import { xf, exists, existance, validate, equals, isNumber, last, empty, avg, toFixed, formatDate, } from '../functions.js';
 import { formatTime } from '../utils.js';
 import { models } from '../models/models.js';
@@ -2104,9 +2105,10 @@ class CompatibilityCheck extends HTMLElement {
         this.abortController = new AbortController();
         this.signal = { signal: self.abortController.signal };
 
-        if(!self.compatible()) {
-            self.show();
-        }
+        // after the platform's patch: the Android app's Bluetooth arrives with it
+        startPlatform().then(() => {
+            if(self.isConnected && !self.compatible()) self.show();
+        });
     }
     disconnectedCallback() {
         this.abortController.abort();
