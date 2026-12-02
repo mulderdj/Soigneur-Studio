@@ -12,7 +12,9 @@ describe('workout format converters', () => {
         expect(isSupported('course.FIT')).toBe(true);
         expect(isBinary('course.FIT')).toBe(true);
         expect(isBinary('workout.zwo')).toBe(false);
-        expect(isSupported('track.gpx')).toBe(false);
+        expect(isSupported('track.gpx')).toBe(true);   // routes (route-file.js)
+        expect(isSupported('track.TCX')).toBe(true);
+        expect(isSupported('track.kml')).toBe(false);
     });
 
     test('passes native ZWO XML through untouched', () => {
