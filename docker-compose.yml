@@ -58,6 +58,9 @@ services:
       # two-step sign-in (an authenticator app) required for: off (nobody;
       # every rider can still switch it on), admin, or all
       TWO_FACTOR: ${TWO_FACTOR:-off}
+      # when set, the first account (the admin) can only be made with this
+      # code: set it before a new server is reachable from the internet
+      SETUP_CODE: ${SETUP_CODE:-}
     volumes:
       - api-data:/data     # SQLite database: accounts, profiles, workouts, rides
 

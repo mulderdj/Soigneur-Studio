@@ -34,6 +34,8 @@ const { server, connections, intervalsSync, garminSync, close } = createApp({
     allowSignup: String(process.env.ALLOW_SIGNUP ?? '').toLowerCase() === 'true',
     // TWO_FACTOR=admin|all: two-step sign-in required for the admin, or for everyone
     twoFactor: String(process.env.TWO_FACTOR ?? 'off').toLowerCase(),
+    // SETUP_CODE: the first account (the admin) can only be made with this code
+    setupCode: process.env.SETUP_CODE ?? '',
     connections: {
         // the address riders open the app at, e.g. https://soigneur.lan:8443;
         // Strava sends riders back to PUBLIC_URL/api/connect/strava/callback

@@ -406,6 +406,7 @@ class RiderMenu extends HTMLElement {
                     <label class="field">Username <input class="input" name="username" autocomplete="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{1,31}"></label>
                     <label class="field">Display name <input class="input" name="displayName" maxlength="64" value="${esc(r.name)}"></label>
                     <label class="field">Password <input class="input" name="password" type="password" autocomplete="new-password" minlength="12" required></label>
+                    ${this.server.setupCode ? '<label class="field">Setup code <input class="input" name="setupCode" autocomplete="off" required><small>SETUP_CODE in the server\'s .env</small></label>' : ''}
                     <button type="submit" class="btn rm--btn rm--primary btn--primary">Create admin account</button>
                 </form>` : `
                 <p class="rm--lead">${relink ? `Sign in again as @${esc(r.account.username)} to resume syncing.` :
