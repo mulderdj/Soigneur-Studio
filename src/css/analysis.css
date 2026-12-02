@@ -346,6 +346,7 @@ ride-chart:fullscreen { background-color: var(--surface); }
     .rp,
     .rp-body,
     ride-insights,
+    run-insights,
     ride-cards {
         gap: var(--space-3);
     }
@@ -443,14 +444,17 @@ ride-chart:fullscreen { background-color: var(--surface); }
 
 /* ---------- extra charts (ride-insights.js) ---------- */
 
-ride-insights {
+ride-insights,
+run-insights {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
     gap: var(--space-2);
     align-items: start;
 }
 
-ride-insights[hidden] { display: none; }
+ride-insights[hidden],
+run-insights[hidden] { display: none; }
+run-thirds-card { display: block; }
 
 /* ---------- cards ---------- */
 
@@ -594,3 +598,8 @@ ride-cards {
 .rn-form .btn { justify-self: end; }
 /* taller or shorter, never wider than its card */
 .rn-form textarea { resize: vertical; width: 100%; max-width: 100%; }
+
+/* the run page's first third against last: better and worse */
+.rc-table td[data-tone="good"] { color: var(--good); }
+.rc-table td[data-tone="warn"] { color: var(--warn); }
+.it-sets { margin: 0 0 var(--space-2); font-size: var(--text-s); }

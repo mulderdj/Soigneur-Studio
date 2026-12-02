@@ -37,13 +37,13 @@ describe('records to 1 s samples', () => {
     test('nonsense values are null; laps are seconds from the start', () => {
         const r = samplesFromRecords([rec(0, {power: 65535, heart_rate: 255, cadence: 90})], [{start_time: T, timestamp: T + 300000}, {start_time: T + 300000, timestamp: T + 600000}]);
         expect(r.samples[0]).toMatchObject({power: null, heartRate: null, cadence: 90});
-        expect(r.laps).toEqual([{start: 0, end: 300}, {start: 300, end: 600}]);
+        expect(r.laps).toEqual([{start: 0, end: 300, trigger: null}, {start: 300, end: 600, trigger: null}]);
     });
 
     test('Garmin laps: the end from start + elapsed time (their timestamp reads as the ride\'s start)', () => {
         const r = samplesFromRecords([rec(0, {power: 1}), rec(3000, {power: 1})],
             [{start_time: T, timestamp: T, total_elapsed_time: 1282.1}, {start_time: T + 1283000, timestamp: T, total_elapsed_time: 1689.2}]);
-        expect(r.laps).toEqual([{start: 0, end: 1282}, {start: 1283, end: 2972}]);
+        expect(r.laps).toEqual([{start: 0, end: 1282, trigger: null}, {start: 1283, end: 2972, trigger: null}]);
     });
 
     test('a short auto-pause the file marks with timer events is a pause, not a held line', () => {

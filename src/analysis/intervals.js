@@ -1,12 +1,15 @@
 // @ts-check
 //
 // A ride's intervals, from (in this order) the workout it followed, the
-// file's laps, or the power itself.
+// file's laps (the pressed ones: run-intervals.js), or the power itself; a
+// run's from its grade-adjusted pace instead of power.
 //
 //   interval = {start, end, kind: 'work'|'rest'|'lap', target?, planned?, rep?, lap?, paused?}
 //   start/end: seconds on the ride's time line (samples[t]); end exclusive.
 //   A planned rep the ride never reached has start = end = null.
 //
+
+import { pressedLaps, detectRunIntervals } from './run-intervals.js';
 
 const WORK = 0.88;      // a step at or above 88 % FTP is work (tempo and up); detection uses the same
 const SMOOTH = 30;      // s, rolling average for detection
@@ -109,7 +112,8 @@ function stepsOnLaps(workout, samples, {ftp, pauses, laps}) {
     return {intervals, target};
 }
 
-function intervalsFromLaps(laps = [], pauses = []) {
+function intervalsFromLaps(allLaps = [], pauses = [], samples = []) {
+    const laps = pressedLaps(allLaps, samples);
     if(laps.length < 2) return [];
     return laps.map((l, i) => {
         const paused = pausedIn(l.start, l.end, pauses);
@@ -154,13 +158,18 @@ function detectIntervals(samples, ftp, pauses = []) {
     return merged.filter(e => e.end - e.start >= MIN_EFFORT).map((e, i) => ({...e, kind: 'work', rep: i + 1}));
 }
 
-function pickIntervals({workout = null, laps = [], samples = [], pauses = [], ftp = 0} = {}) {
+// gap: a run's grade-adjusted speed per sample (its intervals come from pace, not power)
+function pickIntervals({workout = null, laps = [], samples = [], pauses = [], ftp = 0, gap = null} = {}) {
     if(workout?.intervals?.length) {
         const {intervals, target} = intervalsFromSteps(workout, samples, {ftp, pauses, laps});
         return {source: 'workout', intervals, target};
     }
-    const fromLaps = intervalsFromLaps(laps, pauses);
+    const fromLaps = intervalsFromLaps(laps, pauses, samples);
     if(fromLaps.length) return {source: 'laps', intervals: fromLaps, target: null};
+    if(gap) {
+        const fromPace = detectRunIntervals(gap, {pauses, hr: samples.map(s => s?.heartRate ?? null)});
+        return fromPace.length ? {source: 'detected-pace', intervals: fromPace, target: null} : {source: 'none', intervals: [], target: null};
+    }
     const found = detectIntervals(samples, ftp, pauses);
     if(found.length) return {source: 'detected', intervals: found, target: null};
     return {source: 'none', intervals: [], target: null};

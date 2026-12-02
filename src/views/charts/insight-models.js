@@ -25,9 +25,13 @@ const empty = () => ({model: {x: [], series: []}, readout: () => null});
 
 // --- per ride ---------------------------------------------------------------
 
+// a run without power: its reps by pace (as speed, so faster stands taller)
+const fmtPaceS = s => (num(s) && s > 0 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '–');
+
 function repsChart({analysis, ftp}, c = {}) {
     const list = reps(analysis, ftp);
     if(list.length < 2) return empty();
+    const byPace = !list.some(r => num(r.power)) && list.some(r => num(r.pace));
     const model = {
         time: false,
         x: list.map(r => r.n),
@@ -35,22 +39,24 @@ function repsChart({analysis, ftp}, c = {}) {
         xRange: [0.5, list.length + 0.5],
         xFormat: n => `${n}`,
         series: [
-            {label: 'Power', color: c.accent, kind: 'bars', values: list.map(r => r.power)},
-            ...(list.some(r => num(r.target)) ? [{label: 'Target', color: c.muted, values: list.map(r => r.target), dash: [5, 4], width: 2, points: true}] : []),
+            byPace ? {label: 'Pace', color: c.accent, kind: 'bars', values: list.map(r => (num(r.pace) ? 1000 / r.pace : null))}
+                   : {label: 'Power', color: c.accent, kind: 'bars', values: list.map(r => r.power)},
+            ...(!byPace && list.some(r => num(r.target)) ? [{label: 'Target', color: c.muted, values: list.map(r => r.target), dash: [5, 4], width: 2, points: true}] : []),
             ...(list.some(r => num(r.hr)) ? [
                 {label: 'Heart rate', color: c.hr, values: list.map(r => r.hr), scale: 'y2', width: 2, points: true},
                 {label: 'Max heart rate', color: c.hr, values: list.map(r => r.maxHr), scale: 'y2', width: 1, dash: [2, 3]},
             ] : []),
         ],
-        yRange: [0, null],
-        yFormat: v => `${v}`,
+        yRange: byPace ? [Math.min(...list.map(r => (num(r.pace) ? 1000 / r.pace : Infinity))) * 0.9, null] : [0, null],
+        yFormat: byPace ? v => fmtPaceS(1000 / v) : v => `${v}`,
         y2Format: v => `${v}`,
     };
     const readout = (i) => {
         const r = list[i];
         if(!r) return null;
-        return {title: `Effort ${r.n}`, rows: [
-            {label: 'Power', color: c.accent, value: num(r.power) ? `${r.power} W` : '–'},
+        return {title: `${byPace ? 'Rep' : 'Effort'} ${r.n}`, rows: [
+            byPace ? {label: 'Pace', color: c.accent, value: `${fmtPaceS(r.pace)} /km`}
+                   : {label: 'Power', color: c.accent, value: num(r.power) ? `${r.power} W` : '–'},
             ...(num(r.target) ? [{label: 'Target', color: c.muted, value: `${r.target} W`}] : []),
             ...(num(r.hr) ? [{label: 'Heart rate', color: c.hr, value: `${r.hr} bpm`, note: num(r.maxHr) ? `max ${r.maxHr}` : undefined}] : []),
         ], more: []};
