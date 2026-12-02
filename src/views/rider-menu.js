@@ -45,13 +45,20 @@ const connectReturn = (() => {
     try {
         const params = new URL(window.location.href).searchParams;
         if(params.get('connect') !== 'strava') return null;
-        const out = {result: params.get('result'), message: params.get('message')};
-        ['connect', 'result', 'message'].forEach(k => params.delete(k));
+        const out = {result: params.get('result'), reason: params.get('reason')};
+        ['connect', 'result', 'reason', 'message'].forEach(k => params.delete(k));
         const qs = params.toString();
         window.history.replaceState({}, document.title, window.location.pathname + (qs ? `?${qs}` : ''));
         return out;
     } catch(e) { return null; }
 })();
+
+// the app's own words for what came back from Strava (only these: a link can't add text)
+const STRAVA_REASONS = {
+    expired: 'The Strava sign-in expired. Try again.',
+    scope: 'Allow "Upload your activities" on Strava so rides can be sent.',
+    refused: 'Strava refused the connection. Try again in a moment.',
+};
 
 const GARMIN_IMPORT_URL = 'https://connect.garmin.com/modern/import-data';
 
@@ -212,7 +219,7 @@ class RiderMenu extends HTMLElement {
             const messages = {
                 connected: ['Strava connected. New rides upload automatically.', 'good'],
                 cancelled: ['Strava connection cancelled.', 'warn'],
-                error: [connectReturn.message || 'Strava could not be connected.', 'warn'],
+                error: [STRAVA_REASONS[connectReturn.reason] ?? 'Strava could not be connected.', 'warn'],
             };
             const [text, level] = messages[connectReturn.result] ?? messages.error;
             setTimeout(() => {

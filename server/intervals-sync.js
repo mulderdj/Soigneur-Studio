@@ -493,6 +493,11 @@ function createIntervalsSync({db, options = {}}) {
             if(typeof s !== 'object' || s === null || s.source !== 'fit' || typeof s.day !== 'string' ||
                !/^\d{4}-\d{2}-\d{2}$/.test(s.day)) fail(400, 'Expected {summary: {source: "fit", day, ...}}.');
             const summary = {...s, id};
+            // a limit for a misused account: far beyond years of rides
+            const n = db.prepare('SELECT COUNT(*) AS n FROM external_rides WHERE user_id = ?').get(auth.user.id).n;
+            if(n >= 50000 && !db.prepare('SELECT 1 FROM external_rides WHERE user_id = ? AND id = ?').get(auth.user.id, id)) {
+                fail(413, 'This account has reached the limit of 50000 rides on this server.');
+            }
             // imported again on purpose: no longer deleted
             q.undelete.run(auth.user.id, id);
             q.upsertRide.run(auth.user.id, id, JSON.stringify(summary), summary.day, null, now());

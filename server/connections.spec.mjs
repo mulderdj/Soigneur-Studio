@@ -159,7 +159,7 @@ test('Strava: refused scope, cancelled, and not configured', async () => {
     const state = new URL(start.json.url).searchParams.get('state');
     const cb = await call('GET', `/api/connect/strava/callback?state=${state}&code=good&scope=read`);
     assert.match(cb.location, /result=error/);
-    assert.match(decodeURIComponent(cb.location), /Upload your activities/);
+    assert.match(cb.location, /reason=scope$/);           // a code: the app has its own words for it
     stop();
 
     const s2 = await setup({stravaConfigured: false});

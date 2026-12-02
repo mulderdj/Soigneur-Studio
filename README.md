@@ -112,6 +112,8 @@ Set `SOIGNEUR_SECRET` in `.env` (`openssl rand -base64 32`) and the riders' inte
 
 **Guessing passwords.** After 10 wrong passwords for one account, or 30 from one address, sign-in is blocked for 10 minutes (kept in the database, so a restart doesn't lift it). Every failure is logged as `soigneur: sign-in failed user=<name> ip=<address>` in `docker logs soigneur-studio-api`, for fail2ban: log the container to journald (`logging: {driver: journald}` on the `api` service) and use a filter with `failregex = ^.*soigneur: sign-in failed user=\S* ip=<HOST>$`, `backend = systemd`, `journalmatch = CONTAINER_NAME=soigneur-studio-api` and `chain = DOCKER-USER`. A new server reachable from the internet: set `SETUP_CODE` first, and the admin account can only be made with it.
 
+**Limits.** One account keeps at most 2 GB of rides, 5,000 workouts, 20,000 plan entries and 20,000 comments, and sign-in for one account is blocked after 50 failures from all addresses together. The account server trusts the client address Caddy passes on (`X-Forwarded-For`): run it behind Caddy as the Docker setup does, never on its own port on the internet (`npm run server` is for development).
+
 * **Riding on the same machine:** open `http://localhost:8080`. No certificate needed.
 * **Riding on another device** (Docker on a notebook or NAS, riding on a PC or Android phone): start it with the address the other devices use, then open `https://<that address>:8443` there.
 

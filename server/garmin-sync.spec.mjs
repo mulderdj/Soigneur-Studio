@@ -423,3 +423,18 @@ test('outdoor .fit enrichment populates decoupling and durability once and prese
         assert.deepEqual(after.durability, longRide.durability);
     } finally { stop(); }
 });
+
+test('with SOIGNEUR_SECRET the 24-hour token is stored sealed, and still reused', async () => {
+    process.env.SOIGNEUR_SECRET = 'garmin-token-test-secret';
+    const {app, call, token, userId, fake, stop} = await setup();
+    try {
+        await connect(call, token);
+        const stored = app.db.prepare('SELECT token FROM garmin_sync WHERE user_id = ?').get(userId).token;
+        assert.ok(stored.startsWith('enc1:'));
+        const tokens = () => fake.log.filter(l => l.method === 'POST').length;
+        await app.garminSync.run(userId);
+        const before = tokens();
+        await app.garminSync.run(userId);
+        assert.equal(tokens(), before);              // read back from the sealed value, not fetched again
+    } finally { stop(); delete process.env.SOIGNEUR_SECRET; }
+});

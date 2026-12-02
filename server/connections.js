@@ -337,16 +337,17 @@ function createConnections({db, fail, options = {}}) {
 
         // Strava sends the browser here; no Authorization header, the state proves who it is
         route('GET', '/api/connect/strava/callback', async ({url}) => {
-            const back = (result, message) => ({redirect: `${publicUrl || ''}/?connect=strava&result=${result}` +
-                                                         (message ? `&message=${encodeURIComponent(message)}` : '')});
+            // a code, not text: the app shows its own words for it (a link can't make it say anything else)
+            const back = (result, reason) => ({redirect: `${publicUrl || ''}/?connect=strava&result=${result}` +
+                                                        (reason ? `&reason=${reason}` : '')});
             const state = url.searchParams.get('state') ?? '';
             const row = q.takeState.get(state);
             q.dropState.run(state, Date.now());
-            if(!row || row.expires_at < Date.now()) return back('error', 'The Strava sign-in expired. Try again.');
+            if(!row || row.expires_at < Date.now()) return back('error', 'expired');
             if(url.searchParams.get('error')) return back('cancelled');
             const scope = url.searchParams.get('scope') ?? '';
             if(!scope.split(',').includes('activity:write')) {
-                return back('error', 'Allow "Upload your activities" on Strava so rides can be sent.');
+                return back('error', 'scope');
             }
             try {
                 const t = await stravaToken({grant_type: 'authorization_code', code: url.searchParams.get('code') ?? ''});
@@ -357,7 +358,7 @@ function createConnections({db, fail, options = {}}) {
                 }), 1, Date.now());
                 return back('connected');
             } catch(e) {
-                return back('error', e.message);
+                return back('error', 'refused');
             }
         });
 

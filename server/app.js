@@ -28,6 +28,9 @@ const MAX_RIDE_BYTES = 25 * 1024 * 1024;      // a ride upload (base64 .fit + su
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const LOGIN_MAX_FAILS = 10;
 const LOGIN_IP_MAX_FAILS = 30;
+const LOGIN_NAME_MAX_FAILS = 50;              // one account, from every address together (a botnet)
+// what one account may keep: generous for a rider, a limit for a misused account
+const QUOTA = {workouts: 5000, plan: 20000, ratings: 50000, hidden: 50000, comments: 20000, rideBytes: 2 * 1024 ** 3};
 const MAX_RATE_ENTRIES = 1000;
 const MAX_ACCESS_TOKENS = 20;
 const MAX_AVATAR_LEN = 48000;
@@ -408,6 +411,7 @@ function createApp(options = {}) {
     const twoFactorPolicy = ['admin', 'all'].includes(options.twoFactor) ? options.twoFactor : 'off';
     const twoFactorRequired = u => twoFactorPolicy === 'all' || (twoFactorPolicy === 'admin' && u.role === 'admin');
     const log = options.log ?? console;
+    const quota = {...QUOTA, ...(options.quota ?? {})};   // tests set small ones
     // the admin's first account needs this code when SETUP_CODE is set
     const setupCode = typeof options.setupCode === 'string' && options.setupCode.trim() ? options.setupCode.trim() : null;
     const connections = createConnections({db, fail, options: options.connections});
@@ -673,6 +677,15 @@ function createApp(options = {}) {
     function checkLoginRate(req, username) {
         checkRate(`ip:${clientIp(req)}`, LOGIN_IP_MAX_FAILS, req, username);
         checkRate(`user:${clientKey(req, username)}`, LOGIN_MAX_FAILS, req, username);
+        checkRate(`name:${String(username ?? '').toLowerCase()}`, LOGIN_NAME_MAX_FAILS, req, username);
+    }
+
+    // a new row past the account's limit is refused (changing a row it has is fine)
+    function checkQuota(table, userCol, idCol, userId, id, max, what, extra = '') {
+        const n = db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${userCol} = ? ${extra}`).get(userId).n;
+        if(n < max) return;
+        if(id !== undefined && db.prepare(`SELECT 1 FROM ${table} WHERE ${userCol} = ? AND ${idCol} = ? ${extra}`).get(userId, id)) return;
+        fail(413, `This account has reached the limit of ${max} ${what} on this server.`, 'quota');
     }
 
     // one line per failed sign-in for fail2ban and the like:
@@ -681,6 +694,7 @@ function createApp(options = {}) {
         log.warn(`soigneur: sign-in failed user=${logSafe(username)} ip=${clientIp(req)}`);
         noteFail(`ip:${clientIp(req)}`);
         noteFail(`user:${clientKey(req, username)}`);
+        noteFail(`name:${String(username ?? '').toLowerCase()}`);
     }
 
     // keeps at least one enabled admin
@@ -900,6 +914,7 @@ function createApp(options = {}) {
         const text = typeof body.text === 'string' ? body.text.trim() : '';
         if(!text || text.length > max) fail(400, `A comment is 1 to ${max} characters.`);
         if(q.commentCount.get(auth.user.id, body.day).n >= 200) fail(400, 'Too many comments on that day.');
+        checkQuota('comments', 'athlete_id', 'id', auth.user.id, undefined, quota.comments, 'comments');
         const author = viewerOf(auth);
         const source = auth.access ? 'ai' : null;
         const id = newId();
@@ -979,6 +994,7 @@ function createApp(options = {}) {
     route('PUT', '/api/me/workouts/:id', ({auth, body, params}) => {
         const id = validId(params.id);
         if(typeof body.data !== 'object' || body.data === null || Array.isArray(body.data)) fail(400, 'Expected {data: {...}}.');
+        checkQuota('workouts', 'user_id', 'id', auth.user.id, id, quota.workouts, 'workouts', 'AND deleted = 0');
         const t = now();
         q.upsertWorkout.run(auth.user.id, id, JSON.stringify(body.data), t);
         return {updatedAt: t};
@@ -1083,6 +1099,7 @@ function createApp(options = {}) {
     route('PUT', '/api/me/plan/:id', ({auth, body, params}) => {
         const id = validId(params.id);
         if(typeof body.data !== 'object' || body.data === null || Array.isArray(body.data)) fail(400, 'Expected {data: {...}}.');
+        checkQuota('plan', 'user_id', 'id', auth.user.id, id, quota.plan, 'plan entries', 'AND deleted = 0');
         const data = sanitizePlanData(auth.user.id, id, body.data, auth.coach);
         const t = now();
         q.upsertPlan.run(auth.user.id, id, JSON.stringify(data), t);
@@ -1098,6 +1115,10 @@ function createApp(options = {}) {
             validId(item?.id);
             if(typeof item?.data !== 'object' || item.data === null || Array.isArray(item.data)) fail(400, 'Expected {put: [{id, data: {...}}]}.');
         }
+        const have = db.prepare('SELECT COUNT(*) AS n FROM plan WHERE user_id = ? AND deleted = 0').get(auth.user.id).n;
+        const known = db.prepare('SELECT 1 FROM plan WHERE user_id = ? AND id = ? AND deleted = 0');
+        const added = put.filter(item => !known.get(auth.user.id, item.id)).length;
+        if(added && have + added > quota.plan) fail(413, `This account has reached the limit of ${quota.plan} plan entries on this server.`, 'quota');
         const t = now();
         db.exec('BEGIN IMMEDIATE');
         try {
@@ -1126,6 +1147,7 @@ function createApp(options = {}) {
     route('PUT', '/api/me/ride-ratings/:id', ({auth, body, params}) => {
         const id = validId(params.id);
         if(!Number.isInteger(body?.rpe) || body.rpe < 1 || body.rpe > 10) fail(400, 'Expected {rpe: 1 to 10}.');
+        checkQuota('ride_ratings', 'user_id', 'ride_id', auth.user.id, id, quota.ratings, 'ride ratings');
         q.rate.run(auth.user.id, id, body.rpe, now());
         return {ok: true};
     }, {auth: true});
@@ -1140,7 +1162,9 @@ function createApp(options = {}) {
         ({ids: q.hiddenRides.all(auth.user.id).map(r => r.ride_id)}), {auth: true});
 
     route('PUT', '/api/me/hidden-rides/:id', ({auth, params}) => {
-        q.hideRide.run(auth.user.id, validId(params.id));
+        const id = validId(params.id);
+        checkQuota('hidden_rides', 'user_id', 'ride_id', auth.user.id, id, quota.hidden, 'hidden rides');
+        q.hideRide.run(auth.user.id, id);
         return {ok: true};
     }, {auth: true});
 
@@ -1175,6 +1199,8 @@ function createApp(options = {}) {
         if(typeof body.fit !== 'string' || body.fit.length === 0) fail(400, 'Missing .fit data.');
         const fit = Buffer.from(body.fit, 'base64');
         if(fit.length < 14 || fit.toString('ascii', 8, 12) !== '.FIT') fail(400, 'That is not a .fit file.');
+        const stored = db.prepare('SELECT COALESCE(SUM(length(fit)), 0) AS b FROM activities WHERE user_id = ?').get(auth.user.id).b;
+        if(stored + fit.length > quota.rideBytes) fail(413, 'This account has reached its storage limit for rides on this server.', 'quota');
         const summary = typeof body.summary === 'object' && body.summary !== null ? body.summary : {};
         const keep = {
             name: String(summary.name ?? 'Ride').slice(0, 200),

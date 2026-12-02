@@ -16,7 +16,10 @@
 //
 
 const { toSummary, wellnessFrom, thresholdsFrom, WINDOW_DAYS } = require('./garmin.js');
-const { sealJson, openJson } = require('./secrets.js');
+const { sealJson, openJson, sealed } = require('./secrets.js');
+// the 24-hour Garmin token is sealed like the key it comes from
+const sealToken = t => { if(!t) return null; const v = sealJson({token: t}); return sealed(v) ? v : t; };   // no secret: as is
+const openToken = v => (v && sealed(v) ? openJson(v).token : v);
 
 const DAY_MS = 86400000;
 const HEALTH_FIRST_DAYS = 90;
@@ -156,9 +159,9 @@ function createGarminSync({db, options = {}}) {
         async function token(force = false) {
             if(!force && fresh && fresh.exp > now() / 1000) return fresh.token;
             const s = q.state.get(userId);
-            if(!force && s?.token && s.token_exp - now() / 1000 > RENEW_BEFORE_S) return s.token;
+            if(!force && s?.token && s.token_exp - now() / 1000 > RENEW_BEFORE_S) return openToken(s.token);
             fresh = await newToken(apiKey);
-            q.setToken.run(fresh.token, fresh.exp, userId);
+            q.setToken.run(sealToken(fresh.token), fresh.exp, userId);
             return fresh.token;
         }
 
@@ -389,7 +392,7 @@ function createGarminSync({db, options = {}}) {
             }
             q.saveConn.run(auth.user.id, sealJson({apiKey, expiresOn}), now());
             q.ensure.run(auth.user.id);
-            q.setToken.run(t.token, t.exp, auth.user.id);
+            q.setToken.run(sealToken(t.token), t.exp, auth.user.id);
             q.setRun.run(null, null, auth.user.id);
             run(auth.user.id).catch(() => {});
             return {ok: true, garmin: status(auth.user.id)};

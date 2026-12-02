@@ -66,8 +66,16 @@ function sealAll(db, log = console) {
     }
     const update = db.prepare('UPDATE connections SET data = ? WHERE user_id = ? AND service = ?');
     for(const r of plain) update.run(sealJson(JSON.parse(r.data)), r.user_id, r.service);
-    if(plain.length) log.log(`Sealed ${plain.length} service key(s) with SOIGNEUR_SECRET.`);
-    return plain.length;
+    // Garmin's 24-hour tokens (garmin-sync.js), when that table is there
+    let tokens = 0;
+    if(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'garmin_sync'").get()) {
+        const seal = db.prepare('UPDATE garmin_sync SET token = ? WHERE user_id = ?');
+        for(const r of db.prepare('SELECT user_id, token FROM garmin_sync WHERE token IS NOT NULL').all()) {
+            if(!sealed(r.token)) { seal.run(sealJson({token: r.token}), r.user_id); tokens++; }
+        }
+    }
+    if(plain.length + tokens) log.log(`Sealed ${plain.length} service key(s) and ${tokens} token(s) with SOIGNEUR_SECRET.`);
+    return plain.length + tokens;
 }
 
 module.exports = { sealJson, openJson, sealAll, sealed };

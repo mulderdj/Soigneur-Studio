@@ -15,10 +15,11 @@ async function start(options = {}) {
     const app = createApp({log, ...options});
     await new Promise(r => app.server.listen(0, '127.0.0.1', r));
     const base = `http://127.0.0.1:${app.server.address().port}`;
-    const call = async (method, p, {token, body} = {}) => {
+    const call = async (method, p, {token, body, ip} = {}) => {
         const res = await fetch(base + p, {
             method,
-            headers: {...(body ? {'content-type': 'application/json'} : {}), ...(token ? {authorization: `Bearer ${token}`} : {})},
+            headers: {...(body ? {'content-type': 'application/json'} : {}), ...(token ? {authorization: `Bearer ${token}`} : {}),
+                      ...(ip ? {'x-forwarded-for': ip} : {})},
             body: body ? JSON.stringify(body) : undefined,
         });
         let json = null; try { json = await res.json(); } catch(e) {}
@@ -71,4 +72,49 @@ test('without SETUP_CODE the first sign-up works as before', async (t) => {
     t.after(stop);
     assert.equal((await call('GET', '/api/setup')).json.setupCode, undefined);
     assert.equal((await call('POST', '/api/auth/register', {body: {username: 'dj', password: PW}})).status, 201);
+});
+
+
+test('one account from many addresses: blocked after 50 failures together', async (t) => {
+    const {call, stop} = await start();
+    t.after(stop);
+    await call('POST', '/api/auth/register', {body: {username: 'dj', password: PW}});
+    // 9 tries from each of 6 addresses: every address stays under its own limit of 10
+    for(let a = 1; a <= 6; a++) {
+        for(let i = 0; i < 9; i++) await call('POST', '/api/auth/login', {ip: `203.0.113.${a}`, body: {username: 'dj', password: 'wrong-password-x'}});
+    }
+    const r = await call('POST', '/api/auth/login', {ip: '203.0.113.99', body: {username: 'dj', password: PW}});
+    assert.equal(r.status, 429);
+    // another account isn't affected
+    assert.notEqual((await call('POST', '/api/auth/login', {ip: '203.0.113.99', body: {username: 'ane', password: PW}})).status, 429);
+});
+
+test('limits: a misused account can\'t fill the disk', async (t) => {
+    const {call, stop} = await start({quota: {workouts: 2, plan: 3, ratings: 2, hidden: 2, comments: 2, rideBytes: 60}});
+    t.after(stop);
+    const token = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: PW}})).json.token;
+    const put = (p, body) => call('PUT', p, {token, body});
+    assert.equal((await put('/api/me/workouts/w1', {data: {}})).status, 200);
+    assert.equal((await put('/api/me/workouts/w2', {data: {}})).status, 200);
+    const over = await put('/api/me/workouts/w3', {data: {}});
+    assert.equal(over.status, 413);
+    assert.equal(over.json.reason, 'quota');
+    assert.equal((await put('/api/me/workouts/w2', {data: {changed: true}})).status, 200);     // changing one it has: fine
+    await call('DELETE', '/api/me/workouts/w1', {token});
+    assert.equal((await put('/api/me/workouts/w3', {data: {}})).status, 200);                  // room again
+
+    const batch = n => ({put: Array.from({length: n}, (_, i) => ({id: `p${i}`, data: {day: '2026-12-01'}}))});
+    assert.equal((await call('POST', '/api/me/plan/batch', {token, body: batch(4)})).status, 413);
+    assert.equal((await call('POST', '/api/me/plan/batch', {token, body: batch(3)})).status, 200);
+
+    for(const id of ['r1', 'r2']) assert.equal((await put(`/api/me/ride-ratings/${id}`, {rpe: 5})).status, 200);
+    assert.equal((await put('/api/me/ride-ratings/r3', {rpe: 5})).status, 413);
+    for(const id of ['r1', 'r2']) assert.equal((await put(`/api/me/hidden-rides/${id}`, {})).status, 200);
+    assert.equal((await put('/api/me/hidden-rides/r3', {})).status, 413);
+    for(const n of [1, 2]) assert.equal((await call('POST', '/api/me/comments', {token, body: {day: '2026-12-01', text: `c${n}`}})).status, 201);
+    assert.equal((await call('POST', '/api/me/comments', {token, body: {day: '2026-12-02', text: 'c3'}})).status, 413);
+
+    const fit = n => Buffer.concat([Buffer.from([14, 0x20, 0, 0, 0, 0, 0, 0]), Buffer.from('.FIT'), Buffer.alloc(n - 12)]).toString('base64');
+    assert.equal((await call('POST', '/api/me/activities', {token, body: {id: 'a1', fit: fit(40), summary: {}}})).status, 201);
+    assert.equal((await call('POST', '/api/me/activities', {token, body: {id: 'a2', fit: fit(40), summary: {}}})).status, 413);
 });
