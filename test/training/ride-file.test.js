@@ -42,7 +42,7 @@ describe('runs read once for the running progress cards', () => {
     test('recent unread runs are fetched; read, old, ridden and gone ones are not; a 404 isn\'t asked again', async () => {
         const run = (id, day, extra = {}) => idb.put('externalRides', {id, sport: 'running', day, start: Date.parse(day), name: id, ...extra});
         await run('garmin-new', '2026-11-20');
-        await run('garmin-done', '2026-11-21', {runAnalysed: 3});
+        await run('garmin-done', '2026-11-21', {runAnalysed: 4});
         await run('garmin-old', '2025-01-01');
         await run('icu-gone', '2026-11-22');
         await idb.put('externalRides', {id: 'garmin-ride', sport: 'cycling', day: '2026-11-22'});
@@ -57,7 +57,7 @@ describe('runs read once for the running progress cards', () => {
         expect(calls.sort()).toEqual(['/me/rides/garmin-new/file', '/me/rides/icu-gone/file']);
         expect(out).toEqual({read: 1, failed: 1});
         expect(seen.at(-1)).toEqual({done: 2, total: 2});
-        expect((await idb.get('externalRides', 'garmin-new')).runAnalysed).toBe(3);
+        expect((await idb.get('externalRides', 'garmin-new')).runAnalysed).toBe(4);
         expect((await idb.get('externalRides', 'icu-gone')).runUnreadable).toBe(true);
         calls.length = 0;
         await history.backfillRuns({today: '2026-12-01'});

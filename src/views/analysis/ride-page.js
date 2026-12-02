@@ -256,7 +256,7 @@ class RidePage extends HTMLElement {
         /** @type {any} */ (this.querySelector('ride-notes')).data = {rideId: this.rideId, day: this.summary.day};
         const table = document.createElement('interval-table');
         this.querySelector('.rp-intervals').append(table);
-        table.data = {analysis: a, ftp: this.context.ftp};
+        table.data = {analysis: a, ftp: this.context.ftp, run: !!this.run};
         table.addEventListener('interval-zoom', e => this.$chart.zoomTo(e.detail.start, e.detail.end));
         // a click on the chart opens that interval's details
         this.$chart.addEventListener('ride-chart:pick', e => table.openAt(e.detail.index));
