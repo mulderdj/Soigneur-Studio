@@ -134,6 +134,13 @@ describe('the run page\'s extra cards', () => {
         expect(c.before[c.durations.indexOf(300)].speed).toBe(4.6);    // June is more than 90 days back
     });
 
+    test('pace curve never dips: fast, walk, fast counts for the shorter times too', () => {
+        const samples = runOf([[600, 3.0, 150], [60, 5.0, 175], [60, 1.4, 160], [60, 5.0, 178], [600, 3.0, 150]]);
+        const c = runPaceCurve(analyseRun(samples), samples, {});
+        const pts = c.run.filter(Number.isFinite);
+        for(let i = 1; i < pts.length; i++) expect(pts[i]).toBeLessThanOrEqual(pts[i - 1] + 1e-9);
+    });
+
     test('form by gradient: bands with enough running, first half and second', () => {
         const hills = runOf(Array.from({length: 8}, () => [[180, 2.6, 150, 7], [180, 3.4, 140, -7], [180, 3.0, 145, 0]]).flat());
         const run = analyseRun(hills);
