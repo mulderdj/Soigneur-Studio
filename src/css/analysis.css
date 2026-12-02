@@ -613,3 +613,8 @@ ride-cards {
 /* while marking your own: × beside each rep, its details below as before */
 .it-row:has(.it-remove) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .it-row:has(.it-remove) > :not(.it-sum):not(.it-remove) { grid-column: 1 / -1; }
+
+/* legends under the ride page's extra charts */
+.rc-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
+.rc-key { display: inline-block; width: 16px; height: 3px; border-radius: 2px; margin-right: 4px; vertical-align: middle; background-color: var(--key); }
+.rc-key--dash { background: repeating-linear-gradient(90deg, var(--key) 0 3px, transparent 3px 6px); }

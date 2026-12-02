@@ -11,6 +11,7 @@ import { UPlotCard } from '../../src/views/training/uplot-chart.js';
 import { rideCurveChart } from '../../src/views/charts/insight-models.js';
 import '../../src/views/analysis/interval-table.js';
 import '../../src/views/analysis/run-insights.js';
+import '../../src/views/analysis/ride-insights.js';
 
 // a run from stretches of [seconds, speed m/s, heart rate, grade %], 1 s samples
 function runOf(stretches, {dyn = true, hr = true} = {}) {
@@ -351,4 +352,34 @@ test('a run\'s lap details: no % FTP, cadence in steps a minute', () => {
     el.querySelector('[data-toggle="0"], [data-toggle]').click();
     expect(el.querySelector('[data-l="% FTP"]')).toBeNull();
     expect(el.querySelector('[data-l="Cadence"]').textContent).toBe('164 spm');
+});
+
+describe('curves and legends on the ride page', () => {
+    test('this ride\'s power curve never dips (stops between reps)', () => {
+        // 60 s at 400 W, 60 s stopped (0 W), ten times: 5 min can average more than 3 min
+        const samples = [];
+        for(let r = 0; r < 10; r++) for(let i = 0; i < 120; i++) samples.push({t: samples.length, power: i < 60 ? 400 : 0, heartRate: 160});
+        const c = rideCurveChart({samples, summaries: [], today: '2026-12-01', id: 'x', run: {}});
+        const vals = c.model.series.find(s => s.label === 'This run').values.filter(Number.isFinite);
+        for(let i = 1; i < vals.length; i++) expect(vals[i]).toBeLessThanOrEqual(vals[i - 1]);
+    });
+
+    test('rep by rep and heart-rate recovery say what their lines are', () => {
+        const UP = UPlotCard.uPlot;
+        UPlotCard.uPlot = class { constructor(o, d, root) { this.over = document.createElement('div'); root.append(this.over); } setScale() {} setSize() {} destroy() {} };
+        try {
+            const samples = session();
+            const run = analyseRun(samples);
+            const a = analyseRide({samples, gap: run.series.gap, ftp: 250});
+            for(const iv of a.intervals) if(iv.stats) iv.stats.pace = 220;
+            document.body.innerHTML = '<ride-insights></ride-insights>';
+            const el = document.querySelector('ride-insights');
+            el.data = {samples, pauses: [], analysis: a, ftp: 250, summaries: [], day: '2026-12-01', id: 'x', run};
+            expect(el.querySelector('reps-card .rc-legend').textContent).toMatch(/Pace.*Average heart rate.*Highest heart rate/);
+            expect(el.querySelector('reps-card .rc-key--dash')).not.toBeNull();
+            expect(el.querySelector('recovery-card .rc-legend').textContent).toMatch(/Drop in the 60 s after the rep/);
+        } finally {
+            UPlotCard.uPlot = UP;
+        }
+    });
 });
