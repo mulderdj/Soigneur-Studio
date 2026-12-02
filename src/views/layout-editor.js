@@ -17,6 +17,10 @@
 // 300 ms, so a quick swipe still scrolls), or focus the handle and use the
 // arrow keys. Enter cycles the size, Delete removes.
 //
+// Sizing (grid lists): drag a tile's right edge (width, in twelfths), its
+// bottom edge (height, in rows) or its corner (both); the − / + steppers and
+// the [ ] - + keys do the same.
+//
 
 import { esc } from './training/format.js';
 
@@ -99,6 +103,7 @@ class LayoutEditor {
         if(!this.active) return;
         this.active = false;
         this.cancelDrag();
+        this.resizeEnd(false);
         this.container.classList.remove('is-editing');
         this.container.removeEventListener('click', this.onClickCapture, true);
         this.container.removeEventListener('click', this.onClick);
@@ -153,6 +158,10 @@ class LayoutEditor {
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg>
                     </button>
                     ${controls}
+                    ${grid && item ? `
+                    <span class="le-edge le-edge--e" data-le-edge="e" aria-hidden="true"></span>
+                    <span class="le-edge le-edge--s" data-le-edge="s" aria-hidden="true"></span>
+                    <span class="le-edge le-edge--se" data-le-edge="se" aria-hidden="true"></span>` : ''}
                 </div>`);
         }
         if(this.focusId) {
@@ -227,6 +236,8 @@ class LayoutEditor {
     // --- dragging ---
 
     down(e) {
+        const edgeEl = e.target.closest?.('[data-le-edge]');
+        if(edgeEl && this.opts.grid && (e.button ?? 0) === 0) { this.startResize(e, edgeEl); return; }
         const handle = e.target.closest('[data-le-handle]');
         if(!handle || (e.button ?? 0) !== 0) return;
         const from = this.indexOf(handle);
@@ -269,6 +280,82 @@ class LayoutEditor {
         if(edge && this.opts.onDragEdge) { this.opts.onDragEdge(edge, id); return; }
         if(to === from) return;
         this.apply({move: [from, to]}, () => `${this.name(id)} moved to place ${to + 1}`);
+    }
+
+    // --- sizing by dragging an edge ---
+    startResize(e, edgeEl) {
+        const i = this.indexOf(edgeEl);
+        const el = edgeEl.closest('[data-tile]');
+        const gridEl = el?.parentElement;
+        if(i < 0 || !el || !gridEl) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const grid = this.opts.grid;
+        const item = this.opts.list()[i];
+        const cs = getComputedStyle(gridEl);
+        const px = v => parseFloat(v) || 0;
+        const tracks = String(cs.gridTemplateColumns || '').split(' ').filter(Boolean).length || (grid.maxW ?? 12);
+        const box = gridEl.getBoundingClientRect();
+        const pad = px(cs.paddingLeft) + px(cs.paddingRight);
+        this.resize = {
+            i, el, side: edgeEl.dataset.leEdge, id: item.id,
+            w0: grid.widthOf ? grid.widthOf(item) : (item.w ?? grid.maxW ?? 12),
+            h0: grid.heightOf ? grid.heightOf(item) : (item.h ?? 1),
+            left: el.getBoundingClientRect().left, top: el.getBoundingClientRect().top,
+            gridW: box.width - pad, colGap: px(cs.columnGap), rowGap: px(cs.rowGap),
+            rowH: px(cs.gridAutoRows) || el.getBoundingClientRect().height, tracks,
+            span0: el.style.gridColumn, rows0: el.style.gridRow,
+        };
+        this.resize.w = this.resize.w0; this.resize.h = this.resize.h0;
+        el.classList.add('le-resizing');
+        this.onResizeMove = ev => this.resizeMove(ev);
+        this.onResizeUp = () => this.resizeEnd(true);
+        this.onResizeCancel = () => this.resizeEnd(false);
+        document.addEventListener('pointermove', this.onResizeMove);
+        document.addEventListener('pointerup', this.onResizeUp);
+        document.addEventListener('pointercancel', this.onResizeCancel);
+        edgeEl.setPointerCapture?.(e.pointerId);
+    }
+    resizeMove(e) {
+        const r = this.resize;
+        if(!r) return;
+        e.preventDefault?.();
+        const maxW = this.opts.grid.maxW ?? 12, maxH = this.opts.grid.maxH ?? 6;
+        if(r.side !== 's') {
+            const frac = (e.clientX - r.left + r.colGap) / (r.gridW + r.colGap);
+            r.w = Math.max(1, Math.min(maxW, Math.round(frac * maxW)));
+        }
+        if(r.side !== 'e') {
+            r.h = Math.max(1, Math.min(maxH, Math.round((e.clientY - r.top + r.rowGap) / (r.rowH + r.rowGap))));
+        }
+        // a preview of the new size; the list changes when the edge is let go
+        r.el.style.gridColumn = `span ${Math.max(1, Math.min(r.tracks, Math.round(r.w / maxW * r.tracks)))}`;
+        r.el.style.gridRow = `span ${r.h}`;
+        r.el.style.setProperty('--row-span', String(r.h));
+        const wVal = r.el.querySelector('[data-le-w-val]'), hVal = r.el.querySelector('[data-le-h-val]');
+        if(wVal) wVal.textContent = `${r.w}/${maxW}`;
+        if(hVal) hVal.textContent = `${r.h}×`;
+    }
+    resizeEnd(keep) {
+        const r = this.resize;
+        if(!r) return;
+        this.resize = null;
+        document.removeEventListener('pointermove', this.onResizeMove);
+        document.removeEventListener('pointerup', this.onResizeUp);
+        document.removeEventListener('pointercancel', this.onResizeCancel);
+        r.el.classList.remove('le-resizing');
+        if(!keep || (r.w === r.w0 && r.h === r.h0)) {
+            r.el.style.gridColumn = r.span0;
+            r.el.style.gridRow = r.rows0;
+            r.el.style.setProperty('--row-span', String(r.h0));
+            this.refresh();
+            return;
+        }
+        let next = this.opts.list();
+        if(r.w !== r.w0) next = editList(next, {w: [r.i, r.w - r.w0]}, this.opts.sizesOf, this.opts.grid);
+        if(r.h !== r.h0) next = editList(next, {h: [r.i, r.h - r.h0]}, this.opts.sizesOf, this.opts.grid);
+        this.opts.onChange(next);
+        this.opts.announce?.(`${this.name(r.id)}: width ${r.w}/${this.opts.grid.maxW ?? 12}, height ${r.h} rows`);
     }
 
     cancelDrag() {

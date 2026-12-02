@@ -284,7 +284,7 @@ class RideScreens extends HTMLElement {
         if(e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
         if(e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || typing(e.target)) return;
         // keys on a tile handle or a screen dot are theirs (the dot may be gone by now)
-        if(e.composedPath?.().includes(this.$dots) || e.target?.closest?.('[data-le-handle], dialog')) return;
+        if(e.composedPath?.().includes(this.$dots) || e.target?.closest?.('[data-le-handle], [data-le-edge], dialog')) return;
         const page = this.closest('.page');
         if(page && !page.classList.contains('active')) return;
         this.show(this.screen + (e.key === 'ArrowRight' ? 1 : -1));

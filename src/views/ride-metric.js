@@ -24,7 +24,12 @@ const RIDE_METRICS = {
     'cadence-avg': {label: 'Avg Cadence',      unit: 'rpm',  prop: 'db:cadenceAvg',   read: () => db.cadenceAvg,   fmt: fmtInt},
     'cadence-lap': {label: 'Lap Cadence',      unit: 'rpm',  prop: 'db:cadenceLap',   read: () => db.cadenceLap,   fmt: fmtInt},
     'speed-avg':   {label: 'Avg Speed',        unit: 'km/h', custom: 'speedAvg'},
-    'route-left':  {label: 'Route Left',       unit: 'km',   custom: 'routeLeft'},
+    'route-left':  {label: 'To Finish',        unit: 'km',   custom: 'routeLeft'},
+    'ascent':      {label: 'Ascent',           unit: 'm',    prop: 'db:ascent',       read: () => db.ascent,       fmt: v => (Number.isFinite(v) ? String(Math.round(Math.max(0, v))) : '--')},
+    'route-climb': {label: 'Route Climb',      unit: 'm',    custom: 'routeClimb'},
+    'climb-left':  {label: 'Climb Left',       unit: 'm',    custom: 'climbLeft'},
+    'vam':         {label: 'VAM',              unit: 'm/h',  custom: 'vam', window: 30},
+    'vam-3s':      {label: 'VAM 3s',           unit: 'm/h',  custom: 'vam', window: 3},
     'partner-gap': {label: 'Partner',          unit: '',     custom: 'partnerGap'},
     'tss':         {label: 'TSS',              unit: '',     analytics: s => s.tss,                                fmt: fmtInt},
     'if':          {label: 'IF',               unit: '',     analytics: s => s.intensity,                          fmt: v => fmtDec(v, 2)},
@@ -94,7 +99,40 @@ class RideMetric extends HTMLElement {
             render();
             xf.sub('course:progress', p => { left = p?.left; render(); }, signal);
             xf.sub('db:workout', () => { left = null; render(); }, signal);
-            xf.sub('db:measurement', render, signal);        } else if(def.custom === 'partnerGap') {
+            xf.sub('db:measurement', render, signal);        } else if(def.custom === 'routeClimb' || def.custom === 'climbLeft') {
+            // riding a route (src/course.js): its climbing done out of all, or still to do
+            let p = null;
+            const render = () => {
+                if(!p || !Number.isFinite(p.climbTotal)) { this.setVal('--'); return; }
+                this.setVal(def.custom === 'climbLeft'
+                    ? String(Math.round(Math.max(0, p.climbLeft)))
+                    : `${Math.round(p.climb)} / ${Math.round(p.climbTotal)}`);
+            };
+            render();
+            xf.sub('course:progress', v => { p = v; render(); }, signal);
+            xf.sub('course:climb', total => { p = Number.isFinite(total) ? {climb: 0, climbTotal: total, climbLeft: total} : null; render(); }, signal);
+        } else if(def.custom === 'vam') {
+            // climbing speed: metres up an hour, over the last `window` seconds of the ride
+            const samples = [];
+            const render = () => {
+                const now = samples[samples.length - 1];
+                const then = samples.find(x => x.t >= now.t - def.window);
+                if(!now || !then || now.t - then.t < Math.min(def.window, 3) * 0.66) { this.setVal('--'); return; }
+                const vam = (now.alt - then.alt) / (now.t - then.t) * 3600;
+                this.setVal(String(Math.round(Math.max(0, vam))));
+            };
+            this.setVal('--');
+            xf.sub('db:elapsed', t => {
+                const alt = Number(db.altitude);
+                if(!Number.isFinite(t) || !Number.isFinite(alt)) return;
+                if(samples.length && t < samples[samples.length - 1].t) samples.length = 0;   // a new ride
+                if(samples.length && t === samples[samples.length - 1].t) samples[samples.length - 1].alt = alt;
+                else samples.push({t, alt});
+                while(samples.length && samples[0].t < t - def.window - 2) samples.shift();
+                render();
+            }, signal);
+            xf.sub('watch:stopped', () => { samples.length = 0; this.setVal('--'); }, signal);
+        } else if(def.custom === 'partnerGap') {
             // the virtual partner on a route (src/partner.js): seconds behind or ahead
             const render = p => {
                 if(!p || !Number.isFinite(p.gap)) { this.setVal('--'); if(this.$unit) this.$unit.textContent = ''; return; }

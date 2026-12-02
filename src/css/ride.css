@@ -1117,6 +1117,39 @@ ride-screens.is-editing .rs-dot,
 .le-handle { cursor: grab; touch-action: none; }
 .le-size { grid-column: 1 / -1; }
 
+/* sizing by dragging: the right edge, the bottom edge, the corner */
+.le-edge {
+    position: absolute;
+    z-index: 1;
+    touch-action: none;
+}
+.le-edge--e { top: 0; right: 0; bottom: 0; width: 14px; cursor: ew-resize; }
+.le-edge--s { left: 0; right: 0; bottom: 0; height: 14px; cursor: ns-resize; }
+.le-edge--se { right: 0; bottom: 0; width: 26px; height: 26px; cursor: nwse-resize; z-index: 2; }
+.le-edge--e::after,
+.le-edge--s::after {
+    content: '';
+    position: absolute;
+    border-radius: 2px;
+    background-color: var(--muted);
+    opacity: 0.7;
+}
+.le-edge--e::after { top: 50%; right: 2px; width: 3px; height: 24px; transform: translateY(-50%); }
+.le-edge--s::after { left: 50%; bottom: 2px; width: 24px; height: 3px; transform: translateX(-50%); }
+.le-edge--se::after {
+    content: '';
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    width: 10px;
+    height: 10px;
+    border-right: 3px solid var(--muted);
+    border-bottom: 3px solid var(--muted);
+    border-bottom-right-radius: 3px;
+    opacity: 0.8;
+}
+.le-resizing { outline: 2px solid var(--accent); outline-offset: 2px; z-index: 3; }
+
 .le-dims {
     grid-column: 1 / -1;
     display: flex;

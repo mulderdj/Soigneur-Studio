@@ -31,6 +31,16 @@ function positionAt(pts, d, i) {
     return {position_lat: mix(a.position_lat, b.position_lat), position_long: mix(a.position_long, b.position_long), altitude: mix(a.y, b.y)};
 }
 
+/** the climbing up to each point (metres, only the rises) */
+function climbs(pts) {
+    const out = [0];
+    for(let i = 1; i < pts.length; i++) {
+        const rise = (pts[i].y ?? 0) - (pts[i - 1].y ?? 0);
+        out.push(out[i - 1] + Math.max(0, Number.isFinite(rise) ? rise : 0));
+    }
+    return out;
+}
+
 function createCourseFollower() {
     const abortController = new AbortController();
     const signal = { signal: abortController.signal };
@@ -40,8 +50,20 @@ function createCourseFollower() {
     let totalDistance = 0;
     let segmentIndex = -1;
     let pointCursor = 0;
+    /** @type {number[]} */
+    let climbed = [0];
     /** @type {any} */
     let currentCourse = undefined;
+
+    const climbTotal = () => climbed[climbed.length - 1] ?? 0;
+    function climbAt(d, i) {
+        const pts = currentCourse.points, a = pts[i], b = pts[i + 1];
+        if(!b || !(b.distance > a.distance)) return climbed[i] ?? 0;
+        const rise = (b.y ?? 0) - (a.y ?? 0);
+        const t = Math.max(0, Math.min(1, (d - a.distance) / (b.distance - a.distance)));
+        return (climbed[i] ?? 0) + Math.max(0, rise) * t;
+    }
+    const progress = (d, climb) => ({distance: d, total: totalDistance, left: totalDistance - d, climb, climbTotal: climbTotal(), climbLeft: climbTotal() - climb});
 
     function hasCoursePoints() {
         return Array.isArray(currentCourse?.points) && currentCourse.points.length > 1;
@@ -63,7 +85,7 @@ function createCourseFollower() {
         active = false;
         finished = true;
         xf.dispatch('ui:slope-target-set', 0);
-        xf.dispatch('course:progress', {distance: totalDistance, total: totalDistance, left: 0});
+        xf.dispatch('course:progress', progress(totalDistance, climbTotal()));
         xf.dispatch('course:finished', {distance: totalDistance});
     }
 
@@ -77,7 +99,7 @@ function createCourseFollower() {
         pointCursor = indexAt(pts, d, pointCursor);
         xf.dispatch('course:position', {...positionAt(pts, d, pointCursor), distance: d});
         setSegment(indexAt(segments(), d, Math.max(0, segmentIndex)));
-        xf.dispatch('course:progress', {distance: d, total: totalDistance, left: totalDistance - d});
+        xf.dispatch('course:progress', progress(d, climbAt(d, pointCursor)));
     }
 
     function onWorkout(workout) {
@@ -87,6 +109,8 @@ function createCourseFollower() {
         segmentIndex = -1;
         pointCursor = 0;
         totalDistance = hasCoursePoints() ? (currentCourse.meta?.distance ?? 0) : 0;
+        climbed = hasCoursePoints() ? climbs(currentCourse.points) : [0];
+        xf.dispatch('course:climb', hasCoursePoints() ? climbTotal() : null);
 
         if (hasCoursePoints()) {
             const startPoint = first(currentCourse.points);
@@ -102,7 +126,7 @@ function createCourseFollower() {
         segmentIndex = -1;
         setSegment(0);
         xf.dispatch('ui:mode-set', ControlMode.sim);
-        xf.dispatch('course:progress', {distance: 0, total: totalDistance, left: totalDistance});
+        xf.dispatch('course:progress', progress(0, 0));
     }
 
     function onWatchStart() {
@@ -131,4 +155,4 @@ function createCourseFollower() {
 
 const course = createCourseFollower();
 
-export { course, createCourseFollower, indexAt, positionAt };
+export { course, createCourseFollower, indexAt, positionAt, climbs };
