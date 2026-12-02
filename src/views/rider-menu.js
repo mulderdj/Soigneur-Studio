@@ -385,9 +385,13 @@ class RiderMenu extends HTMLElement {
                 <h3 class="rm--h">Change password</h3>
                 <form class="rm--form" data-form="password">
                     <label class="field">Current password <input class="input" name="currentPassword" type="password" autocomplete="current-password" required></label>
-                    <label class="field">New password <input class="input" name="newPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+                    <label class="field">New password <input class="input" name="newPassword" type="password" autocomplete="new-password" minlength="12" required></label>
+                    <p class="rm--note">At least 12 characters. A few unrelated words make a strong one.</p>
                     <button type="submit" class="btn rm--btn">Change password</button>
-                </form>`;
+                </form>
+                <h3 class="rm--h">Two-step sign-in</h3>
+                <div class="rm--two-factor" data-k="two-factor"><p class="rm--empty">Loading…</p></div>`;
+            this.renderTwoFactor();
             if(!isCoach()) {
                 this.renderConnections();
                 this.renderAiAccess();
@@ -401,7 +405,7 @@ class RiderMenu extends HTMLElement {
                 <form class="rm--form" data-form="register">
                     <label class="field">Username <input class="input" name="username" autocomplete="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{1,31}"></label>
                     <label class="field">Display name <input class="input" name="displayName" maxlength="64" value="${esc(r.name)}"></label>
-                    <label class="field">Password <input class="input" name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+                    <label class="field">Password <input class="input" name="password" type="password" autocomplete="new-password" minlength="12" required></label>
                     <button type="submit" class="btn rm--btn rm--primary btn--primary">Create admin account</button>
                 </form>` : `
                 <p class="rm--lead">${relink ? `Sign in again as @${esc(r.account.username)} to resume syncing.` :
@@ -416,10 +420,45 @@ class RiderMenu extends HTMLElement {
                 <form class="rm--form" data-form="register">
                     <label class="field">Username <input class="input" name="username" autocomplete="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{1,31}"></label>
                     <label class="field">Display name <input class="input" name="displayName" maxlength="64" value="${esc(r.name)}"></label>
-                    <label class="field">Password <input class="input" name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+                    <label class="field">Password <input class="input" name="password" type="password" autocomplete="new-password" minlength="12" required></label>
                     <button type="submit" class="btn rm--btn">Create account</button>
                 </form>` : '<p class="rm--note">No account yet? Ask the admin of this server to create one.</p>'}`}
             <p class="rm--note">Signing in links the account to the rider you are on now (<b>${esc(r.name)}</b>). Their local data is kept and merged.</p>`;
+    }
+
+    // Account > Two-step sign-in: off (set up), setting up (key and first
+    // code), just switched on (backup codes, shown once), or on (switch off)
+    async renderTwoFactor({setup = null, backupCodes = null} = {}) {
+        const box = this.$body.querySelector('[data-k="two-factor"]');
+        if(!box) return;
+        let s;
+        try { s = await api.get('/me/2fa'); } catch(e) { box.innerHTML = `<p class="rm--note">${esc(e.message)}</p>`; return; }
+        if(backupCodes) {
+            box.innerHTML = `<p class="rm--lead">Keep these backup codes somewhere safe: each one signs you in once if your phone is lost. They are shown only now.</p>
+                <ul class="rm--codes">${backupCodes.map(c => `<li><code>${esc(c)}</code></li>`).join('')}</ul>`;
+            return;
+        }
+        if(s.enabled) {
+            box.innerHTML = `<p class="rm--note">On: signing in also asks for a code from your authenticator app. ${s.backupCodesLeft} backup code${s.backupCodesLeft === 1 ? '' : 's'} left.</p>
+                ${s.required ? '<p class="rm--note">This server requires it for your account.</p>' : `
+                <form class="rm--form" data-form="2fa-off">
+                    <label class="field">Password <input class="input" name="password" type="password" autocomplete="current-password" required></label>
+                    <button type="submit" class="btn rm--btn">Turn off</button>
+                </form>`}`;
+            return;
+        }
+        if(setup) {
+            box.innerHTML = `<p class="rm--note">Add Soigneur Studio to an authenticator app (Google or Microsoft Authenticator, 2FAS, Aegis, a password manager): <a href="${esc(setup.uri)}">open it in the app</a> on this phone, or type this key there:</p>
+                <p><code class="rm--key">${esc(setup.secret)}</code></p>
+                <form class="rm--form" data-form="2fa-on">
+                    <label class="field">The 6-digit code it shows <input class="input" name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
+                    <button type="submit" class="btn rm--btn rm--primary btn--primary">Turn on</button>
+                </form>`;
+            return;
+        }
+        box.innerHTML = `${s.required ? '<p class="rm--lead">This server requires two-step sign-in for your account: set it up to go on.</p>'
+                : '<p class="rm--note">Besides your password, signing in asks for a code from an app on your phone, so a guessed or leaked password isn\'t enough.</p>'}
+            <button type="button" class="btn rm--btn" data-act="2fa-setup">Set up</button>`;
     }
 
     async renderConnections() {
@@ -649,9 +688,10 @@ class RiderMenu extends HTMLElement {
                                 <option value="coach" ${u.role === 'coach' ? 'selected' : ''}>Coach</option>
                                 <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
                             </select></td>
-                            <td>${u.disabled ? '<span class="rm--tag badge rm--off">Disabled</span>' : '<span class="rm--tag badge">Active</span>'}</td>
+                            <td>${u.disabled ? '<span class="rm--tag badge rm--off">Disabled</span>' : '<span class="rm--tag badge">Active</span>'}${u.twoFactor ? ' <span class="rm--tag badge" title="Two-step sign-in is on">2-step</span>' : ''}</td>
                             <td class="rm--right">
                                 <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="reset" data-id="${esc(u.id)}">Reset password</button>
+                                ${u.twoFactor && u.id !== me ? `<button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="reset-2fa" data-id="${esc(u.id)}" title="For a lost phone: two-step sign-in off, to be set up again">Reset 2-step</button>` : ''}
                                 <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="${u.disabled ? 'enable' : 'disable'}" data-id="${esc(u.id)}">${u.disabled ? 'Enable' : 'Disable'}</button>
                                 ${u.id === me ? '' : `<button type="button" class="btn rm--btn rm--quiet rm--danger btn--quiet btn--danger" data-act="delete-user" data-id="${esc(u.id)}">Delete</button>`}
                             </td>
@@ -661,7 +701,7 @@ class RiderMenu extends HTMLElement {
                 <form class="rm--form rm--grid" data-form="add-user">
                     <label class="field">Username <input class="input" name="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{1,31}"></label>
                     <label class="field">Display name <input class="input" name="displayName" maxlength="64"></label>
-                    <label class="field">Temporary password <input class="input" name="password" type="text" minlength="8" required autocomplete="off"></label>
+                    <label class="field">Temporary password <input class="input" name="password" type="text" minlength="12" required autocomplete="off"></label>
                     <label class="field">Role <select class="input" name="role"><option value="rider">Rider</option><option value="coach">Coach</option><option value="admin">Admin</option></select></label>
                     <button type="submit" class="btn rm--btn rm--primary btn--primary">Create account</button>
                 </form>
@@ -786,8 +826,19 @@ class RiderMenu extends HTMLElement {
                 break;
             case 'reset': {
                 const cell = b.closest('td');
-                cell.innerHTML = `<form class="rm--inline" data-form="reset" data-id="${esc(id)}"><input class="input" name="password" minlength="8" required placeholder="New password" autocomplete="off" aria-label="New password"><button type="submit" class="btn rm--btn">Set</button></form>`;
+                cell.innerHTML = `<form class="rm--inline" data-form="reset" data-id="${esc(id)}"><input class="input" name="password" minlength="12" required placeholder="New password" autocomplete="off" aria-label="New password"><button type="submit" class="btn rm--btn">Set</button></form>`;
                 cell.querySelector('input').focus();
+                break;
+            }
+            case 'reset-2fa':
+                if(!this.confirmed(b, 'Reset two-step sign-in?')) return;
+                await api.patch(`/users/${encodeURIComponent(id)}`, {resetTwoFactor: true});
+                this.say('Two-step sign-in reset: they sign in with their password and can set it up again.');
+                this.render();
+                break;
+            case '2fa-setup': {
+                const setup = await api.post('/me/2fa/setup', {});
+                await this.renderTwoFactor({setup});
                 break;
             }
             case 'disable':
@@ -901,10 +952,35 @@ class RiderMenu extends HTMLElement {
             case 'login':
             case 'register': {
                 const path = form.dataset.form === 'login' ? '/auth/login' : '/auth/register';
-                const res = await api.post(path, data, {token: null});
+                let res;
+                try {
+                    res = await api.post(path, data, {token: null});
+                } catch(err) {
+                    // two-step sign-in: the same form asks for the code, then signs in
+                    if(err?.reason !== 'two-factor' || form.querySelector('[name="code"]')) throw err;
+                    const label = document.createElement('label');
+                    label.className = 'field';
+                    label.innerHTML = 'Code from your authenticator app <input class="input" name="code" inputmode="numeric" autocomplete="one-time-code" required>';
+                    form.querySelector('[type="submit"]').before(label);
+                    label.querySelector('input').focus();
+                    this.say(err.message);
+                    if(button) button.disabled = false;
+                    break;
+                }
                 this.signedIn(res);
                 break;
             }
+            case '2fa-on': {
+                const on = await api.post('/me/2fa/enable', {code: data.code});
+                this.say('Two-step sign-in is on. Other devices need to sign in again.');
+                await this.renderTwoFactor({backupCodes: on.backupCodes});
+                break;
+            }
+            case '2fa-off':
+                await api.post('/me/2fa/disable', {password: data.password});
+                this.say('Two-step sign-in is off.');
+                await this.renderTwoFactor();
+                break;
             case 'display-name': {
                 const res = await api.patch('/me', {displayName: data.displayName});
                 const r = riders.current();

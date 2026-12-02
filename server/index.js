@@ -32,6 +32,8 @@ if(!fs.existsSync(dbPath) && fs.existsSync(legacyDbPath)) {
 const { server, connections, intervalsSync, garminSync, close } = createApp({
     dbPath,
     allowSignup: String(process.env.ALLOW_SIGNUP ?? '').toLowerCase() === 'true',
+    // TWO_FACTOR=admin|all: two-step sign-in required for the admin, or for everyone
+    twoFactor: String(process.env.TWO_FACTOR ?? 'off').toLowerCase(),
     connections: {
         // the address riders open the app at, e.g. https://soigneur.lan:8443;
         // Strava sends riders back to PUBLIC_URL/api/connect/strava/callback

@@ -21,7 +21,7 @@ async function start(t) {
         const text = await res.text();
         return {status: res.status, json: text ? JSON.parse(text) : null};
     };
-    const {json} = await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'password123'}});
+    const {json} = await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'ride-the-col-42'}});
     t.after(() => app.close());
     return {app, call, session: json.token, stop: () => {}};
 }
@@ -84,8 +84,8 @@ test('names, scopes and the limit are checked; tokens are per rider', async t =>
     for(let i = 0; i < 20; i++) await call('POST', '/api/me/tokens', {token: session, body: {name: `t${i}`, scope: 'read'}});
     assert.equal((await call('POST', '/api/me/tokens', {token: session, body: {name: 'one more', scope: 'read'}})).status, 409);
 
-    const other = await call('POST', '/api/users', {token: session, body: {username: 'ane', password: 'password123'}});
-    const ane = (await call('POST', '/api/auth/login', {body: {username: 'ane', password: 'password123'}})).json.token;
+    const other = await call('POST', '/api/users', {token: session, body: {username: 'ane', password: 'ride-the-col-42'}});
+    const ane = (await call('POST', '/api/auth/login', {body: {username: 'ane', password: 'ride-the-col-42'}})).json.token;
     const mine = (await call('GET', '/api/me/tokens', {token: session})).json.tokens[0];
     await call('DELETE', `/api/me/tokens/${mine.id}`, {token: ane});            // not hers: no effect
     assert.equal((await call('GET', '/api/me/tokens', {token: session})).json.tokens.length, 20);
@@ -95,8 +95,8 @@ test('names, scopes and the limit are checked; tokens are per rider', async t =>
 
 test('a disabled rider loses AI access too; last use is recorded', async t => {
     const {app, call, session, stop} = await start(t);
-    await call('POST', '/api/users', {token: session, body: {username: 'ane', password: 'password123'}});
-    const ane = (await call('POST', '/api/auth/login', {body: {username: 'ane', password: 'password123'}})).json.token;
+    await call('POST', '/api/users', {token: session, body: {username: 'ane', password: 'ride-the-col-42'}});
+    const ane = (await call('POST', '/api/auth/login', {body: {username: 'ane', password: 'ride-the-col-42'}})).json.token;
     const {json} = await call('POST', '/api/me/tokens', {token: ane, body: {name: 'x', scope: 'read'}});
     assert.equal((await call('GET', '/api/me', {token: json.token})).status, 200);
     assert.ok((await call('GET', '/api/me/tokens', {token: ane})).json.tokens[0].lastUsedAt > 0);

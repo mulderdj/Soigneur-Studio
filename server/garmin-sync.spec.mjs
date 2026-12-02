@@ -125,7 +125,7 @@ async function setup() {
         const text = await res.text();
         return {status: res.status, json: text ? JSON.parse(text) : null};
     };
-    const {token} = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'password123'}})).json;
+    const {token} = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'ride-the-col-42'}})).json;
     const userId = (await call('GET', '/api/me', {token})).json.user.id;
     const stop = () => { app.close(); fake.server.closeAllConnections(); fake.server.close(); };
     return {app, call, token, userId, fake, stop};
@@ -317,8 +317,8 @@ test('routes: per user; sync needs a connection; disconnect keeps the data', asy
         await connect(call, token);
         assert.equal((await call('POST', '/api/me/garmin/sync', {token, body: {}})).status, 202);
         await app.garminSync.run(userId);
-        await call('POST', '/api/users', {token, body: {username: 'ane', password: 'password123', role: 'rider'}});
-        const other = (await call('POST', '/api/auth/login', {body: {username: 'ane', password: 'password123'}})).json.token;
+        await call('POST', '/api/users', {token, body: {username: 'ane', password: 'ride-the-col-42', role: 'rider'}});
+        const other = (await call('POST', '/api/auth/login', {body: {username: 'ane', password: 'ride-the-col-42'}})).json.token;
         assert.deepEqual((await call('GET', '/api/me/external-rides', {token: other})).json.rides, []);
         assert.deepEqual((await call('GET', '/api/me/wellness', {token: other})).json.days, []);
         assert.equal((await call('GET', '/api/me/connections', {token: other})).json.garmin.connected, false);

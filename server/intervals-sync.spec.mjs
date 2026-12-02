@@ -108,7 +108,7 @@ async function setup() {
         const text = await res.text();
         return {status: res.status, json: text ? JSON.parse(text) : null};
     };
-    const {token} = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'password123'}})).json;
+    const {token} = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'ride-the-col-42'}})).json;
     const userId = (await call('GET', '/api/me', {token})).json.user.id;
     const stop = () => { app.close(); fake.server.closeAllConnections(); fake.server.close(); };
     return {app, call, token, userId, fake, stop};
@@ -234,8 +234,8 @@ test('routes: per user, and sync needs a connection', async () => {
             await new Promise(r => setTimeout(r, 20));
         }
         assert.equal((await call('GET', '/api/me/external-rides', {token})).json.rides.length, 1);
-        await call('POST', '/api/users', {token, body: {username: 'ane', password: 'password123', role: 'rider'}});
-        const other = (await call('POST', '/api/auth/login', {body: {username: 'ane', password: 'password123'}})).json.token;
+        await call('POST', '/api/users', {token, body: {username: 'ane', password: 'ride-the-col-42', role: 'rider'}});
+        const other = (await call('POST', '/api/auth/login', {body: {username: 'ane', password: 'ride-the-col-42'}})).json.token;
         assert.deepEqual((await call('GET', '/api/me/external-rides', {token: other})).json.rides, []);
     } finally { stop(); }
 });
@@ -433,7 +433,7 @@ test('plan: readOnly pulls but never writes to intervals.icu', async () => {
             const text = await res.text();
             return {status: res.status, json: text ? JSON.parse(text) : null};
         };
-        const {token} = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'password123'}})).json;
+        const {token} = (await call('POST', '/api/auth/register', {body: {username: 'dj', password: 'ride-the-col-42'}})).json;
         const userId = (await call('GET', '/api/me', {token})).json.user.id;
         await connect(call, token);
         await putEntry(call, token, 'p1', auukiEntry(dayFrom(1)));
@@ -454,8 +454,8 @@ test('imported .fit rides are stored per user', async () => {
         assert.equal((await call('PUT', '/api/me/external-rides/icu-1', {token, body: {summary: {...summary, id: 'icu-1'}}})).status, 400);
         assert.equal((await call('PUT', '/api/me/external-rides/fit-2', {token, body: {summary: {...summary, source: 'intervals'}}})).status, 400);
         assert.equal((await call('PUT', '/api/me/external-rides/fit-2', {token, body: {nope: 1}})).status, 400);
-        await call('POST', '/api/users', {token, body: {username: 'ane', password: 'password123', role: 'rider'}});
-        const other = (await call('POST', '/api/auth/login', {body: {username: 'ane', password: 'password123'}})).json.token;
+        await call('POST', '/api/users', {token, body: {username: 'ane', password: 'ride-the-col-42', role: 'rider'}});
+        const other = (await call('POST', '/api/auth/login', {body: {username: 'ane', password: 'ride-the-col-42'}})).json.token;
         assert.deepEqual((await call('GET', '/api/me/external-rides', {token: other})).json.rides, []);
     } finally { stop(); }
 });

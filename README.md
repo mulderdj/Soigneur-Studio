@@ -108,6 +108,8 @@ This starts two containers: `soigneur-studio` (Caddy serving the app; compose se
 
 Set `SOIGNEUR_SECRET` in `.env` (`openssl rand -base64 32`) and the riders' intervals.icu, Garmin and Strava keys are stored encrypted (AES-256-GCM); keys stored before are encrypted on the next start. The secret stays in `.env`, outside the data volume, so a copied volume or backup doesn't give the keys away. Keep a copy of it: without it those services have to be connected again.
 
+**Signing in.** Passwords need at least 12 characters and can't be a well-known one. Every rider can switch on two-step sign-in under *Account* (a code from an authenticator app, plus ten one-time backup codes); `TWO_FACTOR=admin` or `TWO_FACTOR=all` in `.env` makes it required for the admin or for everyone. A rider who lost their phone and backup codes gets *Reset 2-step* from the admin.
+
 * **Riding on the same machine:** open `http://localhost:8080`. No certificate needed.
 * **Riding on another device** (Docker on a notebook or NAS, riding on a PC or Android phone): start it with the address the other devices use, then open `https://<that address>:8443` there.
 
