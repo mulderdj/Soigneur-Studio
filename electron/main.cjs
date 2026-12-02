@@ -10,7 +10,9 @@
 // own, so this one waits a few seconds for devices and asks.
 //
 
-const { app, BrowserWindow, protocol, net, session, dialog, shell, ipcMain } = require('electron');
+let electronApi = {};
+try { electronApi = require('electron'); } catch(_) {}
+const { app, BrowserWindow, protocol, net, session, dialog, shell, ipcMain } = electronApi;
 const path = require('node:path');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
