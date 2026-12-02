@@ -28,7 +28,7 @@ class RideStorage extends HTMLElement {
         this.innerHTML = `
             <div class="ride-storage__row">
                 <label class="ride-storage__label" for="ride-storage-kept">Rides kept on this device</label>
-                <select id="ride-storage-kept" class="ride-storage__select">${options}</select>
+                <select id="ride-storage-kept" class="input ride-storage__select">${options}</select>
                 <span class="ride-storage__usage" aria-live="polite"></span>
             </div>
             <p class="ride-storage__warn card__note" hidden></p>
