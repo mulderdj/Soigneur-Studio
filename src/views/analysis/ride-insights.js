@@ -37,9 +37,13 @@ class RecoveryCard extends InsightCard {
 }
 
 class RideCurveCard extends InsightCard {
-    get title() { return 'Power curve: this ride'; }
-    get note() { return 'This ride\'s best power for each duration against your best of the 90 days before it and your all-time best up to that day.'; }
-    chart() { return rideCurveChart({samples: this.data.samples, summaries: this.data.summaries, today: this.data.day, id: this.data.id}, colors(this)); }
+    get title() { return this.data?.run ? 'Power curve: this run' : 'Power curve: this ride'; }
+    get note() {
+        return this.data?.run
+            ? 'This run\'s best power for each duration, from your watch or pod. Running power isn\'t the bike\'s, so it isn\'t compared with your rides.'
+            : 'This ride\'s best power for each duration against your best of the 90 days before it and your all-time best up to that day.';
+    }
+    chart() { return rideCurveChart({samples: this.data.samples, summaries: this.data.summaries, today: this.data.day, id: this.data.id, run: this.data.run}, colors(this)); }
 }
 
 class PowerHrCard extends InsightCard {
@@ -51,7 +55,7 @@ class PowerHrCard extends InsightCard {
 const CARDS = [
     ['reps-card', RepsCard, d => repsChart({analysis: d.analysis, ftp: d.ftp})],
     ['recovery-card', RecoveryCard, d => recoveryChart(d)],
-    ['ride-curve-card', RideCurveCard, d => rideCurveChart({samples: d.samples, summaries: d.summaries, today: d.day, id: d.id})],
+    ['ride-curve-card', RideCurveCard, d => rideCurveChart({samples: d.samples, summaries: d.summaries, today: d.day, id: d.id, run: d.run})],
     ['power-hr-card', PowerHrCard, d => powerHrChart(d)],
 ];
 for(const [tag, cls] of CARDS) customElements.define(tag, cls);

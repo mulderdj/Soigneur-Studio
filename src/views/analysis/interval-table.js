@@ -172,7 +172,9 @@ class IntervalTable extends HTMLElement {
         const climbs = analysis.climbs ?? [];
         if(!list.length) {
             this.innerHTML = `<div class="card it"><h2 class="card__title">Intervals</h2>
-                <p class="card__note">${analysis.hasPower ?
+                <p class="card__note">${this.data?.run ?
+                    'No intervals in this run: no workout, no laps you pressed, and no set of reps in your pace (three or more of about one length, clearly faster than the rest of the run).' :
+                    analysis.hasPower ?
                     'No intervals in this ride: no workout, no laps, and no efforts of 30 s or more at 88 % of FTP.' :
                     'No intervals in this ride: no workout or laps, and no power to find efforts from.'}</p>
                 ${this.climbSection(climbs, analysis.hasPower)}</div>`;

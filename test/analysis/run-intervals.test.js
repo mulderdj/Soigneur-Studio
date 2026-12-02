@@ -8,6 +8,7 @@ import { pressedLaps, detectRunIntervals, classifyLaps, groupSets } from '../../
 import { hrRecovery, reps } from '../../src/analysis/insights.js';
 import { runPaceCurve, dynamicsByGrade, thirds } from '../../src/analysis/run-insights.js';
 import { UPlotCard } from '../../src/views/training/uplot-chart.js';
+import { rideCurveChart } from '../../src/views/charts/insight-models.js';
 import '../../src/views/analysis/interval-table.js';
 import '../../src/views/analysis/run-insights.js';
 
@@ -193,5 +194,20 @@ describe('on the run page', () => {
         } finally {
             UPlotCard.uPlot = orig;
         }
+    });
+});
+
+describe('power curve on the run page', () => {
+    test('a run\'s power isn\'t compared with the bike\'s; a ride\'s comparison has no gaps', () => {
+        const samples = Array.from({length: 1800}, (_, t) => ({t, power: 400 + (t % 60 === 0 ? 100 : 0), heartRate: 170}));
+        const rides = [{id: 'b1', sport: 'cycling', day: '2026-11-20', best: {5: 900, 60: 450, 1200: 300}}];   // only some durations, like older summaries
+        const asRun = rideCurveChart({samples, summaries: rides, today: '2026-12-01', id: 'x', run: {}});
+        expect(asRun.model.series.map(s => s.label)).toEqual(['This run']);
+        const asRide = rideCurveChart({samples, summaries: rides, today: '2026-12-01', id: 'x'});
+        const ninety = asRide.model.series.find(s => s.label === 'Last 90 days');
+        const at = d => ninety.values[asRide.model.x.indexOf(d)];
+        expect(at(30)).toBe(450);              // the 1-min best counts for 30 s too: no gap
+        expect(at(300)).toBe(300);
+        expect(ninety.spanGaps).toBe(true);
     });
 });

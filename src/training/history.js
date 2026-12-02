@@ -459,8 +459,9 @@ const needsSteps = (e) => e.origin === 'intervals' && e.zwo && e.workout && !(e.
 // speed, climbing and best times over 1, 5, 10 km and the half marathon
 // 1: NGP, GAP speed, best efforts; 2: best GAP speeds over durations, more
 // effort distances, pace:HR decoupling (the running progress cards);
-// 3: running dynamics and moving speed (the running form card)
-const RUN_VERSION = 3;
+// 3: running dynamics and moving speed (the running form card); 4: GAP from
+// the steadied speed, uphill credit to 15 % (its bests were too fast)
+const RUN_VERSION = 4;
 
 async function enrichRunFromFit(existing, view, {notify = true} = {}) {
     if((existing.runAnalysed ?? 0) >= RUN_VERSION) return;

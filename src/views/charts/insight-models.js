@@ -92,11 +92,25 @@ function recoveryChart({samples, analysis, ftp, pauses}, c = {}) {
     return {model, readout, list};
 }
 
-function rideCurveChart({samples, summaries = [], today, id}, c = {}) {
+// a best over a longer time is one over every shorter time too: summaries that
+// keep only some durations (older Garmin and intervals.icu ones) leave no gaps
+function filled(bests) {
+    const out = {...bests};
+    let carry = null;
+    for(const d of [...DURATIONS].reverse()) {
+        const w = num(out[d]?.watts) ? out[d].watts : null;
+        if(w !== null && (!carry || w >= carry.watts)) carry = out[d];
+        else if(carry) out[d] = carry;
+    }
+    return out;
+}
+
+// run: a run's power (a watch's or a pod's) isn't the bike's, so no comparison
+function rideCurveChart({samples, summaries = [], today, id, run = null}, c = {}) {
     const mine = rideCurve(samples);
-    const others = summaries.filter(s => s.id !== id);
-    const best = meanMaximal(others, today);
-    const ever = meanMaximal(others, today, Infinity);
+    const others = run ? [] : summaries.filter(s => s.id !== id);
+    const best = filled(meanMaximal(others, today));
+    const ever = filled(meanMaximal(others, today, Infinity));
     const xs = DURATIONS.filter(d => num(mine[d]));
     if(xs.length < 3) return empty();
     const ref = d => (num(best[d]?.watts) ? best[d].watts : (num(best[d]) ? best[d] : null));
@@ -107,9 +121,9 @@ function rideCurveChart({samples, summaries = [], today, id}, c = {}) {
         xTicks: [1, 5, 15, 60, 300, 1200, 3600].filter(t => t <= xs[xs.length - 1]),
         xFormat: durationLabel,
         series: [
-            {label: 'Last 90 days', color: c.muted, values: xs.map(ref), width: 2, dash: [5, 4]},
-            {label: 'This ride', color: c.accent, values: xs.map(d => mine[d]), width: 2, points: true},
-            {label: 'All time', color: c.warn, values: xs.map(top), width: 1.5},
+            ...(xs.some(d => num(ref(d))) ? [{label: 'Last 90 days', color: c.muted, values: xs.map(ref), width: 2, dash: [5, 4], spanGaps: true}] : []),
+            {label: run ? 'This run' : 'This ride', color: c.accent, values: xs.map(d => mine[d]), width: 2, points: true},
+            ...(xs.some(d => num(top(d))) ? [{label: 'All time', color: c.warn, values: xs.map(top), width: 1.5, spanGaps: true}] : []),
         ],
         yFormat: v => `${v}`,
     };
