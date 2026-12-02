@@ -144,6 +144,15 @@ async function untrustedRoot() {
     return pendingRoot;
 }
 
+// "192.168.1.20:8443" -> "https://192.168.1.20:8443"; "" -> ""; else throws
+function normalizeOrigin(text) {
+    const t = String(text ?? '').trim().replace(/\/+$/, '');
+    if(!t) return '';
+    const url = new URL(/^[a-z]+:\/\//i.test(t) ? t : `https://${t}`);
+    if(!/^https?:$/.test(url.protocol)) throw new Error('Use an http(s) address.');
+    return url.origin;
+}
+
 // only the app's own page may read or change the server
 const fromApp = e => String(e.senderFrame?.url ?? '').startsWith(`${SCHEME}://${HOST}/`);
 
@@ -158,6 +167,7 @@ function serverSetting() {
         else fs.rmSync(file, {force: true});
         origin = serverOrigin();
         refused = pendingRoot = null;
+        trustServer();      // a fresh session: its certificate is checked again (and offered, if unknown)
         return origin;
     });
     // the rider confirmed the root shown to them (by its fingerprint)
@@ -301,7 +311,9 @@ if(!app.requestSingleInstanceLock()) {
                     // a POST with a body: a wrong login is refused, not lost on the way
                     const post = await fetch('/api/auth/login', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({email: 'smoke@invalid', password: 'x'})})
                         .then(async r => r.status + ' ' + (await r.text()).slice(0, 60)).catch(e => 'error ' + e.message);
-                    return {api, post, title: document.title, app: !!document.querySelector('body > *'), bluetooth: 'bluetooth' in navigator, server: await window.soigneurDesktop?.server()};
+                    return {api, post, title: document.title, app: !!document.querySelector('body > *'), bluetooth: 'bluetooth' in navigator, server: await window.soigneurDesktop?.server(),
+                        // saving the address as a rider types it (no scheme) gives it back whole
+                        saved: await window.soigneurDesktop?.setServer(${JSON.stringify(origin.replace(/^https:\/\//, ''))}).catch(e => 'error ' + e.message)};
                 })()`);
                 console.log(`smoke: server=${origin} ${JSON.stringify(out)}`);
                 // SOIGNEUR_SMOKE=trust: a server not trusted yet is offered, trusted as a rider would, asked again
