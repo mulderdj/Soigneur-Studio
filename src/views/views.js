@@ -16,6 +16,7 @@ import './workout-list.js';
 import './active-list-item.js';
 import './activity-list.js';
 import './ride-storage.js';
+import './partner-setting.js';
 import './workout-graph.js';
 import './moxy-graph.js';
 import './watch.js';

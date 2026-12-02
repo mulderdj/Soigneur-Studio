@@ -112,6 +112,14 @@ class RideMap extends HTMLElement {
             if(this._resetOnNextFix) this.resetTrail();
         }, signal);
         xf.sub('db:workout', workout => this.onWorkout(workout), signal);
+        // riding a route indoors: the position along it, unless real GPS is moving the map
+        xf.sub('gps:fix', () => { this._lastGps = Date.now(); }, signal);
+        // the virtual partner (src/partner.js)
+        xf.sub('partner:update', p => this.$map?.setPartner?.(p ? {lat: p.lat, lon: p.lon} : null), signal);
+        xf.sub('course:position', pos => {
+            if(Date.now() - (this._lastGps ?? 0) < 10000) return;
+            this.onFix({lat: pos?.position_lat, lon: pos?.position_long, distance: pos?.distance, altitude: pos?.altitude});
+        }, signal);
 
         this._syncState();
     }

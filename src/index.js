@@ -11,6 +11,7 @@ import { startFuelling } from './fuelling.js';
 import { startSpinDown } from './spin-down.js';
 import { startVoiceCoach } from './voice-coach/index.js';
 import './course.js';
+import './partner.js';
 import './lock.js';
 import { startRole } from './coach/role.js';
 

@@ -9,6 +9,7 @@ import { uuid } from '../storage/uuid.js';
 import { workouts as builtinWorkouts } from '../workouts/workouts.js';
 import { zwo } from '../workouts/zwo.js';
 import { toZwo } from '../workouts/formats.js';
+import { routeFile } from '../workouts/route-file.js';
 import { protocols as testProtocols } from '../tests/protocols.js';
 import { fileHandler } from '../file.js';
 import { Model as CyclingPhysics } from '../physics.js';
@@ -660,6 +661,9 @@ class Workout extends BaseModel {
         if (isArray(rawInput) || isObject(rawInput)) {
             const view = new DataView(rawInput);
             return fit.localCourse.decode(view, fileName);
+        }
+        if (isString(rawInput) && routeFile.isRoute(rawInput, fileName)) {
+            return routeFile.parse(rawInput, fileName);
         }
         const parsed = zwo.readToInterval(toZwo(rawInput, fileName));
         if (parsed.intervals.length === 0) {

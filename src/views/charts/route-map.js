@@ -11,6 +11,7 @@
 //   el.setCourse(points)               planned course track drawn underneath
 //   el.appendPoint(pt)                 incremental live point (RAF-coalesced)
 //   el.setCursor(pt | null)            highlighted scrubbing cursor at {lat, lon}
+//   el.setPartner(pt | null)           the virtual partner's position at {lat, lon}
 //   el.setMetric(metric)               'power' | 'heartRate' | 'speed' | 'grade' | 'elevation' | 'cadence' | 'none'
 //
 
@@ -482,6 +483,8 @@ class RouteMap extends HTMLElement {
         this._ftp = null;
         /** @type {{lat: number, lon: number} | null} */
         this._cursor = null;
+        /** @type {{lat: number, lon: number} | null} */
+        this._partner = null;
         /** @type {string | null} */
         this._metric = null;
         /** @type {string | null} */
@@ -952,6 +955,15 @@ class RouteMap extends HTMLElement {
         this.scheduleDraw();
     }
 
+    /**
+     * The virtual partner (src/partner.js) on the route, or none with null.
+     * @param {{lat: number, lon: number} | null} pt
+     */
+    setPartner(pt) {
+        this._partner = validPoint(pt) ? {lat: pt.lat, lon: pt.lon} : null;
+        this.scheduleDraw();
+    }
+
     scheduleDraw() {
         if(!this.isConnected) return;
         if(this._pending) return;
@@ -1082,6 +1094,11 @@ class RouteMap extends HTMLElement {
         }
 
         // Scrubbing cursor
+        if(this._partner) {
+            const pp = view.toCanvas(this._partner.lat, this._partner.lon);
+            this._drawPartnerMarker(ctx, pp.x, pp.y, c);
+        }
+
         if(this._cursor) {
             const cur = view.toCanvas(this._cursor.lat, this._cursor.lon);
             this._drawCursorMarker(ctx, cur.x, cur.y, c);
@@ -1360,6 +1377,20 @@ class RouteMap extends HTMLElement {
      * @param {number} y
      * @param {ReturnType<RouteMap['_colors']>} c
      */
+    _drawPartnerMarker(ctx, x, y, c) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x, y, 7, 0, Math.PI * 2);
+        ctx.fillStyle = c.zones[4];
+        ctx.globalAlpha = 0.85;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = c.ink;
+        ctx.stroke();
+        ctx.restore();
+    }
+
     _drawCursorMarker(ctx, x, y, c) {
         ctx.save();
         ctx.beginPath();

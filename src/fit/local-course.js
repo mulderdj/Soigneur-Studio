@@ -64,16 +64,15 @@ function thinned(points) {
 }
 
 /**
- * @param {ArrayBuffer | ArrayBufferView} view
- * @param {string} [fileName]
+ * A course from records along it ({distance, altitude, position_lat/long}).
+ * @param {Array<Record<string, any>>} records
+ * @param {string} name
  */
-function decode(view, fileName = '') {
-    const messages = decodeFit(view);
-    const records = messages.filter(m => m.name === 'record' && Number.isFinite(m.fields?.distance)).map(m => m.fields);
+function build(records, name) {
     const points = profile(records);
     return {
         meta: {
-            name: courseName(messages, fileName),
+            name,
             author: 'n/a',
             category: 'Course',
             description: '',
@@ -84,6 +83,49 @@ function decode(view, fileName = '') {
     };
 }
 
-const localCourse = Object.freeze({decode});
+/**
+ * @param {ArrayBuffer | ArrayBufferView} view
+ * @param {string} [fileName]
+ */
+function decode(view, fileName = '') {
+    const messages = decodeFit(view);
+    const records = messages.filter(m => m.name === 'record' && Number.isFinite(m.fields?.distance)).map(m => m.fields);
+    return build(records, courseName(messages, fileName));
+}
+
+const EARTH_RADIUS_M = 6371008.8;
+
+/** metres between two points in degrees */
+function haversine(a, b) {
+    const rad = Math.PI / 180;
+    const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+    return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/**
+ * A course from a track (a .gpx or .tcx route): points in degrees, altitude
+ * in metres where known, distance along the route where the file has it
+ * (else measured point to point).
+ * @param {Array<{lat: number, lon: number, alt?: number, distance?: number}>} track
+ * @param {string} name
+ */
+function fromTrack(track, name) {
+    const pts = track.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon));
+    const ownDistance = pts.length > 1 && pts.every((p, i) => Number.isFinite(p.distance) && (i === 0 || p.distance >= pts[i - 1].distance));
+    let along = 0;
+    const records = pts.map((p, i) => {
+        if(i > 0) along += haversine(pts[i - 1], p);
+        return {
+            distance: ownDistance ? p.distance - pts[0].distance : along,
+            altitude: Number.isFinite(p.alt) ? p.alt : undefined,
+            position_lat: p.lat,
+            position_long: p.lon,
+        };
+    });
+    return build(records, name);
+}
+
+const localCourse = Object.freeze({decode, fromTrack});
 
 export { localCourse };
