@@ -383,9 +383,13 @@ function courseToGraph(course, viewPort) {
 
     }, ``);
 
+    // where you are on the route: altitude, and the climbing done so far
+    const start = Number.isFinite(altitudeSpec.start) ? altitudeSpec.start.toFixed(1) : '--';
     const display =
-          `<altitude-value class="elevation--value altitude--value">${altitudeSpec.start ?? '--'}</altitude-value>
-        <ascent-value class="elevation--value ascent--value">0.0</ascent-value>`;
+          `<div class="course--elevation">
+            <span><altitude-value class="elevation--value altitude--value">${start}</altitude-value> m</span>
+            <span aria-label="climbed">↑ <ascent-value class="elevation--value ascent--value">0.0</ascent-value> m</span>
+        </div>`;
 
     return `${display}<div class="graph--info--cont"></div><svg class="graph--bar-group" width="100%" height="100%" viewBox="0 0 ${viewBox.width} ${viewBox.height}" preserveAspectRatio="xMinYMax meet">${track}</svg>`;
 }

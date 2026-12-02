@@ -1178,16 +1178,19 @@ class RouteMap extends HTMLElement {
         ctx.save();
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        ctx.strokeStyle = c.muted;
-        ctx.globalAlpha = 0.55;
-        ctx.lineWidth = 2.5;
-        ctx.setLineDash([6, 5]);
         ctx.beginPath();
         this._course.forEach((pt, i) => {
             const p = view.toCanvas(pt.lat, pt.lon);
             if(i === 0) ctx.moveTo(p.x, p.y);
             else ctx.lineTo(p.x, p.y);
         });
+        // the route to ride: a dark edge, then the accent, so it stands out on any map
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+        ctx.lineWidth = 7;
+        ctx.stroke();
+        ctx.strokeStyle = c.accent;
+        ctx.globalAlpha = 0.9;
+        ctx.lineWidth = 4;
         ctx.stroke();
         ctx.restore();
     }
