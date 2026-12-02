@@ -73,6 +73,7 @@ svg {
 /* old-browser notice (no Web Bluetooth) above every page */
 #compatibility--cont {
     padding: var(--space-4);
+    padding-top: calc(var(--space-4) + env(safe-area-inset-top, 0px));   /* below the status bar (edge to edge) */
     background-color: var(--danger);
     color: var(--on-danger);
     font-size: var(--text-s);
