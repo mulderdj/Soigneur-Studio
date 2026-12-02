@@ -118,7 +118,12 @@ jobs:
         with:
           pattern: part-*
           merge-multiple: true
-          path: release/${{ steps.v.outputs.version }}
+          path: parts
+      # the parts keep their own folders: every file side by side in release/<version>/
+      - run: |
+          mkdir -p "release/${{ steps.v.outputs.version }}"
+          find parts -type f -exec mv -t "release/${{ steps.v.outputs.version }}/" {} +
+          ls -la "release/${{ steps.v.outputs.version }}"
       - run: node scripts/release.mjs --sums-only
       - uses: actions/upload-artifact@v4
         with:
