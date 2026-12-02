@@ -11,6 +11,7 @@ import { isCoach, applyRole } from '../coach/role.js';
 import { models } from '../models/models.js';
 import { api, ApiError } from '../account/api.js';
 import { syncNow, status as syncStatus } from '../account/sync.js';
+import { completeSignIn } from '../account/sign-in.js';
 import { syncCounts, garminCounts } from './training/format.js';
 import './sharing-panel.js';
 
@@ -431,7 +432,8 @@ class RiderMenu extends HTMLElement {
                     <label class="field">Password <input class="input" name="password" type="password" autocomplete="new-password" minlength="12" required></label>
                     <button type="submit" class="btn rm--btn">Create account</button>
                 </form>` : '<p class="rm--note">No account yet? Ask the admin of this server to create one.</p>'}`}
-            <p class="rm--note">Signing in links the account to the rider you are on now (<b>${esc(r.name)}</b>). Their local data is kept and merged.</p>`;
+            <p class="rm--note">Signing in links the account to the rider you are on now (<b>${esc(r.name)}</b>). Their local data is kept and merged.</p>
+            <p class="rm--note"><button type="button" class="btn btn--quiet rm--btn" data-act="welcome">Show the welcome screen</button></p>`;
     }
 
     // Account > Two-step sign-in: off (set up), setting up (key and first
@@ -838,6 +840,10 @@ class RiderMenu extends HTMLElement {
                 cell.querySelector('input').focus();
                 break;
             }
+            case 'welcome':
+                this.$dialog.close();
+                /** @type {any} */ (document.querySelector('welcome-screen'))?.reopen();
+                break;
             case 'reset-2fa':
                 if(!this.confirmed(b, 'Reset two-step sign-in?')) return;
                 await api.patch(`/users/${encodeURIComponent(id)}`, {resetTwoFactor: true});
@@ -1036,28 +1042,13 @@ class RiderMenu extends HTMLElement {
     }
 
     // link the account to a rider on this device and start syncing
-    signedIn({token, user}) {
-        const account = {accountId: user.id, username: user.username, role: user.role, token, displayName: user.displayName};
-        // never into a rider that holds another account's rides and settings
-        const place = riders.placeAccount(user.id);
-        if(place.switchTo) {
-            riders.linkAccount(place.switchTo.id, account);
-            riders.switchTo(place.switchTo.id);
-            return;
-        }
-        if(place.add) {
-            const r = riders.add(user.displayName);
-            riders.linkAccount(r.id, account);
-            riders.switchTo(r.id);
-            return;
-        }
-        const current = riders.current();
-        riders.linkAccount(current.id, account);
-        applyRole();
+    signedIn(res) {
+        const done = completeSignIn(res);
+        if(done.switched) return;                         // the page reloads into the account's rider
         this.server.needsSetup = false;
-        this.say(`Signed in as @${user.username}. Syncing…`);
+        this.say(`Signed in as @${res.user.username}. Syncing…`);
         this.render();
-        syncNow().then(() => { if(this.tab === 'account') this.render(); });
+        done.synced.then(() => { if(this.tab === 'account') this.render(); });
     }
 
     disconnectedCallback() {
