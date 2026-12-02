@@ -1,7 +1,7 @@
 //
 // <run-insights>: a run's extra cards (analysis/run-insights.js), each only
 // when the run has the data for it:
-//   <run-curve-card>     the run's best grade-adjusted pace, 5 s to 2 h, against the 90 days before
+//   <run-curve-card>     the run's best grade-adjusted pace, 30 s to 2 h, against the 90 days before
 //   <run-grade-card>     running dynamics by gradient, first half against second
 //   <run-thirds-card>    the first third against the last: pace per beat, heart rate, form
 //
@@ -18,7 +18,7 @@ const colors = el => ({accent: token(el, '--accent'), muted: token(el, '--muted'
 const empty = () => ({model: {x: [], series: []}, readout: () => null});
 const num = x => Number.isFinite(x);
 const paceText = v => (num(v) && v > 0 ? `${fmtPace(1000 / v)} /km` : '–');
-const TICKS = [5, 30, 60, 300, 1200, 3600, 7200];
+const TICKS = [30, 60, 300, 1200, 3600, 7200];
 
 function runCurveChart(d, c = {}) {
     const curve = runPaceCurve(d.run, d.samples, {summaries: d.summaries, day: d.day, id: d.id, pauses: d.pauses ?? []});
@@ -93,7 +93,7 @@ class RunCurveCard extends RunCard {
         const before = this.model?.series?.length > 1 ? ` ${key('pc-key--all', '90 days before')}` : '';
         return `<p class="card__note pc-legend">${key('pc-key--recent', 'This run')}${before}</p><p class="card__note">${this.note}</p>`;
     }
-    get note() { return 'This run\'s best grade-adjusted pace for each duration against your best of the 90 days before it.'; }
+    get note() { return 'This run\'s best grade-adjusted pace for each duration (from 30 s: shorter, GPS is too noisy) against your best of the 90 days before it.'; }
     chart() { return runCurveChart(this.data, colors(this)); }
 }
 
