@@ -12,7 +12,7 @@
 
 let electronApi = {};
 try { electronApi = require('electron'); } catch(_) {}
-const { app, BrowserWindow, protocol, net, session, dialog, shell, ipcMain } = electronApi;
+const { app, BrowserWindow, protocol, net, session, dialog, shell, ipcMain, screen, nativeTheme, Menu } = electronApi;
 const path = require('node:path');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
@@ -224,57 +224,128 @@ function serve() {
     });
 }
 
-// --- Bluetooth: wait for devices, then ask ------------------------------------
+const THEME_STATE = () => path.join(app.getPath('userData'), 'theme.json');
+
+function applyDesktopTheme(win, payload) {
+    if(!payload || typeof payload !== 'object') return;
+    const mode = payload.mode === 'light' ? 'light' : payload.mode === 'dark' ? 'dark' : null;
+    const bg = typeof payload.bg === 'string' && /^#[0-9a-fA-F]{6}$/.test(payload.bg.trim()) ? payload.bg.trim() : null;
+    if(mode && nativeTheme) nativeTheme.themeSource = mode;
+    if(bg && win && !win.isDestroyed()) {
+        try { win.setBackgroundColor(bg); } catch(_) {}
+    }
+    try {
+        const prev = readJson(THEME_STATE()) ?? {};
+        const next = {mode: mode ?? prev.mode ?? 'dark', bg: bg ?? prev.bg ?? '#151B23'};
+        fs.writeFileSync(THEME_STATE(), JSON.stringify(next, null, 2) + '\n');
+    } catch(_) {}
+}
+
+function clampWindowBounds(saved, displays = []) {
+    const minW = 360, minH = 560;
+    const width = Math.max(minW, Number.isFinite(saved?.width) ? Math.round(saved.width) : 1280);
+    const height = Math.max(minH, Number.isFinite(saved?.height) ? Math.round(saved.height) : 860);
+    const hasPos = Number.isFinite(saved?.x) && Number.isFinite(saved?.y);
+    if(!Array.isArray(displays) || displays.length === 0) {
+        return hasPos ? {x: Math.round(saved.x), y: Math.round(saved.y), width, height} : {width, height};
+    }
+    const x = hasPos ? Math.round(saved.x) : 0;
+    const y = hasPos ? Math.round(saved.y) : 0;
+    const visibleOn = hasPos ? displays.find(d => {
+        const wa = d.workArea ?? d.bounds;
+        if(!wa) return false;
+        const ix = Math.min(x + width, wa.x + wa.width) - Math.max(x, wa.x);
+        const iy = Math.min(y + height, wa.y + wa.height) - Math.max(y, wa.y);
+        return ix >= 80 && iy >= 80;
+    }) : null;
+    if(visibleOn) {
+        const wa = visibleOn.workArea ?? visibleOn.bounds;
+        const w = Math.min(width, wa.width);
+        const h = Math.min(height, wa.height);
+        return {
+            x: Math.max(wa.x, Math.min(x, wa.x + wa.width - 80)),
+            y: Math.max(wa.y, Math.min(y, wa.y + wa.height - 80)),
+            width: Math.max(minW, w),
+            height: Math.max(minH, h),
+        };
+    }
+    const primary = displays[0].workArea ?? displays[0].bounds ?? {width, height};
+    return {
+        width: Math.max(minW, Math.min(width, primary.width)),
+        height: Math.max(minH, Math.min(height, primary.height)),
+    };
+}
+
+// --- Bluetooth: stream discovered devices to the page's chooser dialog --------
 
 const SCAN_MS = 10000, SETTLE_MS = 2500;
 
 function bluetoothChooser(win) {
     let pending = null;
-    win.on('closed', () => {
-        if(pending) {
-            clearTimeout(pending.timeout);
-            pending = null;
-        }
-    });
-    win.webContents.on('select-bluetooth-device', (event, devices, callback) => {
-        event.preventDefault();
-        if(!pending) {
-            pending = {callback, devices: [], first: null};
-            pending.timeout = setTimeout(() => choose(), SCAN_MS);
-        }
-        pending.callback = callback;
-        pending.devices = devices;
-        if(devices.length && !pending.first) {
-            pending.first = Date.now();
-            clearTimeout(pending.timeout);
-            pending.timeout = setTimeout(() => choose(), SETTLE_MS);
-        }
-    });
-    async function choose() {
+    const clear = (pickedId = '') => {
         const p = pending;
         pending = null;
         if(!p) return;
-        if(win.isDestroyed()) {
-            p.callback('');
-            return;
+        clearTimeout(p.timeout);
+        if(!p.settled) {
+            p.settled = true;
+            try { p.callback(pickedId); } catch(_) {}
         }
-        const list = p.devices.slice(0, 8);
+        if(!win.isDestroyed()) {
+            try { win.webContents.send('bt:devices', {open: false, devices: []}); } catch(_) {}
+        }
+    };
+    win.on('closed', () => clear(''));
+    win.webContents.on('did-start-navigation', () => clear(''));
+
+    ipcMain.removeHandler('bt:pick');
+    ipcMain.removeHandler('bt:cancel');
+    ipcMain.handle('bt:pick', (e, deviceId) => {
+        if(!fromApp(e)) return false;
+        clear(typeof deviceId === 'string' ? deviceId : '');
+        return true;
+    });
+    ipcMain.handle('bt:cancel', e => {
+        if(!fromApp(e)) return false;
+        clear('');
+        return true;
+    });
+
+    win.webContents.on('select-bluetooth-device', (event, devices, callback) => {
+        event.preventDefault();
         if(process.env.SOIGNEUR_SMOKE) {
-            console.log(`smoke: bluetooth found ${JSON.stringify(list.map(d => d.deviceName || d.deviceId))}`);
-            p.callback('');
+            if(!pending) {
+                pending = {callback, devices: [], first: null, settled: false};
+                pending.timeout = setTimeout(() => {
+                    const list = (pending?.devices ?? []).slice(0, 8);
+                    console.log(`smoke: bluetooth found ${JSON.stringify(list.map(d => d.deviceName || d.deviceId))}`);
+                    clear('');
+                }, SCAN_MS);
+            }
+            pending.callback = callback;
+            pending.devices = devices;
+            if(devices.length && !pending.first) {
+                pending.first = Date.now();
+                clearTimeout(pending.timeout);
+                pending.timeout = setTimeout(() => {
+                    const list = (pending?.devices ?? []).slice(0, 8);
+                    console.log(`smoke: bluetooth found ${JSON.stringify(list.map(d => d.deviceName || d.deviceId))}`);
+                    clear('');
+                }, SETTLE_MS);
+            }
             return;
         }
-        if(!list.length) {
-            p.callback('');
-            dialog.showMessageBox(win, {type: 'info', message: 'No Bluetooth devices found', detail: 'Wake the device (pedal, or put the strap on) and check that Bluetooth is on, then try again.'});
-            return;
+        if(!pending) pending = {callback, devices: [], settled: false, timeout: null};
+        pending.callback = callback;
+        pending.devices = devices;
+        if(!win.isDestroyed()) {
+            const list = devices.slice(0, 20).map(d => ({
+                deviceId: d.deviceId,
+                deviceName: d.deviceName || d.deviceId,
+            }));
+            win.webContents.send('bt:devices', {open: true, devices: list});
         }
-        const {response} = await dialog.showMessageBox(win, {
-            type: 'question', message: 'Connect to which device?',
-            buttons: [...list.map(d => d.deviceName || d.deviceId), 'Cancel'], cancelId: list.length, defaultId: 0, noLink: true,
-        });
-        p.callback(response < list.length ? list[response].deviceId : '');
-    }
+    });
 }
 
 // --- window -----------------------------------------------------------------------
@@ -283,14 +354,27 @@ const STATE = () => path.join(app.getPath('userData'), 'window.json');
 
 function createWindow() {
     const saved = readJson(STATE()) ?? {};
+    const savedTheme = readJson(THEME_STATE()) ?? {};
+    if(savedTheme.mode === 'light' || savedTheme.mode === 'dark') {
+        if(nativeTheme) nativeTheme.themeSource = savedTheme.mode;
+    }
+    const bg = typeof savedTheme.bg === 'string' && /^#[0-9a-fA-F]{6}$/.test(savedTheme.bg) ? savedTheme.bg : '#151B23';
+    const displays = screen?.getAllDisplays?.() ?? [];
+    const bounds = clampWindowBounds(saved, displays);
     const win = new BrowserWindow({
-        width: saved.width ?? 1280, height: saved.height ?? 860, x: saved.x, y: saved.y,
+        ...bounds,
         minWidth: 360, minHeight: 560,
         title: 'Soigneur Studio',
         icon: path.join(__dirname, 'icon.png'),
-        backgroundColor: '#111111',
+        backgroundColor: bg,
         autoHideMenuBar: true,
         webPreferences: {contextIsolation: true, sandbox: true, preload: path.join(__dirname, 'preload.cjs')},
+    });
+    ipcMain.removeHandler('theme:set');
+    ipcMain.handle('theme:set', (e, payload) => {
+        if(!fromApp(e)) return false;
+        applyDesktopTheme(win, payload);
+        return true;
     });
     if(saved.maximized) win.maximize();
     const keep = () => {
@@ -298,20 +382,39 @@ function createWindow() {
     };
     win.on('close', keep);
     bluetoothChooser(win);
-    // links out of the app open in the browser
+    win.webContents.on('context-menu', (_e, params) => {
+        const items = [];
+        if(params.isEditable) {
+            items.push(
+                {role: 'undo', enabled: params.editFlags?.canUndo},
+                {role: 'redo', enabled: params.editFlags?.canRedo},
+                {type: 'separator'},
+                {role: 'cut', enabled: params.editFlags?.canCut},
+                {role: 'copy', enabled: params.editFlags?.canCopy},
+                {role: 'paste', enabled: params.editFlags?.canPaste},
+                {type: 'separator'},
+                {role: 'selectAll', enabled: params.editFlags?.canSelectAll},
+            );
+        } else if(params.selectionText && params.selectionText.trim()) {
+            items.push({role: 'copy'}, {role: 'selectAll'});
+        }
+        if(items.length && Menu) Menu.buildFromTemplate(items).popup({window: win});
+    });
+    // links out of the app open in the browser or OS authenticator handler
+    const externalOk = url => /^(?:https?|otpauth):/i.test(url);
     win.webContents.setWindowOpenHandler(({url}) => {
-        if(/^https?:/.test(url)) shell.openExternal(url);
+        if(externalOk(url)) shell.openExternal(url);
         return {action: 'deny'};
     });
     win.webContents.on('will-navigate', (e, url) => {
-        if(!url.startsWith(`${SCHEME}://${HOST}/`)) { e.preventDefault(); if(/^https?:/.test(url)) shell.openExternal(url); }
+        if(!url.startsWith(`${SCHEME}://${HOST}/`)) { e.preventDefault(); if(externalOk(url)) shell.openExternal(url); }
     });
     win.loadURL(`${SCHEME}://${HOST}/`);
     return win;
 }
 
 if(!IN_ELECTRON) {
-    module.exports = { validChain, endsAt, fetchRoot, normalizeOrigin };
+    module.exports = { validChain, endsAt, fetchRoot, normalizeOrigin, clampWindowBounds };
 } else if(!app.requestSingleInstanceLock()) {
     app.quit();
 } else {

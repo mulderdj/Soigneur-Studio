@@ -3,14 +3,19 @@ import { xf, exists } from '../functions.js';
 import { formatTime } from '../utils.js';
 import { ControlMode, } from '../ble/enums.js';
 import { isCoach } from '../coach/role.js';
+import { platform } from '../platform/index.js';
 
 const SHORTCUTS = [
     ['Space', 'Start or pause ride'],
     ['↑ / ↓', 'Increase or decrease target'],
+    ['← / →', 'Switch Ride screens'],
     ['E', 'ERG mode'],
     ['R', 'Resistance mode'],
     ['S', 'Slope (Sim) mode'],
     ['L', 'Mark lap / next interval (while riding)'],
+    ['Ctrl+,', 'Open Settings'],
+    ['Ctrl+S', 'Save workout (in Editor)'],
+    ['Ctrl+1–4', 'Switch Ride / Feed / Plan / Progress (desktop app)'],
     ['?', 'Show or close shortcuts'],
     ['Esc', 'Close dialogs or full screen'],
 ];
@@ -49,7 +54,10 @@ function toggleShortcutsDialog() {
 function ignoredKey(e) {
     const t = e.target;
     const typing = t?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
-    const interactive = t?.closest?.('button, a, summary, [role="button"], [role="tab"]');
+    const isSpaceOrEnter = e.code === 'Space' || e.key === ' ' || e.key === 'Enter';
+    const interactive = isSpaceOrEnter
+        ? t?.closest?.('button, a, summary, [role="button"], [role="tab"]')
+        : t?.closest?.('a, summary, [role="tab"], [role="listbox"]');
     const modalOpen = typeof document !== 'undefined' && !!document.querySelector('dialog[open]');
     const home = typeof document !== 'undefined' ? document.querySelector('#home-page') : null;
     const offRide = !!(home && !home.classList.contains('active'));
@@ -63,9 +71,8 @@ function isHelpKey(e) {
     if(e.key !== '?' || e.defaultPrevented || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return false;
     const t = e.target;
     const typing = t?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
-    const interactive = t?.closest?.('button, a, summary, [role="button"], [role="tab"]');
     const otherModal = typeof document !== 'undefined' && !!document.querySelector('dialog[open]:not(#dialog--shortcuts)');
-    return !(typing || interactive || otherModal || exists(t?.form));
+    return !(typing || otherModal || exists(t?.form));
 }
 
 function formatLapToast(lapNumber, splitSeconds) {
@@ -87,6 +94,32 @@ function Keyboard() {
     window.addEventListener('keydown', onKeydown.bind(this));
 
     function onKeydown(e) {
+        if(!e.defaultPrevented && !e.isComposing && (e.ctrlKey || e.metaKey) && !e.altKey) {
+            const modalOpen = typeof document !== 'undefined' && !!document.querySelector('dialog[open]');
+            if(!modalOpen && e.key === ',') {
+                e.preventDefault();
+                xf.dispatch('ui:page-set', 'settings');
+                return;
+            }
+            if(!modalOpen && (e.key === 's' || e.key === 'S')) {
+                const editorView = typeof document !== 'undefined' ? document.querySelector('#workouts-page.active #view--workouts-editor.active') : null;
+                if(editorView) {
+                    e.preventDefault();
+                    /** @type {any} */ (editorView).onSave?.();
+                    return;
+                }
+            }
+            if(!modalOpen && platform.desktop && !e.shiftKey) {
+                const pages = {'1': 'home', '2': 'training', '3': 'plan', '4': 'progress'};
+                const next = pages[e.key];
+                if(next && !(isCoach() && next === 'home')) {
+                    e.preventDefault();
+                    xf.dispatch('ui:page-set', next);
+                    return;
+                }
+            }
+        }
+
         if(isHelpKey(e)) {
             e.preventDefault();
             toggleShortcutsDialog();

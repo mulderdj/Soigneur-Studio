@@ -189,6 +189,36 @@
     background-color: var(--ink);
 }
 
+/* desktop fine pointer: expose clickable screen dots directly in the header */
+@media (hover: hover) and (pointer: fine) {
+    .ride:not(:has(ride-screens.is-editing)) .ride__hint[data-multi-screen] {
+        transform: translate(-50%, -50%) scale(1);
+        visibility: visible;
+        opacity: 0.78;
+        pointer-events: auto;
+        padding: var(--space-1) var(--space-2);
+    }
+
+    .ride:not(:has(ride-screens.is-editing)) .ride__hint[data-multi-screen]:hover,
+    .ride:not(:has(ride-screens.is-editing)) .ride__hint[data-multi-screen]:focus-within,
+    .ride:not(:has(ride-screens.is-editing)) .ride__hint[data-multi-screen].is-showing {
+        opacity: 1;
+    }
+
+    .ride:not(:has(ride-screens.is-editing)) .ride__hint[data-multi-screen] .ride__hint-name {
+        display: none;
+    }
+
+    .ride:not(:has(ride-screens.is-editing)) .ride__hint[data-multi-screen].is-showing .ride__hint-name {
+        display: block;
+    }
+
+    .ride:not(:has(ride-screens.is-editing)) .ride__hint[data-multi-screen] .rs-dot {
+        padding: 6px 4px;
+        cursor: pointer;
+    }
+}
+
 /* editing: the dots are there all the time, in the header row (not over the
    buttons), big enough to grab and drag */
 .ride:has(ride-screens.is-editing) .ride__hint {

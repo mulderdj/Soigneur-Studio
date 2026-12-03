@@ -40,6 +40,8 @@ function startPlatform() {
     started ??= (async () => {
         if(platform.android) {
             try { await import('./android/index.js'); } catch(e) { console.error(':platform :android', e); }
+        } else if(platform.desktop) {
+            try { await import('./desktop.js'); } catch(e) { console.error(':platform :desktop', e); }
         }
         return platform;
     })();

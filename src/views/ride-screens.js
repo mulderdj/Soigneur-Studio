@@ -191,6 +191,8 @@ class RideScreens extends HTMLElement {
 
     renderDots() {
         const screens = this.screens();
+        const slot = this.$dots.closest('[data-rs-dots-slot]');
+        if(slot) slot.toggleAttribute('data-multi-screen', screens.length >= 2);
         this.$dots.hidden = screens.length < 2 && !this.editing;
         this.$dots.innerHTML = screens.map((s, i) => `
             <button type="button" class="rs-dot" role="tab" data-dot="${i}" aria-label="${esc(s.name)}"
@@ -229,6 +231,7 @@ class RideScreens extends HTMLElement {
     hint({hold = false, index = this.screen} = {}) {
         const slot = this.$dots.closest('[data-rs-dots-slot]');
         const screens = this.screens();
+        if(slot) slot.toggleAttribute('data-multi-screen', screens.length >= 2);
         if(!slot || screens.length < 2) return;
         const clamped = Math.max(0, Math.min(index, screens.length - 1));
         const name = slot.querySelector('[data-rs-hint-name]');

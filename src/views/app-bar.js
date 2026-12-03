@@ -28,6 +28,19 @@ class AppBar extends HTMLElement {
         this.$menu?.addEventListener('click', () => this.toggleMenu(), signal);
         // picking a page closes the menu
         this.querySelector('.app-bar__tabs')?.addEventListener('click', () => this.closeMenu(), signal);
+        // Escape or clicking outside closes the mobile/narrow riding menu
+        document.addEventListener('keydown', e => {
+            if(e.key === 'Escape' && this.hasAttribute('data-menu-open')) {
+                e.preventDefault();
+                this.closeMenu();
+                /** @type {HTMLElement | null} */ (this.$menu)?.focus?.();
+            }
+        }, signal);
+        document.addEventListener('pointerdown', e => {
+            if(this.hasAttribute('data-menu-open') && e.target instanceof Node && !this.contains(e.target)) {
+                this.closeMenu();
+            }
+        }, signal);
     }
 
     disconnectedCallback() {
