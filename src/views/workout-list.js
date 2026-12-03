@@ -1,8 +1,22 @@
 // @ts-check
-import { xf, exists, empty, equals, debounce, escapeHtml } from '../functions.js';
+import { xf, exists, empty, equals, escapeHtml } from '../functions.js';
 import { models } from '../models/models.js';
 import { intervalsToGraph, courseToGraph, renderInfo } from './workout-graph.js';
 import { bindActivate } from './data-views.js';
+
+/** @type {Map<string, {workout: any, ftp: number}>} */
+const workoutStore = new Map();
+
+/** @type {WeakMap<Element, any>} */
+const observedGraphs = new WeakMap();
+const sharedResizeObserver = typeof ResizeObserver === 'function'
+    ? new ResizeObserver(entries => {
+        for(const entry of entries) {
+            const item = observedGraphs.get(entry.target);
+            if(item) item.onWindowResize();
+        }
+    })
+    : null;
 
 const radioOff = `
         <svg class="radio radio-off">
@@ -45,7 +59,7 @@ function workoutTemplate(workout) {
                         </div>
                     </div>
                     <div class="workout--full-info">
-                        <div class="workout-list--graph-cont">${workout.graph}</div>
+                        <div class="workout-list--graph-cont">${workout.graph ?? ''}</div>
                         <div class="workout--description">${description}</div>
                     </div>
                 </div>
@@ -114,20 +128,18 @@ class WorkoutList extends HTMLElement {
         };
     }
     stateToHtml(state, ftp, selectedWorkout) {
-        const self = this;
         const viewPort = this.getViewPort();
 
-        return state.reduce((acc, workout, i) => {
+        return state.reduce((acc, workout) => {
+            const selected = equals(workout.id, selectedWorkout?.id);
+            workoutStore.set(workout.id, {workout, ftp});
             let graph = '';
-
-            if(exists(workout.intervals)) {
-                graph = intervalsToGraph(workout, ftp, viewPort);
-            } else {
-                graph = courseToGraph(workout, viewPort);
+            if(selected) {
+                graph = exists(workout.intervals)
+                    ? intervalsToGraph(workout, ftp, viewPort)
+                    : courseToGraph(workout, viewPort);
             }
-
-            const selected = equals(workout.id, selectedWorkout.id);
-            workout = Object.assign(workout, {graph: graph, selected: selected});
+            workout = Object.assign(workout, {graph, selected});
             return acc + workoutTemplate(workout);
         }, '');
     }
@@ -161,15 +173,10 @@ class WorkoutListItem extends HTMLElement {
         this.abortController = new AbortController();
         this.signal = { signal: self.abortController.signal };
 
-        this.debounced = {
-            onWindowResize: debounce(
-                self.onWindowResize.bind(this), 300, {trailing: true, leading: false},
-            ),
-        };
-
         this.dom = {};
-        this.dom.info = this.querySelector('.graph--info--cont');
         this.dom.cont = this.querySelector('.workout-list--graph-cont');
+        this.dom.info = this.querySelector('.graph--info--cont');
+        this._graphRendered = Boolean(this.dom.cont && this.dom.cont.innerHTML.trim());
         this.viewPort = this.getViewPort();
 
         xf.sub('db:workout', this.onWorkout.bind(this), this.signal);
@@ -181,11 +188,27 @@ class WorkoutListItem extends HTMLElement {
 
         this.addEventListener('mouseover', this.onHover.bind(this), this.signal);
         this.addEventListener('mouseout', this.onMouseOut.bind(this), this.signal);
-        window.addEventListener('resize', this.debounced.onWindowResize.bind(this), this.signal);
-
     }
     disconnectedCallback() {
+        if(sharedResizeObserver && this.dom?.cont) {
+            sharedResizeObserver.unobserve(this.dom.cont);
+        }
         this.abortController.abort();
+    }
+    ensureGraph() {
+        if(this._graphRendered || !this.dom?.cont) return;
+        const entry = workoutStore.get(this.id);
+        if(!entry) return;
+        const {workout, ftp} = entry;
+        const rect = this.dom.cont.getBoundingClientRect();
+        const width = rect.width || window.innerWidth || 320;
+        const height = rect.height || 128;
+        const viewPort = {width, height, aspectRatio: width / height};
+        this.dom.cont.innerHTML = exists(workout.intervals)
+            ? intervalsToGraph(workout, ftp, viewPort)
+            : courseToGraph(workout, viewPort);
+        this.dom.info = this.querySelector('.graph--info--cont');
+        this._graphRendered = true;
     }
     toggleExpand(e) {
         if(e?.target instanceof Element && e.target.closest('.workout--options, .workout--select')) {
@@ -201,11 +224,19 @@ class WorkoutListItem extends HTMLElement {
         this.description.style.display = 'block';
         this.isExpanded = true;
         this.summary?.setAttribute('aria-expanded', 'true');
+        this.ensureGraph();
+        if(sharedResizeObserver && this.dom?.cont) {
+            observedGraphs.set(this.dom.cont, this);
+            sharedResizeObserver.observe(this.dom.cont);
+        }
     }
     collapse() {
         this.description.style.display = 'none';
         this.isExpanded = false;
         this.summary?.setAttribute('aria-expanded', 'false');
+        if(sharedResizeObserver && this.dom?.cont) {
+            sharedResizeObserver.unobserve(this.dom.cont);
+        }
     }
     toggleSelect(id) {
         if(equals(this.id, id)) {
@@ -290,7 +321,7 @@ class WorkoutListItem extends HTMLElement {
         }
     }
     onMouseOut(e) {
-        this.dom.info.style.display = 'none';
+        if(this.dom?.info) this.dom.info.style.display = 'none';
     }
     getViewPort() {
         const rect = this.dom.cont.getBoundingClientRect();

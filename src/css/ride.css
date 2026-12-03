@@ -252,6 +252,10 @@
     position: fixed;
     inset: auto;
     width: min(320px, calc(100vw - 16px));
+    max-height: calc(100vh - var(--sp-top, 16px) - 8px);
+    max-height: calc(100dvh - var(--sp-top, 16px) - 8px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     margin: 0;
     padding: var(--space-4);
     border: var(--line-w) solid var(--line);

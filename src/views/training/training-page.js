@@ -147,6 +147,7 @@ class TrainingPage extends HTMLElement {
                 for(const o of this.querySelectorAll('[data-topic]')) o.setAttribute('aria-pressed', String(o === b));
                 if(topic === 'all') grid.removeAttribute('data-topic');
                 else grid.setAttribute('data-topic', topic);
+                for(const el of grid.children) /** @type {any} */ (el).checkVisible?.();
             });
         }
         this.$status = this.querySelector('.tp-status');

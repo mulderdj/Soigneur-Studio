@@ -45,28 +45,36 @@ const STATUS = {on: 'Connected', loading: 'Connecting…', off: 'Not connected'}
 
 class SensorPanel extends HTMLElement {
     connectedCallback() {
-        if(this.$dialog) return;
-        this.state = {};
-        for(const id of Object.keys(NAMES)) this.state[id] = {status: 'off', name: null, battery: null};
-        this.$trainer = this.querySelector('[data-sp-trainer]');
-        this.$trainer?.remove();
-        this.innerHTML = `<dialog class="sensor-panel" aria-label="Sensor"></dialog>`;
-        this.$dialog = this.querySelector('dialog');
-        this.$dialog.addEventListener('click', e => this.onClick(e));
-        this.$dialog.addEventListener('keydown', e => { if(e.key === 'Escape') this.close(); });
-        for(const id of Object.keys(NAMES)) {
-            xf.sub(`${id}:connected`,    () => this.set(id, {status: 'on'}));
-            xf.sub(`${id}:connecting`,   () => this.set(id, {status: 'loading'}));
-            xf.sub(`${id}:disconnected`, () => this.set(id, {status: 'off', battery: null}));
-            xf.sub(`${id}:name`,         name => this.set(id, {name}));
-            xf.sub(`${id}:batteryLevel`, level => this.set(id, {battery: level}));
+        if(!this.$dialog) {
+            this.state = {};
+            for(const id of Object.keys(NAMES)) this.state[id] = {status: 'off', name: null, battery: null};
+            this.$trainer = this.querySelector('[data-sp-trainer]');
+            this.$trainer?.remove();
+            this.innerHTML = `<dialog class="sensor-panel" aria-label="Sensor"></dialog>`;
+            this.$dialog = this.querySelector('dialog');
+            // the trainer's controls go back into the page at once (inside the closed
+            // panel), so they keep following the mode and target while it is closed
+            this.frame();
         }
-        xf.sub('ui:sensor-panel', ({for: id, anchor, ids} = {}) => { if(ids) this.moreIds = ids; this.open(id, anchor); });
-        xf.sub('ble:log', entry => { if(this.showLog && this.$dialog.open && entry.id === this.for) this.renderLog(); });
-        xf.sub('ble:recording', () => { if(this.showLog && this.$dialog.open) this.renderLog(); });
-        // the trainer's controls go back into the page at once (inside the closed
-        // panel), so they keep following the mode and target while it is closed
-        this.frame();
+        this.abort?.abort();
+        this.abort = new AbortController();
+        const signal = {signal: this.abort.signal};
+        this.$dialog.addEventListener('click', e => this.onClick(e), signal);
+        this.$dialog.addEventListener('keydown', e => { if(e.key === 'Escape') this.close(); }, signal);
+        for(const id of Object.keys(NAMES)) {
+            xf.sub(`${id}:connected`,    () => this.set(id, {status: 'on'}), signal);
+            xf.sub(`${id}:connecting`,   () => this.set(id, {status: 'loading'}), signal);
+            xf.sub(`${id}:disconnected`, () => this.set(id, {status: 'off', battery: null}), signal);
+            xf.sub(`${id}:name`,         name => this.set(id, {name}), signal);
+            xf.sub(`${id}:batteryLevel`, level => this.set(id, {battery: level}), signal);
+        }
+        xf.sub('ui:sensor-panel', ({for: id, anchor, ids} = {}) => { if(ids) this.moreIds = ids; this.open(id, anchor); }, signal);
+        xf.sub('ble:log', entry => { if(this.showLog && this.$dialog.open && entry.id === this.for) this.renderLog(); }, signal);
+        xf.sub('ble:recording', () => { if(this.showLog && this.$dialog.open) this.renderLog(); }, signal);
+    }
+
+    disconnectedCallback() {
+        this.abort?.abort();
     }
 
     set(id, change) {
@@ -93,10 +101,16 @@ class SensorPanel extends HTMLElement {
     place(anchor) {
         const r = anchor?.getBoundingClientRect?.();
         if(!r) return;
+        this.lastAnchor = anchor;
+        const vw = window.innerWidth || 0;
+        const vh = window.innerHeight || 0;
         const width = this.$dialog.offsetWidth || 300;
-        const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
+        const left = Math.max(8, Math.min(r.left, vw - width - 8));
+        const rawTop = r.bottom + 8;
+        const top = vh > 0 ? Math.max(8, Math.min(rawTop, Math.max(8, vh - 120))) : rawTop;
         this.$dialog.style.left = `${left}px`;
-        this.$dialog.style.top = `${r.bottom + 8}px`;
+        this.$dialog.style.top = `${top}px`;
+        this.$dialog.style.setProperty('--sp-top', `${top}px`);
     }
 
     onClick(e) {

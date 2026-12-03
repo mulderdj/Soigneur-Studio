@@ -707,16 +707,21 @@ class WorkoutEditor extends HTMLElement {
         }
     }
     validate(fn) {
-        // const { isValid, errors } = this.editor.validate();
-        // if(isValid) {
-        //     fn();
-        // } else {
-        //     this.onError(errors);
-        // }
-
+        const errors = [];
+        const name = (this.editor.getName() ?? '').trim();
+        if(!name) errors.push('Enter a workout name.');
+        const built = this.editor.buildWorkout();
+        if(!built.intervals.length || !(built.meta.duration > 0)) {
+            errors.push('Add at least one interval with a duration greater than 0:00.');
+        }
+        if(errors.length) {
+            this.onError(errors);
+            return;
+        }
         fn();
     }
     onError(errors) {
+        showToast({text: errors.join(' '), tone: 'warn'});
     }
     onSave() {
         this.validate(this.save.bind(this));

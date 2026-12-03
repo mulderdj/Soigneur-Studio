@@ -143,6 +143,22 @@ function cssVar(el, name, fallback) {
     return v || fallback;
 }
 
+function isVisibleOnScreen(el) {
+    if(typeof document !== 'undefined' && document.hidden) return false;
+    if(el.closest?.('.ride__pool')) return false;
+    const page = el.closest?.('.page');
+    if(page && !page.classList.contains('active')) return false;
+    const screen = el.closest?.('.rs-screen');
+    if(screen) {
+        const track = screen.closest?.('.rs-track');
+        if(track && track.clientWidth > 0) {
+            const left = screen.offsetLeft - track.scrollLeft;
+            if(left + screen.offsetWidth <= 0 || left >= track.clientWidth) return false;
+        }
+    }
+    return true;
+}
+
 // --- hero power tile: zone colour + zone name + W/kg ----------------------
 
 function startHeroTile() {
@@ -260,8 +276,18 @@ class LiveChart extends HTMLElement {
         this.ro = new ResizeObserver(() => this.onResize());
         this.ro.observe(this.$plot);
 
+        this._dirty = false;
+        this._abort?.abort();
+        this._abort = new AbortController();
+        const signal = {signal: this._abort.signal};
         this.onUpdate = () => this.update();
         this.handler = xf.sub('analytics:update', this.onUpdate);
+        const flushIfVisible = () => {
+            if(this._dirty && isVisibleOnScreen(this)) this.update();
+        };
+        document.addEventListener('visibilitychange', flushIfVisible, signal);
+        xf.sub('db:page', flushIfVisible, signal);
+        window.addEventListener('ride:screen', flushIfVisible, signal);
         this.themeObserver = new MutationObserver(() => this.rebuild());
         this.themeObserver.observe(document.body, {attributes: true, attributeFilter: ['class', 'data-palette']});
         this._themeRaf = 0;
@@ -280,6 +306,7 @@ class LiveChart extends HTMLElement {
     }
 
     disconnectedCallback() {
+        this._abort?.abort();
         if(this._themeRaf && typeof cancelAnimationFrame === 'function') {
             cancelAnimationFrame(this._themeRaf);
             this._themeRaf = 0;
@@ -361,6 +388,7 @@ class LiveChart extends HTMLElement {
             return;
         }
         this.plot.setSize({width, height});
+        if(this._dirty && isVisibleOnScreen(this)) this.update();
     }
 
     rebuild() {
@@ -512,6 +540,11 @@ class LiveChart extends HTMLElement {
 
     update() {
         this.syncEmpty();
+        if(!isVisibleOnScreen(this)) {
+            this._dirty = true;
+            return;
+        }
+        this._dirty = false;
         if(!this.plot) {
             this.ensurePlot();
             return;
@@ -711,9 +744,16 @@ class TrainingStats extends HTMLElement {
         this.$ = {};
         this.querySelectorAll('[data-k]').forEach(el => { this.$[el.dataset.k] = el; });
         this.$zoneRows = [...this.querySelectorAll('.ts--zone')];
+        this._dirty = false;
         this.abort = new AbortController();
         const signal = {signal: this.abort.signal};
         this.handler = xf.sub('analytics:update', () => this.render());
+        const flushIfVisible = () => {
+            if(this._dirty && isVisibleOnScreen(this)) this.render();
+        };
+        document.addEventListener('visibilitychange', flushIfVisible, signal);
+        xf.sub('db:page', flushIfVisible, signal);
+        window.addEventListener('ride:screen', flushIfVisible, signal);
 
         const $w = this.$['wprime-input'];
         $w.value = (session.wprime / 1000).toFixed(1);
@@ -748,7 +788,12 @@ class TrainingStats extends HTMLElement {
         if(this.$[k] && this.$[k].textContent !== v) this.$[k].textContent = v;
     }
 
-    render() {
+    render(force = false) {
+        if(!force && !isVisibleOnScreen(this)) {
+            this._dirty = true;
+            return;
+        }
+        this._dirty = false;
         const s = session.summary();
         const iv = s.interval;
 

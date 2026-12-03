@@ -44,11 +44,31 @@ ReadinessNote.source = readinessSource;
 // loaded the first time the rider opens them, keeping Ride startup light.
 // the Feed, Plan and Progress pages share one module (<training-page view=…>)
 const TRAINING_PAGES = new Set(['training', 'plan', 'progress']);
+const TRAINING_VIEW_FOR_PAGE = {training: 'feed', plan: 'plan', progress: 'progress'};
 let trainingLoaded = null;
 let wantedTrainingPage = null;
+
+function renderChunkState(el, {loading = false, label = 'Loading…', onRetry = null} = {}) {
+    if(!el) return;
+    if(loading) {
+        el.innerHTML = `<div class="card" role="status" aria-live="polite"><p class="card__note">${label}</p></div>`;
+        return;
+    }
+    el.innerHTML = `<div class="card" role="alert">
+        <p class="card__note">${label}</p>
+        <p><button type="button" class="btn btn--secondary" data-retry-chunk>Retry</button></p>
+    </div>`;
+    el.querySelector('[data-retry-chunk]')?.addEventListener('click', () => onRetry?.(), {once: true});
+}
+
 function loadTraining(page) {
     wantedTrainingPage = page;
+    const view = TRAINING_VIEW_FOR_PAGE[page];
+    const targetEl = view ? document.querySelector(`training-page[view="${view}"]`) : null;
     if(!trainingLoaded) {
+        if(!customElements.get('training-page')) {
+            renderChunkState(targetEl, {loading: true, label: 'Loading training view…'});
+        }
         trainingLoaded = import('./training/training-page.js').then(() => {
             for(const el of /** @type {any[]} */ ([...document.querySelectorAll('training-page')])) {
                 if(el.pageName === wantedTrainingPage) { el.current = wantedTrainingPage; el.onShow?.(); }
@@ -56,6 +76,14 @@ function loadTraining(page) {
         }).catch(e => {
             trainingLoaded = null;
             console.warn(':views :training', e);
+            const activeView = TRAINING_VIEW_FOR_PAGE[wantedTrainingPage];
+            const el = activeView ? document.querySelector(`training-page[view="${activeView}"]`) : targetEl;
+            if(!customElements.get('training-page')) {
+                renderChunkState(el, {
+                    label: 'Could not load this view. Check your connection and try again.',
+                    onRetry: () => loadTraining(wantedTrainingPage),
+                });
+            }
         });
     }
     return trainingLoaded;
@@ -65,6 +93,10 @@ let analysisLoaded = null;
 let pendingRide = null;
 function loadAnalysis() {
     if(!analysisLoaded) {
+        const host = document.querySelector('ride-page');
+        if(!customElements.get('ride-page')) {
+            renderChunkState(host, {loading: true, label: 'Loading ride analysis…'});
+        }
         analysisLoaded = Promise.all([
             import('./analysis/ride-page.js'),
             import('./analysis/ride-source.js'),
@@ -82,6 +114,13 @@ function loadAnalysis() {
         }).catch(e => {
             analysisLoaded = null;
             console.warn(':views :analysis', e);
+            const el = document.querySelector('ride-page');
+            if(!customElements.get('ride-page')) {
+                renderChunkState(el, {
+                    label: 'Could not load ride analysis. Check your connection and try again.',
+                    onRetry: () => loadAnalysis(),
+                });
+            }
         });
     }
     return analysisLoaded;

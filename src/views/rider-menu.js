@@ -599,6 +599,9 @@ class RiderMenu extends HTMLElement {
 
     async render_rides() {
         clearTimeout(this.ridesTimer);
+        if(!this._ridesLimit) this._ridesLimit = 25;
+        const existingScroll = this.$body.querySelector('.rm--scroll');
+        const prevScrollTop = existingScroll?.scrollTop ?? 0;
         if(!this.$body.querySelector('.rm--table')) this.$body.innerHTML = '<p class="rm--empty">Loading rides…</p>';
         try {
             const [{activities}, c] = await Promise.all([api.get('/me/activities'), api.get('/me/connections')]);
@@ -617,29 +620,43 @@ class RiderMenu extends HTMLElement {
                 return `<button type="button" class="btn rm--btn rm--quiet${u ? ' rm--danger' : ''}" data-act="send" data-service="${service}" data-id="${esc(a.id)}" title="${esc(u?.error ?? '')}">${u ? `${label}: retry` : `Send to ${label}`}</button>`;
             };
             const pending = activities.some(a => Object.values(a.uploads ?? {}).some(u => !['done', 'failed'].includes(u.status)));
-            this.$body.innerHTML = activities.length === 0 ?
-                '<p class="rm--empty">No rides on your account yet. Rides you save from now on are uploaded automatically.</p>' : `
-                <p class="rm--lead">${activities.length} ride${activities.length === 1 ? '' : 's'} on your account, newest first.</p>
-                <div class="rm--scroll"><table class="rm--table rm--rides">
-                    <thead><tr><th>Date</th><th>Workout</th><th>Time</th><th>TSS</th><th>Sent to</th><th></th></tr></thead>
-                    <tbody>${activities.map(a => `
-                        <tr>
-                            <td>${fmtDate(a.timestamp)}</td>
-                            <td>${esc(a.name)}</td>
-                            <td>${fmtDuration(a.duration)}</td>
-                            <td>${Number.isFinite(a.stats?.tss) ? a.stats.tss : '--'}</td>
-                            <td class="rm--sends">
+            const visible = activities.slice(0, this._ridesLimit);
+            const remaining = Math.max(0, activities.length - visible.length);
+            const sendsHtml = a => `
                                 ${cell(a, 'strava', 'Strava')}
                                 ${cell(a, 'intervals', 'intervals.icu')}
-                                <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="garmin" data-id="${esc(a.id)}" title="Downloads the .fit and opens Garmin Connect's import page">Send to Garmin</button>
-                            </td>
-                            <td class="rm--right">
-                                <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="download" data-id="${esc(a.id)}">.fit</button>
-                                <button type="button" class="btn rm--btn rm--quiet rm--danger btn--quiet btn--danger" data-act="delete-ride" data-id="${esc(a.id)}">Delete</button>
-                            </td>
-                        </tr>`).join('')}</tbody>
-                </table></div>
-                ${!linked.strava && !linked.intervals ? '<p class="rm--note">Connect Strava or intervals.icu under Account to send rides there automatically.</p>' : ''}`;
+                                <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="garmin" data-id="${esc(a.id)}" title="Downloads the .fit and opens Garmin Connect's import page">Send to Garmin</button>`;
+            const existingRows = [...this.$body.querySelectorAll('.rm--rides tbody tr[data-ride-id]')];
+            const sameIds = existingRows.length === visible.length && existingRows.every((tr, i) => tr.getAttribute('data-ride-id') === String(visible[i].id));
+            if(sameIds && visible.length > 0) {
+                visible.forEach((a, i) => {
+                    const td = existingRows[i].querySelector('.rm--sends');
+                    if(td) td.innerHTML = sendsHtml(a);
+                });
+            } else {
+                this.$body.innerHTML = activities.length === 0 ?
+                    '<p class="rm--empty">No rides on your account yet. Rides you save from now on are uploaded automatically.</p>' : `
+                    <p class="rm--lead">${activities.length} ride${activities.length === 1 ? '' : 's'} on your account, newest first.</p>
+                    <div class="rm--scroll"><table class="rm--table rm--rides">
+                        <thead><tr><th>Date</th><th>Workout</th><th>Time</th><th>TSS</th><th>Sent to</th><th></th></tr></thead>
+                        <tbody>${visible.map(a => `
+                            <tr data-ride-id="${esc(a.id)}">
+                                <td>${fmtDate(a.timestamp)}</td>
+                                <td>${esc(a.name)}</td>
+                                <td>${fmtDuration(a.duration)}</td>
+                                <td>${Number.isFinite(a.stats?.tss) ? a.stats.tss : '--'}</td>
+                                <td class="rm--sends">${sendsHtml(a)}</td>
+                                <td class="rm--right">
+                                    <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="download" data-id="${esc(a.id)}">.fit</button>
+                                    <button type="button" class="btn rm--btn rm--quiet rm--danger btn--quiet btn--danger" data-act="delete-ride" data-id="${esc(a.id)}">Delete</button>
+                                </td>
+                            </tr>`).join('')}</tbody>
+                    </table></div>
+                    ${remaining > 0 ? `<p class="rm--more-row"><button type="button" class="btn btn--secondary rm--btn" data-act="rides-more">Show more (${remaining} remaining)</button></p>` : ''}
+                    ${!linked.strava && !linked.intervals ? '<p class="rm--note">Connect Strava or intervals.icu under Account to send rides there automatically.</p>' : ''}`;
+                const nextScroll = this.$body.querySelector('.rm--scroll');
+                if(nextScroll && prevScrollTop > 0) nextScroll.scrollTop = prevScrollTop;
+            }
             if(pending) this.ridesTimer = setTimeout(() => { if(this.tab === 'rides' && this.$dialog.open) this.render_rides(); }, 3000);
         } catch(e) {
             if(this.tab !== 'rides' || !this.$dialog.open) return;
@@ -814,6 +831,10 @@ class RiderMenu extends HTMLElement {
                 this.say(`Downloaded ${name}. On Garmin's import page, choose that file.`);
                 break;
             }
+            case 'rides-more':
+                this._ridesLimit = (this._ridesLimit || 25) + 25;
+                this.render_rides();
+                break;
             case 'send':
                 await api.post(`/me/activities/${encodeURIComponent(id)}/upload/${b.dataset.service}`, {});
                 this.render_rides();

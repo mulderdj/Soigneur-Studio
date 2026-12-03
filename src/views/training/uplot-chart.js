@@ -94,6 +94,22 @@ class UPlotCard extends HTMLElement {
             this.theme.observe(document.body, {attributes: true, attributeFilter: ['class', 'data-palette']});
         }
         this._themeRaf = 0;
+        this._inView = typeof IntersectionObserver !== 'function';
+        this._pendingPlot = false;
+        if(typeof IntersectionObserver === 'function') {
+            this._io = new IntersectionObserver((entries) => {
+                if(entries.some(e => e.isIntersecting)) {
+                    this._inView = true;
+                    this._io?.disconnect();
+                    this._io = null;
+                    if(this._pendingPlot) {
+                        this._pendingPlot = false;
+                        this.rebuild();
+                    }
+                }
+            }, {rootMargin: '200px 0px'});
+            this._io.observe(this);
+        }
         this._onThemeChanged = () => {
             if(this._themeRaf) return;
             if(typeof requestAnimationFrame === 'function') {
@@ -114,10 +130,24 @@ class UPlotCard extends HTMLElement {
         if(this._onThemeChanged) window.removeEventListener('theme:changed', this._onThemeChanged);
         clearTimeout(this.clickTimer);
         this.hideTip();
+        this._io?.disconnect();
+        this._io = null;
         this.resize?.disconnect();
         this.theme?.disconnect();
         this.plot?.destroy();
         this.plot = null;
+    }
+
+    checkVisible() {
+        if(this._inView || !this._pendingPlot) return;
+        const r = this.getBoundingClientRect?.();
+        if(r && r.width > 0 && r.height > 0 && r.top < (window.innerHeight || 900) + 200 && r.bottom > -200) {
+            this._inView = true;
+            this._io?.disconnect();
+            this._io = null;
+            this._pendingPlot = false;
+            this.rebuild();
+        }
     }
 
     hideTip() {
@@ -171,6 +201,18 @@ class UPlotCard extends HTMLElement {
             this.$plot.innerHTML = `<p class="card__note uc-empty">${esc(this.emptyText?.() ?? 'Nothing to show yet.')}</p>`;
             return;
         }
+        if(!this._inView) {
+            const r = this.getBoundingClientRect?.();
+            const visibleNow = r && r.width > 0 && r.height > 0 && r.top < (window.innerHeight || 900) + 200 && r.bottom > -200;
+            if(!visibleNow) {
+                this._pendingPlot = true;
+                return;
+            }
+            this._inView = true;
+            this._io?.disconnect();
+            this._io = null;
+        }
+        this._pendingPlot = false;
         const U = UPlotCard.uPlot;
         const muted = token(this, '--muted'), line = token(this, '--line');
         const font = `11px ${token(this, '--font-text', 'system-ui')}`;

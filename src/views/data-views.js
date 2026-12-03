@@ -12,6 +12,7 @@ import { CHATTINESS, cleanChattiness, chattinessLabel } from '../voice-coach/coa
 import { TONES, cleanTone, toneLabel } from '../voice-coach/phrases.js';
 import { createBrowserSpeech } from '../voice-coach/speech.js';
 import { applyMaterialTheme, clearMaterialTheme, extractSeedFromFile, normalizeSeed } from '../theme-material.js';
+import { showToast } from './toast.js';
 
 /**
  * Bind pointer, click, and keyboard (Enter/Space) activation on an element
@@ -1820,7 +1821,9 @@ class MaterialSeedControl extends HTMLElement {
             try {
                 const seed = await extractSeedFromFile(file);
                 xf.dispatch('ui:materialSeed-set', seed);
-            } catch(_) {}
+            } catch(_) {
+                showToast({text: 'Could not read colors from that image.', tone: 'warn'});
+            }
         }, signal);
     }
 
