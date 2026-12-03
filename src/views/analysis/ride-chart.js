@@ -518,17 +518,60 @@ class RideChart extends HTMLElement {
             plot.setCursor?.({left: t.clientX - r.left, top: t.clientY - r.top});
         };
         let start = null;
+        let pinch = null;
+        const beginPinch = (touches) => {
+            if(!this._fullX || !plot.scales?.x) return null;
+            const [a, b] = touches;
+            const dist = Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY);
+            const midX = (a.clientX + b.clientX) / 2;
+            const min = num(plot.scales.x.min) ? plot.scales.x.min : this._fullX[0];
+            const max = num(plot.scales.x.max) ? plot.scales.x.max : this._fullX[1];
+            return {dist: Math.max(10, dist), midX, min, max};
+        };
         plot.over.addEventListener('touchstart', e => {
+            if(e.touches?.length === 2) {
+                start = null;
+                pinch = beginPinch(e.touches);
+                this.tooltip?.hide();
+                return;
+            }
+            pinch = null;
             const t = e.touches?.[0];
             start = t ? {x: t.clientX, y: t.clientY} : null;
             scrub(e);
         }, {passive: true});
         plot.over.addEventListener('touchmove', e => {
+            if(e.touches?.length === 2 && pinch && this._fullX) {
+                const [a, b] = e.touches;
+                const dist = Math.max(10, Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY));
+                const midX = (a.clientX + b.clientX) / 2;
+                const rect = plot.over.getBoundingClientRect();
+                const fullMin = this._fullX[0], fullMax = this._fullX[1];
+                const fullSpan = Math.max(1e-6, fullMax - fullMin);
+                const initSpan = Math.max(1e-6, pinch.max - pinch.min);
+                const minSpan = Math.max(fullSpan / 200, this._xUnit === 'km' ? 0.05 : 10);
+                const scale = Math.max(0.05, Math.min(20, pinch.dist / dist));
+                const nextSpan = Math.max(minSpan, Math.min(fullSpan, initSpan * scale));
+                const anchorFrac = Math.max(0, Math.min(1, (pinch.midX - rect.left) / Math.max(1, rect.width)));
+                const anchorVal = pinch.min + anchorFrac * initSpan;
+                const panFrac = (midX - pinch.midX) / Math.max(1, rect.width);
+                let nextMin = anchorVal - anchorFrac * nextSpan - panFrac * nextSpan;
+                let nextMax = nextMin + nextSpan;
+                if(nextMin < fullMin) { nextMin = fullMin; nextMax = fullMin + nextSpan; }
+                if(nextMax > fullMax) { nextMax = fullMax; nextMin = fullMax - nextSpan; }
+                plot.setScale('x', {min: Math.max(fullMin, nextMin), max: Math.min(fullMax, nextMax)});
+                e.preventDefault();
+                return;
+            }
             const t = e.touches?.[0];
             if(!t || !start || Math.abs(t.clientY - start.y) > Math.abs(t.clientX - start.x)) return;
             scrub(e);
             e.preventDefault();
         }, {passive: false});
+        plot.over.addEventListener('touchend', e => {
+            if((e.touches?.length ?? 0) < 2) { pinch = null; start = null; }
+        }, {passive: true});
+        plot.over.addEventListener('touchcancel', () => { pinch = null; start = null; }, {passive: true});
         plot.over.style.touchAction = 'pan-y';
     }
 

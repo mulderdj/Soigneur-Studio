@@ -610,6 +610,16 @@ ride-cards {
 .it-modes { flex-wrap: wrap; }
 .it-mark { color: var(--accent); }
 .it-remove { min-width: 36px; font-size: var(--text-l); }
+@media (pointer: coarse) {
+    .rc-series__btn,
+    .rc-chip {
+        min-height: var(--tap);
+    }
+    .it-remove {
+        min-width: var(--tap);
+        min-height: var(--tap);
+    }
+}
 /* while marking your own: × beside each rep, its details below as before */
 .it-row:has(.it-remove) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .it-row:has(.it-remove) > :not(.it-sum):not(.it-remove) { grid-column: 1 / -1; }

@@ -259,6 +259,19 @@ body {
     --z-fullscreen:  70;
 }
 
+/* Android / coarse touch pointers: 48dp minimum interactive targets */
+@media (pointer: coarse) {
+    :root,
+    body {
+        --tap: 48px;
+    }
+}
+
+html.is-native-app,
+html.is-native-app body {
+    --tap: 48px;
+}
+
 /* names the existing code still uses, mapped onto the tokens */
 :root,
 body {

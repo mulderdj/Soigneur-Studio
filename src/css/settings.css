@@ -144,6 +144,13 @@
     padding: 0 var(--space-2);
 }
 
+@media (pointer: coarse) {
+    .device-card--forget {
+        min-height: var(--tap);
+        padding: 0 var(--space-3);
+    }
+}
+
 .device-card--head {
     display: flex;
     align-items: center;

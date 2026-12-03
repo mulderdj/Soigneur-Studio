@@ -188,6 +188,13 @@ class WorkoutListItem extends HTMLElement {
 
         this.addEventListener('mouseover', this.onHover.bind(this), this.signal);
         this.addEventListener('mouseout', this.onMouseOut.bind(this), this.signal);
+        this.dom.cont?.addEventListener('click', this.onTap.bind(this), this.signal);
+        document.addEventListener('pointerdown', (e) => {
+            if(this.dom?.info && e.target instanceof Node && !this.contains(e.target)) {
+                this.dom.info.style.display = 'none';
+                this._tappedBar = null;
+            }
+        }, this.signal);
     }
     disconnectedCallback() {
         if(sharedResizeObserver && this.dom?.cont) {
@@ -296,31 +303,49 @@ class WorkoutListItem extends HTMLElement {
             this.render();
         }
     }
-    onHover(e) {
-        const self = this;
-        const target = this.querySelector('.graph--bar:hover');
-        if(exists(target)) {
-            const power        = target.getAttribute('power');
-            const cadence      = target.getAttribute('cadence');
-            const slope        = target.getAttribute('slope');
-            const duration     = target.getAttribute('duration');
-            const distance     = target.getAttribute('distance');
-            const intervalRect = target.getBoundingClientRect();
-            this.viewPort      = this.getViewPort(); // move to more sensible event
+    showBarInfo(target) {
+        if(!exists(target) || !this.dom?.info) return;
+        const power        = target.getAttribute('power');
+        const cadence      = target.getAttribute('cadence');
+        const slope        = target.getAttribute('slope');
+        const duration     = target.getAttribute('duration');
+        const distance     = target.getAttribute('distance');
+        const intervalRect = target.getBoundingClientRect();
+        this.viewPort      = this.getViewPort();
 
-            this.renderInfo({
-                power,
-                cadence,
-                slope,
-                duration,
-                distance,
-                intervalRect,
-                contRect: self.viewPort,
-                dom: self.dom,
-            });
+        this.renderInfo({
+            power,
+            cadence,
+            slope,
+            duration,
+            distance,
+            intervalRect,
+            contRect: this.viewPort,
+            dom: this.dom,
+        });
+    }
+    onHover(e) {
+        const target = this.querySelector('.graph--bar:hover');
+        if(exists(target)) this.showBarInfo(target);
+    }
+    onTap(e) {
+        if(!(e.target instanceof Element)) return;
+        const target = e.target.closest('.graph--bar');
+        if(!target) {
+            if(this.dom?.info) this.dom.info.style.display = 'none';
+            this._tappedBar = null;
+            return;
         }
+        if(this._tappedBar === target && this.dom?.info?.style.display === 'block') {
+            this.dom.info.style.display = 'none';
+            this._tappedBar = null;
+            return;
+        }
+        this._tappedBar = target;
+        this.showBarInfo(target);
     }
     onMouseOut(e) {
+        if(this._tappedBar) return;
         if(this.dom?.info) this.dom.info.style.display = 'none';
     }
     getViewPort() {
