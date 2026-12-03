@@ -128,6 +128,9 @@
 }
 
 .tl-edit[hidden] { display: none; }
+.tl-inspector-host:empty { display: none; }
+.tl-inspector-host { margin-bottom: var(--space-3); }
+.tl-edit__actions button { min-height: var(--tap); }
 .tl-edit__note { color: var(--muted); font-size: var(--text-s); }
 .tl-edit__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 

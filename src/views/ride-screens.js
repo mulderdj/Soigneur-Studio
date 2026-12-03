@@ -21,7 +21,7 @@
 import { xf } from '../functions.js';
 import { layouts } from '../layout/store.js';
 import { riders } from '../riders.js';
-import { RIDE_TILES, RIDE_BY_ID, MAX_SCREENS, GRID_COLS, MAX_ROW_SPAN, defaultLayouts, screenClass, widthFor, heightFor, sizeForWidth, gridColsFor } from '../layout/tiles.js';
+import { RIDE_TILES, RIDE_BY_ID, MAX_SCREENS, GRID_COLS, MAX_ROW_SPAN, defaultLayouts, boundsFor, screenClass, widthFor, heightFor, sizeForWidth, gridColsFor } from '../layout/tiles.js';
 import { currentLayout } from './layout.js';
 import { LayoutEditor, editList, editLocked } from './layout-editor.js';
 import { confirmAction } from './confirm.js';
@@ -37,7 +37,7 @@ const SWIPE = 40;         // px a finger must travel for that swipe
 
 const typing = el => !!el?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
 
-
+const CLASS_LABEL = {phone: 'phone portrait', landscape: 'handlebar landscape', large: 'tablet & desktop'};
 const HINT_MS = 1200;   // how long the screen indicator shows after a change
 
 class RideScreens extends HTMLElement {
@@ -46,24 +46,36 @@ class RideScreens extends HTMLElement {
             this.state = {watchStatus: 'stopped', workoutStatus: 'stopped'};
             this.screen = 0;
             this.editing = false;
+            /** @type {Set<string>} */
+            this.editedClasses = new Set();
             this.innerHTML = `
                 <div class="rs-edit" hidden>
-                    <p class="rs-edit__note"><span data-k="note"></span></p>
-                    <div class="rs-edit__actions">
-                        <label class="rs-edit__name">Screen
-                            <input type="text" class="input" maxlength="24" data-rs="name" autocomplete="off">
-                        </label>
-                        <button type="button" class="btn btn--secondary" data-rs="add-screen">Add screen</button>
-                        <button type="button" class="btn btn--secondary" data-rs="remove-screen">Remove screen</button>
+                    <div class="rs-edit__top">
+                        <p class="rs-edit__note"><span data-k="note"></span></p>
+                        <div class="rs-edit__actions">
+                            <button type="button" class="btn btn--secondary" data-rs="add">+ Tile</button>
+                            <button type="button" class="btn btn--secondary" data-rs="undo" disabled aria-label="Undo layout change" title="Undo (Ctrl+Z)">Undo</button>
+                            <button type="button" class="btn btn--secondary" data-rs="redo" disabled aria-label="Redo layout change" title="Redo (Ctrl+Y)">Redo</button>
+                            <button type="button" class="btn btn--secondary" data-rs="cancel">Cancel</button>
+                            <button type="button" class="btn btn--primary" data-rs="done">Done</button>
+                        </div>
                     </div>
-                    <div class="rs-edit__actions">
-                        <button type="button" class="btn btn--secondary" data-rs="add">Add tile</button>
-                        <button type="button" class="btn btn--secondary" data-rs="reset">Reset</button>
-                        <button type="button" class="btn btn--secondary" data-rs="cancel">Cancel</button>
-                        <button type="button" class="btn btn--primary" data-rs="done">Done</button>
-                    </div>
+                    <details class="rs-edit__more">
+                        <summary class="rs-edit__more-toggle">Screens &amp; reset</summary>
+                        <div class="rs-edit__screens">
+                            <label class="rs-edit__name">Screen
+                                <input type="text" class="input" maxlength="24" data-rs="name" autocomplete="off">
+                            </label>
+                            <button type="button" class="btn btn--secondary" data-rs="screen-left" aria-label="Move screen left" title="Move screen left">◀</button>
+                            <button type="button" class="btn btn--secondary" data-rs="screen-right" aria-label="Move screen right" title="Move screen right">▶</button>
+                            <button type="button" class="btn btn--secondary" data-rs="add-screen">Add screen</button>
+                            <button type="button" class="btn btn--secondary" data-rs="remove-screen">Remove screen</button>
+                            <button type="button" class="btn btn--secondary" data-rs="reset">Reset</button>
+                        </div>
+                    </details>
                 </div>
                 <div class="rs-track"></div>
+                <div class="rs-inspector-host" data-rs-inspector></div>
                 <div class="rs-dots" role="tablist" aria-label="Screens"></div>
                 <span class="rs-live" aria-live="polite"></span>
                 <dialog class="dialog rs-tray" aria-label="Add a tile">
@@ -72,8 +84,10 @@ class RideScreens extends HTMLElement {
                     <form method="dialog"><button class="btn btn--secondary">Close</button></form>
                 </dialog>`;
             this.$edit = this.querySelector('.rs-edit');
+            this.$more = this.querySelector('.rs-edit__more');
             this.$note = this.querySelector('[data-k="note"]');
             this.$track = this.querySelector('.rs-track');
+            this.$inspectorHost = this.querySelector('[data-rs-inspector]');
             this.$dots = this.querySelector('.rs-dots');
             this.$name = this.querySelector('[data-rs="name"]');
             this.$live = this.querySelector('.rs-live');
@@ -102,26 +116,47 @@ class RideScreens extends HTMLElement {
         this.$track.addEventListener('pointerup', e => this.onEdgeUp(e), signal);
         window.addEventListener('keydown', e => this.onKey(e), signal);
         this.$button?.addEventListener('click', () => this.editing ? this.done() : this.begin(), signal);
+
+        // Guard Play button while editing so unsaved layout edits aren't lost by accident
+        document.addEventListener('click', e => {
+            if(!this.editing) return;
+            const startBtn = e.target instanceof Element ? e.target.closest('#watch-start') : null;
+            if(!startBtn) return;
+            e.stopPropagation();
+            e.preventDefault();
+            confirmAction({
+                title: 'Save layout changes?',
+                message: 'Save your Ride layout changes before starting the ride?',
+                confirmLabel: 'Save & start',
+            }).then(ok => {
+                if(!ok) return;
+                if(this.editing) this.done();
+                xf.dispatch('ui:watchStart');
+                xf.dispatch('ui:workoutStart');
+            });
+        }, {capture: true, ...signal});
+
         xf.sub('db:watchStatus', s => this.onState({watchStatus: s}), signal);
         xf.sub('db:workoutStatus', s => this.onState({workoutStatus: s}), signal);
         xf.sub('layouts:changed', () => { if(!this.editing) this.render(); }, signal);
         window.addEventListener('resize', () => this.onResize(), signal);
-        // the dots sit in the page header ([data-rs-dots-slot]) when there is one
         this.placeDots();
-        xf.sub('db:page', p => { if(p === 'home') this.hint(); }, signal);
-        // the screens area changes size without a window resize too (the
-        // header hides while riding on the handlebars): fit again
+        xf.sub('db:page', p => { if((typeof p === 'string' ? p : p?.page) === 'home') this.hint(); }, signal);
         this.resizeObserver ??= typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.syncCols()) : null;
         this.resizeObserver?.observe(this.$track);
 
         this.layoutName = currentLayout();
+        this.syncMoreOpen();
         this.screen = this.restore();
         this.render();
         this.updateButton();
     }
 
-    // outside editing the dots are only a display (no taps), so the visual
-    // check's tap-target rule leaves them alone; while editing they are buttons
+    syncMoreOpen() {
+        if(!this.$more) return;
+        this.$more.open = (window.innerWidth || 1200) >= 600 && (window.innerHeight || 800) >= 600;
+    }
+
     dotsTappable(on) {
         const slot = this.$dots.closest('[data-rs-dots-slot]');
         if(slot) slot.toggleAttribute('data-check-ignore', !on);
@@ -149,6 +184,13 @@ class RideScreens extends HTMLElement {
 
     screens() { return this.layout().ride[this.cls].screens; }
 
+    recordDraft() {
+        if(!this.editing || !this.draft) return;
+        this.editedClasses.add(this.cls);
+        layouts.updateDraft('ride', this.cls, this.draft.ride[this.cls]);
+        this.updateEditControls();
+    }
+
     live(id, {create = false} = {}) {
         let el = document.getElementById(elementId(id));
         if(!el && create && id === 'map' && this.$pool) {
@@ -175,12 +217,11 @@ class RideScreens extends HTMLElement {
     render() {
         const screens = this.screens();
         this.screen = Math.max(0, Math.min(this.screen, screens.length - 1));
-        // every live tile back to the pool before the slots are rebuilt
         for(const t of RIDE_TILES) {
             const el = this.live(t.id);
             if(el && this.$pool && el.parentElement !== this.$pool) this.$pool.append(el);
         }
-        this.$track.style.setProperty('--cols', this.columns());
+        this.$track.style.setProperty('--cols', String(this.columns()));
         this.$track.innerHTML = screens.map((s, i) => `
             <section class="rs-screen" data-screen="${i}" aria-label="${esc(s.name)}" ${i === this.screen ? '' : 'aria-hidden="true"'}></section>`).join('');
         screens.forEach((s, i) => this.renderScreen(i));
@@ -226,8 +267,6 @@ class RideScreens extends HTMLElement {
         if(changed) { xf.dispatch('ride:screen', i); this.hint(); }
     }
 
-    // the screen indicator is hidden while riding; it gently pops up while
-    // sliding between screens (updating live) and fades out after release.
     hint({hold = false, index = this.screen} = {}) {
         const slot = this.$dots.closest('[data-rs-dots-slot]');
         const screens = this.screens();
@@ -254,9 +293,6 @@ class RideScreens extends HTMLElement {
         this.scrolling = true;
         this.$track.scrollTo?.({left: this.screen * w, behavior: useSmooth ? 'smooth' : 'instant'});
         clearTimeout(this.scrollTimer);
-        // when the scroll is over ('scrollend', or this timer where there is
-        // none): the screen the track really stopped at, in case the rider
-        // swiped on meanwhile
         this.scrollTimer = setTimeout(() => this.scrolled(), useSmooth ? 700 : 50);
     }
 
@@ -270,8 +306,6 @@ class RideScreens extends HTMLElement {
         else this.hint({hold: false, index: this.screen});
     }
 
-    // while sliding: show the indicator live and update it as screens pass,
-    // then let it fade out smoothly once the swipe settles / releases
     onScroll() {
         if(this.scrolling) return;
         const w = this.$track.clientWidth;
@@ -284,17 +318,26 @@ class RideScreens extends HTMLElement {
     }
 
     onKey(e) {
-        if(e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-        if(e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || typing(e.target)) return;
-        // keys on a tile handle or a screen dot are theirs (the dot may be gone by now)
-        if(e.composedPath?.().includes(this.$dots) || e.target?.closest?.('[data-le-handle], [data-le-edge], dialog')) return;
         const page = this.closest('.page');
         if(page && !page.classList.contains('active')) return;
+        if(this.editing && (e.ctrlKey || e.metaKey) && !typing(e.target)) {
+            if(e.key.toLowerCase() === 'z' && !e.shiftKey) {
+                e.preventDefault();
+                this.undo();
+                return;
+            }
+            if(e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey)) {
+                e.preventDefault();
+                this.redo();
+                return;
+            }
+        }
+        if(e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        if(e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || typing(e.target)) return;
+        if(e.composedPath?.().includes(this.$dots) || e.target?.closest?.('[data-le-handle], [data-le-edge], dialog')) return;
         this.show(this.screen + (e.key === 'ArrowRight' ? 1 : -1));
     }
 
-    // the live chart keeps sideways fingers (touch-action: pan-y); from the
-    // screen's edge a swipe still switches
     onEdgeDown(e) {
         this.edge = null;
         if(e.pointerType !== 'touch' || !e.target.closest('.rs-slot[data-tile="chart"]')) return;
@@ -324,7 +367,7 @@ class RideScreens extends HTMLElement {
                 ${this.placeholder(t.id)}
             </div>`;
         }).join('') :
-            `<p class="rs-empty">${this.editing ? 'Add tiles to this screen with Add tile.' : 'This screen is empty. Add tiles in Edit layout.'}</p>`;
+            `<p class="rs-empty">${this.editing ? 'Add tiles to this screen with + Tile.' : 'This screen is empty. Add tiles in Edit layout.'}</p>`;
         const chart = $screen.querySelector('.rs-slot[data-tile="chart"]');
         if(chart) chart.style.touchAction = 'pan-y';
     }
@@ -334,8 +377,6 @@ class RideScreens extends HTMLElement {
         return `<div class="tile rs-placeholder" aria-hidden="true"><h2 class="tile__label">${esc(t?.name ?? id)}</h2></div>`;
     }
 
-    // the live elements into the slots: the screen in view first, then the
-    // others for tiles that are on one screen only
     place() {
         const order = [this.screen, ...this.screens().map((_, i) => i).filter(i => i !== this.screen)];
         const placed = new Set();
@@ -355,7 +396,6 @@ class RideScreens extends HTMLElement {
         requestAnimationFrame?.(() => this.fit());
     }
 
-    // clear any legacy clipped flags so screens scroll cleanly in every orientation
     fit() {
         for(const slot of this.$track.querySelectorAll('.rs-slot.is-clipped')) {
             slot.classList.remove('is-clipped');
@@ -387,10 +427,22 @@ class RideScreens extends HTMLElement {
 
     onResize() {
         const name = currentLayout();
-        const changed = screenClass(name) !== this.cls;
+        const prevCls = this.cls;
+        const nextCls = screenClass(name);
         this.layoutName = name;
-        if(changed) {
-            if(this.editing) this.cancel();
+        this.syncMoreOpen();
+        if(nextCls !== prevCls) {
+            if(this.editing && this.draft) {
+                // Preserve draft across viewport/orientation changes without cancelling edit mode
+                if(!layouts.hasDraft('ride', nextCls)) {
+                    layouts.startDraft('ride', nextCls, this.draft.ride[nextCls]);
+                } else {
+                    this.draft.ride[nextCls] = layouts.getDraft('ride', nextCls);
+                }
+                this.render();
+                this.startEditor();
+                return;
+            }
             this.render();
             return;
         }
@@ -437,9 +489,12 @@ class RideScreens extends HTMLElement {
         if(this.editing || editLocked(this.state)) return;
         layouts.beginEdit();
         this.draft = layouts.get();
+        this.editedClasses = new Set([this.cls]);
+        layouts.startDraft('ride', this.cls, this.draft.ride[this.cls]);
         this.editing = true;
         this.classList.add('is-editing');
         this.dotsTappable(true);
+        this.syncMoreOpen();
         this.$edit.hidden = false;
         this.render();
         this.startEditor();
@@ -450,14 +505,17 @@ class RideScreens extends HTMLElement {
         this.editor?.stop();
         const $screen = this.$track.querySelector(`[data-screen="${this.screen}"]`);
         if(!$screen) return;
-        this.$note.textContent = `Editing the ${this.cls} layout · ${this.screens()[this.screen]?.name ?? ''}`;
         this.editor = new LayoutEditor($screen, {
             list: () => this.screens()[this.screen].tiles,
             sizesOf: id => RIDE_BY_ID.get(id)?.sizes ?? [],
             nameOf: id => RIDE_BY_ID.get(id)?.name ?? id,
+            inspectorHost: this.$inspectorHost,
+            screens: () => this.screens().map((s, idx) => ({index: idx, name: s.name, current: idx === this.screen})),
+            onMoveToScreen: (targetIdx, id) => this.moveToScreen(targetIdx, id),
             grid: {
                 maxW: GRID_COLS,
                 maxH: MAX_ROW_SPAN,
+                boundsOf: id => boundsFor(id, 'ride'),
                 widthOf: t => widthFor(t, this.layoutName, 'ride'),
                 heightOf: t => heightFor(t, 'ride'),
                 sizeForWidth: w => sizeForWidth(w, 'ride'),
@@ -471,17 +529,50 @@ class RideScreens extends HTMLElement {
     }
 
     updateEditControls() {
+        if(!this.editing) return;
         const screens = this.screens();
         this.querySelector('[data-rs="add-screen"]').disabled = screens.length >= MAX_SCREENS;
         this.querySelector('[data-rs="remove-screen"]').disabled = screens.length <= 1;
+        const leftBtn = /** @type {HTMLButtonElement | null} */ (this.querySelector('[data-rs="screen-left"]'));
+        const rightBtn = /** @type {HTMLButtonElement | null} */ (this.querySelector('[data-rs="screen-right"]'));
+        if(leftBtn) leftBtn.disabled = this.screen <= 0;
+        if(rightBtn) rightBtn.disabled = this.screen >= screens.length - 1;
+        const undoBtn = /** @type {HTMLButtonElement | null} */ (this.querySelector('[data-rs="undo"]'));
+        const redoBtn = /** @type {HTMLButtonElement | null} */ (this.querySelector('[data-rs="redo"]'));
+        if(undoBtn) undoBtn.disabled = !layouts.canUndo('ride', this.cls);
+        if(redoBtn) redoBtn.disabled = !layouts.canRedo('ride', this.cls);
         if(document.activeElement !== this.$name) this.$name.value = screens[this.screen]?.name ?? '';
-        this.$note.textContent = `Editing the ${this.cls} layout`;
+        const clsName = CLASS_LABEL[this.cls] ?? this.cls;
+        this.$note.textContent = `Editing ${clsName} layout`;
+    }
+
+    undo() {
+        if(!this.editing) return;
+        const prev = layouts.undo('ride', this.cls);
+        if(!prev) return;
+        this.draft.ride[this.cls] = prev;
+        this.screen = Math.min(this.screen, prev.screens.length - 1);
+        this.render();
+        this.startEditor();
+        this.say('Undid layout change');
+    }
+
+    redo() {
+        if(!this.editing) return;
+        const next = layouts.redo('ride', this.cls);
+        if(!next) return;
+        this.draft.ride[this.cls] = next;
+        this.screen = Math.min(this.screen, next.screens.length - 1);
+        this.render();
+        this.startEditor();
+        this.say('Redid layout change');
     }
 
     addScreen() {
         const screens = this.screens();
         if(screens.length >= MAX_SCREENS) return;
         screens.push({id: `screen-${Date.now().toString(36)}-${screens.length + 1}`, name: `Screen ${screens.length + 1}`, tiles: []});
+        this.recordDraft();
         this.render();
         this.show(screens.length - 1);
         this.say(`Screen ${screens.length} added`);
@@ -502,6 +593,7 @@ class RideScreens extends HTMLElement {
         }
         screens.splice(this.screen, 1);
         this.screen = Math.min(this.screen, screens.length - 1);
+        this.recordDraft();
         this.render();
         this.show(this.screen);
         this.say(`${s.name} removed`);
@@ -514,6 +606,7 @@ class RideScreens extends HTMLElement {
         const dot = this.$dots.querySelector(`[data-dot="${this.screen}"]`);
         if(dot) dot.setAttribute('aria-label', s.name.trim() || `Screen ${this.screen + 1}`);
         this.$track.querySelector(`[data-screen="${this.screen}"]`)?.setAttribute('aria-label', s.name);
+        this.recordDraft();
     }
 
     moveScreen(from, to) {
@@ -522,14 +615,13 @@ class RideScreens extends HTMLElement {
         const [s] = screens.splice(from, 1);
         screens.splice(to, 0, s);
         this.screen = to;
+        this.recordDraft();
         this.render();
         this.show(to);
         this.$dots.querySelector(`[data-dot="${to}"]`)?.focus();
         this.say(`${s.name} moved to place ${to + 1}`);
     }
 
-    // on a dot: ← → switch screens (focus follows); in Edit layout Shift + ← →
-    // moves the screen
     onDotKey(e) {
         const d = e.target.closest('[data-dot]');
         if(!d || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
@@ -540,7 +632,6 @@ class RideScreens extends HTMLElement {
         this.$dots.querySelector(`[data-dot="${this.screen}"]`)?.focus();
     }
 
-    // edit mode: drag a dot onto another to move that screen there
     onDotDown(e) {
         const d = e.target.closest('[data-dot]');
         if(!d || !this.editing || (e.button ?? 0) !== 0) return;
@@ -570,29 +661,32 @@ class RideScreens extends HTMLElement {
         document.addEventListener('pointercancel', cleanup);
     }
 
-    // a tile dropped on the screen's edge: onto the screen next to it
-    moveToNeighbour(side, id) {
+    moveToScreen(j, id) {
         const screens = this.screens();
-        const j = this.screen + (side === 'right' ? 1 : -1);
-        if(!this.editing || j < 0 || j >= screens.length) return;
+        if(!this.editing || j < 0 || j >= screens.length || j === this.screen) return;
         const here = screens[this.screen].tiles;
         const k = here.findIndex(t => t.id === id);
         if(k < 0) return;
         const [tile] = here.splice(k, 1);
         if(!screens[j].tiles.some(t => t.id === id)) screens[j].tiles.push(tile);
+        this.recordDraft();
         this.render();
         this.show(j);
         this.say(`${RIDE_BY_ID.get(id)?.name ?? id} moved to ${screens[j].name}`);
     }
 
+    moveToNeighbour(side, id) {
+        this.moveToScreen(this.screen + (side === 'right' ? 1 : -1), id);
+    }
+
     say(text) { this.$live.textContent = text; }
 
     changeTiles(list) {
-        // rebuilding the screen empties it for a moment: keep where it was scrolled to
         const $screen = this.$track.querySelector(`[data-screen="${this.screen}"]`);
         const top = $screen?.scrollTop ?? 0;
         const pageTop = document.scrollingElement?.scrollTop ?? 0;
         this.draft.ride[this.cls].screens[this.screen].tiles = list;
+        this.recordDraft();
         this.renderScreen(this.screen);
         this.place();
         this.editor?.refresh();
@@ -614,15 +708,16 @@ class RideScreens extends HTMLElement {
 
     done() {
         if(!this.editing) return;
-        const mine = this.draft.ride[this.cls];
+        const toSave = [...(this.editedClasses?.size ? this.editedClasses : [this.cls])].map(cls => [cls, this.draft.ride[cls]]);
         this.end();
-        layouts.saveSection('ride', this.cls, mine);   // only Ride, this screen class
+        for(const [cls, val] of toSave) layouts.saveSection('ride', cls, val);
         layouts.endEdit();
         this.render();
     }
 
     cancel() {
         if(!this.editing) return;
+        for(const cls of this.editedClasses ?? [this.cls]) layouts.discardDraft('ride', cls);
         this.end();
         layouts.endEdit();
         this.render();
@@ -632,13 +727,14 @@ class RideScreens extends HTMLElement {
         if(!this.editing) return;
         const ok = await confirmAction({
             title: 'Reset Ride layout?',
-            message: `Reset the ${this.cls} Ride layout to the built-in screens?`,
+            message: `Reset the ${CLASS_LABEL[this.cls] ?? this.cls} Ride layout to the built-in screens?`,
             confirmLabel: 'Reset',
             danger: true,
         });
         if(!ok || !this.editing) return;
         this.draft.ride[this.cls] = defaultLayouts().ride[this.cls];
         this.screen = 0;
+        this.recordDraft();
         this.render();
         this.startEditor();
     }
@@ -646,8 +742,18 @@ class RideScreens extends HTMLElement {
     onEditClick(e) {
         const b = e.target.closest('[data-rs]');
         if(!b) return;
-        ({add: () => this.openTray(), reset: () => this.reset(), cancel: () => this.cancel(), done: () => this.done(),
-          'add-screen': () => this.addScreen(), 'remove-screen': () => this.removeScreen()})[b.dataset.rs]?.();
+        ({
+            add: () => this.openTray(),
+            undo: () => this.undo(),
+            redo: () => this.redo(),
+            reset: () => this.reset(),
+            cancel: () => this.cancel(),
+            done: () => this.done(),
+            'screen-left': () => this.moveScreen(this.screen, this.screen - 1),
+            'screen-right': () => this.moveScreen(this.screen, this.screen + 1),
+            'add-screen': () => this.addScreen(),
+            'remove-screen': () => this.removeScreen(),
+        })[b.dataset.rs]?.();
     }
 
     openTray() {

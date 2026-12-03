@@ -137,3 +137,15 @@ describe('the editor on the page', () => {
         expect(reached).toBe(0);
     });
 });
+
+describe('selected tile', () => {
+    test('the first tile is selected on start and selection clears on stop', () => {
+        const { container, editor } = setup();
+        expect(editor.selectedId).toBe('power');
+        editor.select('hr');
+        expect(editor.selectedId).toBe('hr');
+        editor.stop();
+        expect(container.querySelectorAll('.is-selected')).toHaveLength(0);
+        expect(document.querySelector('.le-inspector')).toBeNull();
+    });
+});

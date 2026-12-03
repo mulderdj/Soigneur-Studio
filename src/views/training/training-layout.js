@@ -13,17 +13,22 @@
 
 import { xf } from '../../functions.js';
 import { layouts } from '../../layout/store.js';
-import { TRAINING_CARDS, CARD_BY_ID, GRID_COLS, MAX_ROW_SPAN, defaultLayouts, screenClass, widthFor, heightFor, sizeForWidth, gridColsFor } from '../../layout/tiles.js';
+import { TRAINING_CARDS, CARD_BY_ID, GRID_COLS, MAX_ROW_SPAN, defaultLayouts, boundsFor, screenClass, widthFor, heightFor, sizeForWidth, gridColsFor } from '../../layout/tiles.js';
 import { currentLayout } from '../layout.js';
 import { LayoutEditor, editList } from '../layout-editor.js';
 import { confirmAction } from '../confirm.js';
 import { esc } from './format.js';
+
+const CLASS_LABEL = {phone: 'phone portrait', landscape: 'landscape', large: 'tablet & desktop'};
+const typing = el => !!el?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
 
 class TrainingLayout {
     constructor({button, tools, bar, grid, cards}) {
         this.$grid = grid;
         this.cards = cards;
         this.editing = false;
+        /** @type {Set<string>} */
+        this.editedClasses = new Set();
         for(const [id, el] of Object.entries(cards)) el.dataset.tile = id;
 
         if(!button) {
@@ -35,13 +40,16 @@ class TrainingLayout {
             <div class="tl-edit" hidden>
                 <p class="tl-edit__note"></p>
                 <div class="tl-edit__actions">
-                    <button type="button" class="btn btn--secondary" data-tl="add">Add card</button>
+                    <button type="button" class="btn btn--secondary" data-tl="add">+ Card</button>
+                    <button type="button" class="btn btn--secondary" data-tl="undo" disabled aria-label="Undo layout change" title="Undo (Ctrl+Z)">Undo</button>
+                    <button type="button" class="btn btn--secondary" data-tl="redo" disabled aria-label="Redo layout change" title="Redo (Ctrl+Y)">Redo</button>
                     <button type="button" class="btn btn--secondary" data-tl="reset">Reset</button>
                     <button type="button" class="btn btn--secondary" data-tl="cancel">Cancel</button>
                     <button type="button" class="btn btn--primary" data-tl="done">Done</button>
                 </div>
                 <span class="tl-live" aria-live="polite"></span>
             </div>
+            <div class="tl-inspector-host" data-tl-inspector></div>
             <dialog class="dialog tl-tray" aria-label="Add a card">
                 <h2 class="tl-tray__title">Add a card</h2>
                 <div class="tl-tray__list"></div>
@@ -50,13 +58,21 @@ class TrainingLayout {
         this.$bar = bar.querySelector('.tl-edit');
         this.$note = bar.querySelector('.tl-edit__note');
         this.$live = bar.querySelector('.tl-live');
+        this.$inspectorHost = bar.querySelector('[data-tl-inspector]');
         this.$tray = bar.querySelector('.tl-tray');
         this.$list = bar.querySelector('.tl-tray__list');
 
         this.$button.addEventListener('click', () => this.editing ? this.done() : this.begin());
         this.$bar.addEventListener('click', e => {
             const b = e.target.closest('[data-tl]');
-            if(b) ({add: () => this.openTray(), reset: () => this.reset(), cancel: () => this.cancel(), done: () => this.done()})[b.dataset.tl]?.();
+            if(b) ({
+                add: () => this.openTray(),
+                undo: () => this.undo(),
+                redo: () => this.redo(),
+                reset: () => this.reset(),
+                cancel: () => this.cancel(),
+                done: () => this.done(),
+            })[b.dataset.tl]?.();
         });
         this.$list.addEventListener('click', e => {
             const b = e.target.closest('[data-tl-add]');
@@ -65,10 +81,25 @@ class TrainingLayout {
         this.abort = new AbortController();
         const sig = {signal: this.abort.signal};
         xf.sub('layouts:changed', () => { if(!this.editing) this.apply(); }, sig);
+        window.addEventListener('keydown', e => {
+            if(!this.editing || !(e.ctrlKey || e.metaKey) || typing(e.target)) return;
+            if(e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); this.undo(); }
+            else if(e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey)) { e.preventDefault(); this.redo(); }
+        }, sig);
         window.addEventListener('resize', () => {
-            const cls = screenClass(currentLayout());
-            if(cls !== this.cls) {
-                if(this.editing) this.cancel();
+            const nextCls = screenClass(currentLayout());
+            if(nextCls !== this.cls) {
+                if(this.editing && this.draft) {
+                    // Preserve unsaved draft across viewport/orientation changes
+                    if(!layouts.hasDraft('training', nextCls)) {
+                        layouts.startDraft('training', nextCls, this.draft.training[nextCls]);
+                    } else {
+                        this.draft.training[nextCls] = layouts.getDraft('training', nextCls);
+                    }
+                    this.apply();
+                    this.startEditor();
+                    return;
+                }
                 this.apply();
                 return;
             }
@@ -89,7 +120,6 @@ class TrainingLayout {
 
     layout() { return this.editing ? this.draft : layouts.get(); }
 
-    // only this page's cards (Progress has some of the Training cards)
     all() { return this.layout().training[this.cls].cards.filter(c => c.id in this.cards); }
 
     visible() {
@@ -138,13 +168,12 @@ class TrainingLayout {
             el.style.gridColumn = `span ${Math.min(w, cols)}`;
             el.style.gridRow = h > 1 ? `span ${h}` : '';
             el.style.setProperty('--row-span', String(h));
-            this.$grid.append(el);          // in order
+            this.$grid.append(el);
         }
         for(const [id, el] of Object.entries(this.cards)) if(!seen.has(id)) el.remove();
         this.placeholders();
     }
 
-    // a card that hides itself (Health without data) shows while editing
     placeholders() {
         for(const el of Object.values(this.cards)) {
             if(this.editing && el.hidden && el.isConnected) el.dataset.lePlaceholder = 'true';
@@ -152,32 +181,43 @@ class TrainingLayout {
         }
     }
 
-    // the edited visible list back into the full list: hidden cards after it
+    recordDraft() {
+        if(!this.editing || !this.draft) return;
+        this.editedClasses.add(this.cls);
+        layouts.updateDraft('training', this.cls, this.draft.training[this.cls]);
+        this.updateEditControls();
+    }
+
+    updateEditControls() {
+        if(!this.editing) return;
+        const undoBtn = /** @type {HTMLButtonElement | null} */ (this.$bar.querySelector('[data-tl="undo"]'));
+        const redoBtn = /** @type {HTMLButtonElement | null} */ (this.$bar.querySelector('[data-tl="redo"]'));
+        if(undoBtn) undoBtn.disabled = !layouts.canUndo('training', this.cls);
+        if(redoBtn) redoBtn.disabled = !layouts.canRedo('training', this.cls);
+        this.$note.textContent = `Editing ${CLASS_LABEL[this.cls] ?? this.cls} layout`;
+    }
+
     setVisible(list) {
         const on = new Set(list.map(c => c.id));
         const hidden = this.all().filter(c => !on.has(c.id)).map(c => ({...c, hidden: true}));
         const other = this.draft.training[this.cls].cards.filter(c => !(c.id in this.cards));
         this.draft.training[this.cls].cards = [...other, ...list.map(c => ({...c, hidden: false})), ...hidden];
+        this.recordDraft();
         this.apply();
         this.editor?.refresh();
     }
 
-    begin() {
-        if(this.editing) return;
-        layouts.beginEdit();
-        this.draft = layouts.get();
-        this.editing = true;
-        this.$bar.hidden = false;
-        this.$note.textContent = `Editing the ${this.cls} layout`;
-        this.$button.setAttribute('aria-pressed', 'true');
-        this.apply();
+    startEditor() {
+        this.editor?.stop();
         this.editor = new LayoutEditor(this.$grid, {
             list: () => this.visible(),
             sizesOf: id => CARD_BY_ID.get(id)?.sizes ?? [],
             nameOf: id => CARD_BY_ID.get(id)?.name ?? id,
+            inspectorHost: this.$inspectorHost,
             grid: {
                 maxW: GRID_COLS,
                 maxH: MAX_ROW_SPAN,
+                boundsOf: id => boundsFor(id, 'training'),
                 widthOf: c => widthFor(c, currentLayout(), 'training'),
                 heightOf: c => heightFor(c, 'training'),
                 sizeForWidth: w => sizeForWidth(w, 'training'),
@@ -187,6 +227,42 @@ class TrainingLayout {
         });
         this.editor.start();
         this.placeholders();
+        this.updateEditControls();
+    }
+
+    begin() {
+        if(this.editing) return;
+        layouts.beginEdit();
+        this.draft = layouts.get();
+        this.editedClasses = new Set([this.cls]);
+        layouts.startDraft('training', this.cls, this.draft.training[this.cls]);
+        this.editing = true;
+        this.$bar.hidden = false;
+        this.$button.setAttribute('aria-pressed', 'true');
+        this.apply();
+        this.startEditor();
+    }
+
+    undo() {
+        if(!this.editing) return;
+        const prev = layouts.undo('training', this.cls);
+        if(!prev) return;
+        this.draft.training[this.cls] = prev;
+        this.apply();
+        this.editor?.refresh();
+        this.updateEditControls();
+        this.$live.textContent = 'Undid layout change';
+    }
+
+    redo() {
+        if(!this.editing) return;
+        const next = layouts.redo('training', this.cls);
+        if(!next) return;
+        this.draft.training[this.cls] = next;
+        this.apply();
+        this.editor?.refresh();
+        this.updateEditControls();
+        this.$live.textContent = 'Redid layout change';
     }
 
     end() {
@@ -201,15 +277,16 @@ class TrainingLayout {
 
     done() {
         if(!this.editing) return;
-        const mine = this.draft.training[this.cls];
+        const toSave = [...(this.editedClasses?.size ? this.editedClasses : [this.cls])].map(cls => [cls, this.draft.training[cls]]);
         this.end();
-        layouts.saveSection('training', this.cls, mine);   // only Training, this screen class
+        for(const [cls, val] of toSave) layouts.saveSection('training', cls, val);
         layouts.endEdit();
         this.apply();
     }
 
     cancel() {
         if(!this.editing) return;
+        for(const cls of this.editedClasses ?? [this.cls]) layouts.discardDraft('training', cls);
         this.end();
         layouts.endEdit();
         this.apply();
@@ -219,12 +296,13 @@ class TrainingLayout {
         if(!this.editing) return;
         const ok = await confirmAction({
             title: 'Reset Training layout?',
-            message: `Reset the ${this.cls} Training layout to the defaults?`,
+            message: `Reset the ${CLASS_LABEL[this.cls] ?? this.cls} Training layout to the defaults?`,
             confirmLabel: 'Reset',
             danger: true,
         });
         if(!ok || !this.editing) return;
         this.draft.training[this.cls] = defaultLayouts().training[this.cls];
+        this.recordDraft();
         this.apply();
         this.editor?.refresh();
         this.placeholders();
