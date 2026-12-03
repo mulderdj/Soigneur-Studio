@@ -231,7 +231,18 @@ class DayDialog extends HTMLElement {
             return;
         }
         const remove = e.target.closest('[data-remove]');
-        if(remove) { this.actions.removePlanEntry(remove.dataset.remove); this.close(); return; }
+        if(remove) {
+            const ok = await confirmAction({
+                title: 'Remove planned workout?',
+                message: 'This takes the workout off your plan for this day.',
+                confirmLabel: 'Remove',
+                danger: true,
+            });
+            if(!ok) return;
+            this.actions.removePlanEntry(remove.dataset.remove);
+            this.close();
+            return;
+        }
         if(e.target.closest('[data-close]')) this.close();
     }
 

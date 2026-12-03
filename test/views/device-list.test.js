@@ -5,6 +5,13 @@ import { xf } from '../../src/functions.js';
 import { sensors } from '../../src/sensors.js';
 import { initDeviceList } from '../../src/views/device-list.js';
 
+// forgetting is confirmed first: click the dialog's OK, then let the handler finish
+async function confirmOk() {
+    await Promise.resolve();
+    document.querySelector('#dialog--confirm [data-confirm="ok"]').click();
+    await new Promise(r => setTimeout(r, 0));
+}
+
 function mountDevices() {
     document.body.innerHTML = `
         <section class="card settings__devices">
@@ -93,7 +100,7 @@ describe('Settings Devices list', () => {
         ctrl.destroy();
     });
 
-    test('shows Forget button for saved sensors and Auto-reconnect toggle wired to sensors', () => {
+    test('shows Forget button for saved sensors and Auto-reconnect toggle wired to sensors', async () => {
         const sec = mountDevices();
         const ctrl = initDeviceList(sec);
 
@@ -118,12 +125,14 @@ describe('Settings Devices list', () => {
 
         // Forget trainer
         sec.querySelector('#c-trainer .device-card--forget').click();
+        await confirmOk();
         expect(sensors.list().map(d => d.identifier)).toEqual(['ble:openBikeControl']);
         expect(sec.querySelector('#c-trainer').hidden).toBe(true);
         expect(autoRow.hidden).toBe(false);
 
         // Forget remaining sensor hides Auto-reconnect toggle and shows empty note
         sec.querySelector('#c-obc .device-card--forget').click();
+        await confirmOk();
         expect(sensors.list()).toEqual([]);
         expect(autoRow.hidden).toBe(true);
         expect(sec.querySelector('.devices-empty').hidden).toBe(false);

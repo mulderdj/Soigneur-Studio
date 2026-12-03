@@ -7,6 +7,7 @@
 
 import { xf } from '../functions.js';
 import { sensors } from '../sensors.js';
+import { confirmAction } from './confirm.js';
 
 /**
  * Bind filtering, saved-sensor controls, and the "+ Add device" picker
@@ -164,12 +165,19 @@ function initDeviceList(section) {
         xf.dispatch(`ui:${id}:switch`);
     }, signal);
 
-    section.addEventListener('click', ev => {
+    section.addEventListener('click', async ev => {
         const target = /** @type {HTMLElement|null} */ (ev.target);
         const btn = /** @type {HTMLElement|null} */ (target?.closest('[data-forget-device]'));
         if(!btn) return;
         const id = btn.dataset.forgetDevice;
         if(!id) return;
+        const ok = await confirmAction({
+            title: 'Forget this sensor?',
+            message: 'It will no longer connect automatically. You can pair it again later.',
+            confirmLabel: 'Forget',
+            danger: true,
+        });
+        if(!ok) return;
         revealed.delete(id);
         sensors.forget(id);
     }, signal);

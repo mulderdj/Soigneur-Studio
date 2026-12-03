@@ -3,6 +3,7 @@ import { xf, exists, empty, equals, escapeHtml } from '../functions.js';
 import { models } from '../models/models.js';
 import { intervalsToGraph, courseToGraph, renderInfo } from './workout-graph.js';
 import { bindActivate } from './data-views.js';
+import { confirmAction } from './confirm.js';
 
 /** @type {Map<string, {workout: any, ftp: number}>} */
 const workoutStore = new Map();
@@ -366,8 +367,14 @@ class WorkoutListItem extends HTMLElement {
         e.stopPropagation();
         xf.dispatch('ui:workout:select', this.id);
     }
-    onRemove(e) {
-        console.log(`:ui :workout :remove :id '${this.id}'`);
+    async onRemove(e) {
+        const ok = await confirmAction({
+            title: 'Delete workout?',
+            message: 'This workout will be deleted from this device.',
+            confirmLabel: 'Delete',
+            danger: true,
+        });
+        if(!ok) return;
         xf.dispatch('ui:workout:remove', this.id);
     }
     onUpdate(value) {

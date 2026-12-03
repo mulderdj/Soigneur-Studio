@@ -109,7 +109,7 @@ describe('intervals.icu entries', () => {
         expect(items.find(i => i.textContent.includes('VO2 max')).querySelector('.badge-icu')).toBeNull();
     });
 
-    test('the day dialog tags them; an unreadable one can be removed', () => {
+    test('the day dialog tags them; an unreadable one can be removed', async () => {
         document.body.innerHTML = '<day-dialog></day-dialog>';
         const el = document.querySelector('day-dialog');
         el.actions = {removePlanEntry: jest.fn()};
@@ -118,9 +118,18 @@ describe('intervals.icu entries', () => {
         expect(el.textContent).toContain('could not be read');
         expect(el.querySelector('.badge-icu')).not.toBeNull();
         el.querySelector('[data-remove="i2"]').click();
+        await confirmOk();
         expect(el.actions.removePlanEntry).toHaveBeenCalledWith('i2');
     });
 });
+
+
+// removing is confirmed first: click the dialog's OK, then let the handler finish
+async function confirmOk() {
+    await Promise.resolve();
+    document.querySelector('#dialog--confirm [data-confirm="ok"]').click();
+    await new Promise(r => setTimeout(r, 0));
+}
 
 describe('day dialog', () => {
     function dialog() {
@@ -188,9 +197,10 @@ describe('day dialog', () => {
         expect(el.actions.showRide).toHaveBeenCalledWith('icu-7');
     });
 
-    test('a planned entry can be removed', () => {
+    test('a planned entry can be removed', async () => {
         const el = dialog();
         el.querySelector('[data-remove="p3"]').click();
+        await confirmOk();
         expect(el.actions.removePlanEntry).toHaveBeenCalledWith('p3');
     });
 });

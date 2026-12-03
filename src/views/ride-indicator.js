@@ -319,6 +319,14 @@ class RideIndicator extends HTMLElement {
 
     disconnectedCallback() {
         this.abort?.abort();
+        this.lastHtml = null;
+    }
+
+    // replace the markup only when it changed: a tick that lands on the same value is a no-op
+    setHtml(html) {
+        if(html === this.lastHtml) return;
+        this.lastHtml = html;
+        this.innerHTML = html;
     }
 
     storageKey() {
@@ -363,7 +371,7 @@ class RideIndicator extends HTMLElement {
                 const [t1x, t1y] = polar(cx, cy, r + 6, ta);
                 targetTick = `<line class="ri-arc__target" x1="${t0x.toFixed(1)}" y1="${t0y.toFixed(1)}" x2="${t1x.toFixed(1)}" y2="${t1y.toFixed(1)}"/>`;
             }
-            this.innerHTML = `
+            this.setHtml(`
                 <div class="ri-head">
                     <h2 class="tile__label">${d.label}</h2>
                     <span class="ri-mode">${VARIANT_LABEL[this.variant]}</span>
@@ -382,12 +390,12 @@ class RideIndicator extends HTMLElement {
                 <div class="ri-foot">
                     <span class="ri-badge">${d.zoneLabel}</span>
                     <span class="ri-sub">${d.subText}</span>
-                </div>`;
+                </div>`);
             return;
         }
 
         if(this.variant === 'pill') {
-            this.innerHTML = `
+            this.setHtml(`
                 <div class="ri-head">
                     <h2 class="tile__label">${d.label}</h2>
                     <span class="ri-mode">${VARIANT_LABEL[this.variant]}</span>
@@ -400,7 +408,7 @@ class RideIndicator extends HTMLElement {
                 <div class="ri-pill__track" aria-hidden="true">
                     <span class="ri-pill__fill" style="width:${(d.ratio * 100).toFixed(1)}%"></span>
                     ${d.targetRatio != null ? `<span class="ri-pill__target" style="left:${(d.targetRatio * 100).toFixed(1)}%"></span>` : ''}
-                </div>`;
+                </div>`);
             return;
         }
 
@@ -408,7 +416,7 @@ class RideIndicator extends HTMLElement {
         const segs = d.segments.map(s =>
             `<span class="ri-bar__seg" style="flex:${((s.to - s.from) * 100).toFixed(2)};background:${s.color}"></span>`
         ).join('');
-        this.innerHTML = `
+        this.setHtml(`
             <div class="ri-head">
                 <h2 class="tile__label">${d.label}</h2>
                 <span class="ri-mode">${VARIANT_LABEL[this.variant]}</span>
@@ -425,7 +433,7 @@ class RideIndicator extends HTMLElement {
             </div>
             <div class="ri-foot">
                 <span class="ri-sub">${d.subText}</span>
-            </div>`;
+            </div>`);
     }
 }
 
