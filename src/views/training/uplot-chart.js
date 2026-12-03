@@ -141,7 +141,7 @@ class UPlotCard extends HTMLElement {
     checkVisible() {
         if(this._inView || !this._pendingPlot) return;
         const r = this.getBoundingClientRect?.();
-        if(r && r.width > 0 && r.height > 0 && r.top < (window.innerHeight || 900) + 200 && r.bottom > -200) {
+        if(r && r.width > 0 && r.height > 0 && r.top < (globalThis.innerHeight || 900) + 200 && r.bottom > -200) {
             this._inView = true;
             this._io?.disconnect();
             this._io = null;
@@ -203,7 +203,7 @@ class UPlotCard extends HTMLElement {
         }
         if(!this._inView) {
             const r = this.getBoundingClientRect?.();
-            const visibleNow = r && r.width > 0 && r.height > 0 && r.top < (window.innerHeight || 900) + 200 && r.bottom > -200;
+            const visibleNow = r && r.width > 0 && r.height > 0 && r.top < (globalThis.innerHeight || 900) + 200 && r.bottom > -200;
             if(!visibleNow) {
                 this._pendingPlot = true;
                 return;
