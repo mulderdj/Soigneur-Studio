@@ -768,3 +768,10 @@ td,
     }
 }
 }
+
+/* in-ride controls on touch screens: bigger targets, and End set apart from Pause / Lap so a bump can't stop the ride */
+@media (pointer: coarse) {
+    .app-bar__controls { gap: var(--space-3); }
+    .app-bar .control--btn:not(#watch-start) { width: 52px; height: 52px; }
+    .app-bar #watch-stop { margin-inline-start: var(--space-3); }
+}
