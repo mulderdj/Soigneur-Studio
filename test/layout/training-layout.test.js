@@ -120,3 +120,47 @@ describe('editing the Training cards', () => {
         expect(cards.health.dataset.lePlaceholder).toBeUndefined();
     });
 });
+
+describe('Batch 3 editing: inspector, undo/redo, draft across resize', () => {
+    test('on a phone the selected-card inspector resizes with single taps, within bounds', () => {
+        size(390, 844);
+        const {grid} = setup();
+        document.querySelector('[data-tl-edit]').click();
+        const insp = document.querySelector('.le-inspector');
+        expect(insp).not.toBeNull();
+        const first = grid.querySelector('.is-selected');
+        expect(first).not.toBeNull();
+        const id = first.dataset.tile;
+        const before = layouts.get().training.phone.cards.find(c => c.id === id);
+        insp.querySelector('[data-insp="h+"]').click();
+        document.querySelector('[data-tl="done"]').click();
+        expect(document.querySelector('.le-inspector')).toBeNull();
+        const after = layouts.get().training.phone.cards.find(c => c.id === id);
+        expect(after.h).toBeGreaterThan(before.h ?? 1);
+    });
+
+    test('Undo and Redo step through edits', () => {
+        const {grid} = setup();
+        document.querySelector('[data-tl-edit]').click();
+        const undo = document.querySelector('[data-tl="undo"]'), redo = document.querySelector('[data-tl="redo"]');
+        expect(undo.disabled).toBe(true);
+        grid.querySelector('[data-tile="zones"] [data-le-hide]').click();
+        expect(shown(grid)).not.toContain('zones');
+        expect(undo.disabled).toBe(false);
+        undo.click();
+        expect(shown(grid)).toContain('zones');
+        expect(redo.disabled).toBe(false);
+        redo.click();
+        expect(shown(grid)).not.toContain('zones');
+    });
+
+    test('an unsaved edit survives the window being resized', () => {
+        const {grid} = setup();
+        document.querySelector('[data-tl-edit]').click();
+        grid.querySelector('[data-tile="zones"] [data-le-hide]').click();
+        size(1300, 800);
+        window.dispatchEvent(new Event('resize'));
+        expect(grid.classList.contains('is-editing')).toBe(true);
+        expect(shown(grid)).not.toContain('zones');
+    });
+});

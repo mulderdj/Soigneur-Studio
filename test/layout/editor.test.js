@@ -149,3 +149,27 @@ describe('selected tile', () => {
         expect(document.querySelector('.le-inspector')).toBeNull();
     });
 });
+
+describe('size bounds', () => {
+    const grid = {maxW: 12, maxH: 4, boundsOf: id => id === 'power' ? {minW: 3, maxW: 8, minH: 2, maxH: 3} : null, widthOf: t => t.w ?? 6, heightOf: t => t.h ?? 2};
+    const items = () => [{id: 'power', w: 6, h: 2}, {id: 'hr', w: 6, h: 2}];
+
+    test('width and height steps stop at the tile\'s min and max', () => {
+        expect(editList(items(), {w: [0, 99]}, sizesOf, grid)[0].w).toBe(8);
+        expect(editList(items(), {w: [0, -99]}, sizesOf, grid)[0].w).toBe(3);
+        expect(editList(items(), {h: [0, 99]}, sizesOf, grid)[0].h).toBe(3);
+        expect(editList(items(), {h: [0, -99]}, sizesOf, grid)[0].h).toBe(2);
+    });
+    test('dragging an edge (span) is clamped the same way', () => {
+        const t = editList(items(), {span: [0, 20, 20]}, sizesOf, grid)[0];
+        expect([t.w, t.h]).toEqual([8, 3]);
+        const u = editList(items(), {span: [0, 0, 0]}, sizesOf, grid)[0];
+        expect([u.w, u.h]).toEqual([3, 2]);
+    });
+    test('a tile without its own bounds uses the whole grid', () => {
+        const t = editList(items(), {span: [1, 20, 20]}, sizesOf, grid)[1];
+        expect([t.w, t.h]).toEqual([12, 4]);
+        const u = editList(items(), {span: [1, 0, 0]}, sizesOf, grid)[1];
+        expect([u.w, u.h]).toEqual([1, 1]);
+    });
+});
