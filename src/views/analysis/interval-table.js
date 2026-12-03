@@ -20,7 +20,7 @@ import { fmtPace } from '../../analysis/run.js';
 
 const SOURCE = {
     workout: 'From the workout\'s steps.',
-    laps: 'From the laps in the ride\'s file.',
+    laps: 'From the laps in the activity file.',
     detected: 'Found from your power: 30 s or more at 88 % of FTP or above.',
     'detected-pace': 'Found from your grade-adjusted pace: three or more reps of about one length, 20 % faster than your usual pace, with about one recovery between them.',
     splits: 'Every km or mile, as you chose.',

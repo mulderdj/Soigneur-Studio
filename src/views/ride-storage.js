@@ -27,7 +27,7 @@ class RideStorage extends HTMLElement {
             .map(n => `<option value="${n}">${label(n)}</option>`).join('');
         this.innerHTML = `
             <div class="ride-storage__row">
-                <label class="ride-storage__label" for="ride-storage-kept">Rides kept on this device</label>
+                <label class="ride-storage__label" for="ride-storage-kept">Activities kept on this device</label>
                 <select id="ride-storage-kept" class="input ride-storage__select">${options}</select>
                 <span class="ride-storage__usage" aria-live="polite"></span>
             </div>
@@ -52,9 +52,9 @@ class RideStorage extends HTMLElement {
         if(n > 0 && count > n) {
             const drop = count - n;
             const ok = await confirmAction({
-                title: 'Remove older rides?',
-                message: `This removes the ${drop} oldest ride${drop === 1 ? '' : 's'} from this device. ` +
-                    'Rides saved to your account stay there; others are gone for good.',
+                title: 'Remove older activities?',
+                message: `This removes the ${drop} oldest ${drop === 1 ? 'activity' : 'activities'} from this device. ` +
+                    'Activities saved to your account stay there; others are gone for good.',
                 confirmLabel: 'Remove',
                 danger: true,
             });
@@ -67,7 +67,7 @@ class RideStorage extends HTMLElement {
         this.$select.value = String(cap);
         let usage = {count: 0, bytes: 0};
         try { usage = await models.activity.usage(); } catch(e) { /* storage not ready */ }
-        this.$usage.textContent = `${usage.count}/${cap === 0 ? '∞' : cap} rides · ${formatBytes(usage.bytes)}`;
+        this.$usage.textContent = `${usage.count}/${cap === 0 ? '∞' : cap} activities · ${formatBytes(usage.bytes)}`;
 
         let free = null;
         try {
@@ -77,8 +77,8 @@ class RideStorage extends HTMLElement {
 
         const notes = [];
         if(cap === 0 || cap >= 50) {
-            const each = usage.count ? ` Your rides take about ${formatBytes(usage.bytes / usage.count)} each.` : '';
-            notes.push(`Keeping many rides uses storage.${each} If the device runs short of space, the browser or system may clear stored rides; rides saved to your account are safe.`);
+            const each = usage.count ? ` Your activities take about ${formatBytes(usage.bytes / usage.count)} each.` : '';
+            notes.push(`Keeping many activities uses storage.${each} If the device runs short of space, the browser or system may clear local files; activities saved to your account are safe.`);
         }
         if(free !== null && free < LOW_SPACE) notes.push(`Only ${formatBytes(free)} of storage left for Soigneur Studio.`);
         this.$warn.textContent = notes.join(' ');

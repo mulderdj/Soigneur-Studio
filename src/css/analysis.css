@@ -22,7 +22,7 @@
 
 .rp-head {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: var(--space-2);
 }
 
@@ -38,7 +38,7 @@
 .rp-delete:hover { color: var(--danger); }
 .rp-delete svg { width: 20px; height: 20px; fill: currentColor; }
 
-.rp-titles { min-width: 0; }
+.rp-titles { flex: 1; min-width: 0; }
 
 .rp-title {
     font-size: var(--text-l);
@@ -482,7 +482,7 @@ ride-cards {
 }
 
 .rc-facts dt { color: var(--muted); font-size: var(--text-xs); line-height: 1.2; }
-.rc-facts dd { margin: 0; font-family: var(--font-num); font-size: var(--text-l); font-weight: var(--weight-bold); line-height: 1.15; }
+.rc-facts dd { margin: 0; font-family: var(--font-num); font-size: var(--text-l); font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; line-height: 1.15; }
 .rc-facts dd small, .rc-bests small { color: var(--muted); font-family: var(--font-text); font-size: var(--text-xs); font-weight: var(--weight-medium); }
 .rc-facts > div > small { color: var(--muted); font-size: var(--text-xs); }
 
@@ -507,7 +507,7 @@ ride-cards {
 }
 
 .rc-match:hover { background-color: var(--surface-2); }
-.rc-match strong { font-family: var(--font-num); }
+.rc-match strong { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 
 .rc-bests li {
     display: flex;
@@ -518,7 +518,7 @@ ride-cards {
 }
 
 .rc-bests li > span:first-child { width: 4.5em; color: var(--muted); font-size: var(--text-s); }
-.rc-bests strong { font-family: var(--font-num); font-size: var(--text-l); }
+.rc-bests strong { font-family: var(--font-num); font-size: var(--text-l); font-variant-numeric: tabular-nums; }
 .rc-record { margin-left: auto; color: var(--good); }
 
 .rc-zone {
@@ -532,13 +532,13 @@ ride-cards {
 .rc-zone__name { color: var(--muted); white-space: nowrap; }
 .rc-zone__bar { height: 10px; border-radius: var(--radius-pill); background-color: var(--surface-2); overflow: hidden; }
 .rc-zone__bar i { display: block; height: 100%; }
-.rc-zone__time { font-family: var(--font-num); text-align: right; }
+.rc-zone__time { font-family: var(--font-num); font-variant-numeric: tabular-nums; text-align: right; }
 
 .rc-table { width: 100%; border-collapse: collapse; font-size: var(--text-s); }
 .rc-table th, .rc-table td { padding: var(--space-1) var(--space-2); border-bottom: var(--line-w) solid var(--line); text-align: right; }
 .rc-table thead th { color: var(--muted); font-size: var(--text-xs); font-weight: var(--weight-medium); }
 .rc-table th:first-child { text-align: left; font-weight: var(--weight-medium); }
-.rc-table td { font-family: var(--font-num); }
+.rc-table td { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .rc-table small { color: var(--muted); }
 
 /* a run's splits: the km number zooms the chart to it */

@@ -132,7 +132,7 @@ class ActivityFeed extends HTMLElement {
                         </span>
                         ${latest ? `<span class="af-latest"><span class="af-latest__who">${latest.role === 'ai' ? 'AI' : esc(latest.author?.name ?? '')}:</span> ${esc(latest.text)}</span>` : ''}
                     </button>
-                    <ride-thumb class="af-thumb" data-id="${esc(r.id)}"${r.athlete ? ` data-athlete="${esc(r.athlete.id)}"` : ''} title="Analyse this ride"></ride-thumb>
+                    <ride-thumb class="af-thumb" data-id="${esc(r.id)}"${r.athlete ? ` data-athlete="${esc(r.athlete.id)}"` : ''} title="Analyse activity"></ride-thumb>
                     ${zoneBar(r)}
                 </li>`;
             }).join('')}</ol>

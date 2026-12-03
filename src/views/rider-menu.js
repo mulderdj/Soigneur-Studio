@@ -279,7 +279,7 @@ class RiderMenu extends HTMLElement {
     tabs() {
         const r = riders.current();
         const t = [['profile', 'Profile'], ['account', 'Account']];
-        if(r.account?.token && !isCoach()) t.push(['rides', 'Ride history']);
+        if(r.account?.token && !isCoach()) t.push(['rides', 'Activity history']);
         t.push(['users', 'Users']);
         if(!t.some(([k]) => k === this.tab)) this.tab = 'profile';
         return t;
@@ -323,24 +323,25 @@ class RiderMenu extends HTMLElement {
                         ${isValidAvatar(cur.avatar) ? `<button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="remove-avatar" data-id="${esc(cur.id)}">Remove photo</button>` : ''}
                     </span>
                 </span>
-                <span class="rm--sync" data-sync="${esc(s.state)}">${esc(syncText)}</span>
+                ${cur.account ? `<span class="rm--sync" data-sync="${esc(s.state)}">${esc(syncText)}</span>` : ''}
             </div>
-            ${isCoach() ? `<p class="rm--note">A coach account follows its athletes: their rides, plans and progress are on the Feed, Plan and Progress pages.</p>` : `
+            ${isCoach() ? `<p class="rm--note">A coach account follows its athletes: their activities, plans and progress are on the Feed, Plan and Progress pages.</p>` : `
             <h3 class="rm--h">Athlete metrics</h3>
             <form class="rm--metrics" data-form="metrics">
                 <div class="rm--metrics-grid">
-                    <label class="field">FTP <span class="rm--unit">(W)</span>
+                    <label class="field"><span class="field__label">FTP <span class="rm--unit">(W)</span></span>
                         <input class="input" name="ftp" type="number" min="0" max="500" step="1" inputmode="numeric" value="${esc(this._ftp)}" required>
                     </label>
-                    <label class="field">Weight <span class="rm--unit">(${weightUnit})</span>
+                    <label class="field"><span class="field__label">Weight <span class="rm--unit">(${weightUnit})</span></span>
                         <input class="input" name="weight" type="number" min="1" max="1100" step="1" inputmode="numeric" value="${esc(weightDisplay)}" required>
                     </label>
                 </div>
                 <div class="rm--metrics-foot">
-                    <button type="submit" class="btn btn--secondary rm--btn">Save</button>
+                    <button type="submit" class="btn btn--secondary rm--btn">Save metrics</button>
                     <span class="rm--metrics-status" role="status" aria-live="polite">${this._metricsSaved ? 'Saved' : ''}</span>
                 </div>
             </form>
+            <h3 class="rm--h">Heart rate &amp; running thresholds</h3>
             <hr-thresholds></hr-thresholds>`}`;
     }
 
@@ -362,15 +363,15 @@ class RiderMenu extends HTMLElement {
                     <span class="rm--sync" data-sync="offline">${esc(s.state === 'offline' && s.message ? s.message : SYNC_LABEL.offline)}</span>
                 </div>
                 <p class="rm--lead" data-k="offline">Your account server can't be reached right now.</p>
-                <p class="rm--note">You're still signed in. Rides and changes are kept on this device and sync when it can reach your Soigneur server again. Connected services and account settings come back then too.</p>` : `
+                <p class="rm--note">You're still signed in. Activities and changes are kept on this device and sync when it can reach your Soigneur server again. Connected services and account settings come back then too.</p>` : `
                 <p class="rm--lead" data-k="offline">Your account server can't be reached right now.</p>
-                <p class="rm--note">Riders still work on this device. Sign in when this device can reach your Soigneur server again.</p>`;
+                <p class="rm--note">Profiles still work on this device. Sign in when this device can reach your Soigneur server again.</p>`;
             return;
         }
         if(!this.server.available) {
             this.$body.innerHTML = `
                 <p class="rm--lead">No account server found at this address.</p>
-                <p class="rm--note">Riders still work on this device. To sync riders across devices, run Soigneur Studio with Docker Compose, which starts the account server next to the app.</p>`;
+                <p class="rm--note">Profiles still work on this device. To sync across devices, run Soigneur Studio with Docker Compose, which starts the account server next to the app.</p>`;
             return;
         }
         if(r.account?.token) {
@@ -388,7 +389,7 @@ class RiderMenu extends HTMLElement {
                     </span>
                     <span class="rm--sync" data-sync="${esc(s.state)}">${esc(s.message || (SYNC_LABEL[s.state] ?? s.state))}</span>
                 </div>
-                <p class="rm--note">${isCoach() ? 'Your athletes share their training with this account; accept their invites under Sharing.' : 'FTP, weight, W′, imported workouts and every saved ride sync to your account.'}</p>
+                <p class="rm--note">${isCoach() ? 'Your athletes share their training with this account; accept their invites under Sharing.' : 'FTP, weight, thresholds, imported workouts and every saved activity sync to your account.'}</p>
                 <div class="rm--buttons">
                     <button type="button" class="btn rm--btn rm--primary btn--primary" data-act="sync">Sync now</button>
                     <button type="button" class="btn rm--btn" data-act="signout">Sign out</button>
@@ -423,7 +424,7 @@ class RiderMenu extends HTMLElement {
         const relink = r.account && !r.account.token;
         this.$body.innerHTML = `
             ${this.server.needsSetup ? `
-                <p class="rm--lead">This server has no accounts yet. The first account becomes the admin, who then creates accounts for the other riders.</p>
+                <p class="rm--lead">This server has no accounts yet. The first account becomes the admin, who then creates accounts for the other athletes.</p>
                 <form class="rm--form" data-form="register">
                     <label class="field">Username <input class="input" name="username" autocomplete="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{1,31}"></label>
                     <label class="field">Display name <input class="input" name="displayName" maxlength="64" value="${esc(r.name)}"></label>
@@ -446,7 +447,7 @@ class RiderMenu extends HTMLElement {
                     <label class="field">Password <input class="input" name="password" type="password" autocomplete="new-password" minlength="12" required></label>
                     <button type="submit" class="btn rm--btn">Create account</button>
                 </form>` : '<p class="rm--note">No account yet? Ask the admin of this server to create one.</p>'}`}
-            <p class="rm--note">Signing in links the account to the rider you are on now (<b>${esc(r.name)}</b>). Their local data is kept and merged.</p>
+            <p class="rm--note">Signing in links the account to the athlete profile you are on now (<b>${esc(r.name)}</b>). Their local data is kept and merged.</p>
             <p class="rm--note"><button type="button" class="btn btn--quiet rm--btn" data-act="welcome">Show the welcome screen</button></p>`;
     }
 
@@ -497,7 +498,7 @@ class RiderMenu extends HTMLElement {
         }
         if(!$c.isConnected) return;
         const auto = (service, on) => `
-            <label class="rm--check rm--small"><input type="checkbox" data-change="auto-upload" data-service="${service}" ${on ? 'checked' : ''}> Send new rides automatically</label>`;
+            <label class="rm--check rm--small"><input type="checkbox" data-change="auto-upload" data-service="${service}" ${on ? 'checked' : ''}> Send new activities automatically</label>`;
         $c.innerHTML = `
             <div class="rm--service">
                 <span class="rm--svc rm--svc-strava" aria-hidden="true">S</span>
@@ -505,7 +506,7 @@ class RiderMenu extends HTMLElement {
                     <b>Strava</b>
                     ${!c.strava.available ? `<small>Not set up on this server yet. The admin adds a Strava API app (see the documentation).</small>` :
                       c.strava.connected ? `<small>Connected${c.strava.athlete ? ` as ${esc(c.strava.athlete)}` : ''}.</small>${auto('strava', c.strava.autoUpload)}` :
-                      `<small>Rides upload to your own Strava profile.</small>`}
+                      `<small>Activities upload to your own Strava profile.</small>`}
                 </div>
                 <div class="rm--svc-actions">
                     ${c.strava.available ? (c.strava.connected ?
@@ -542,7 +543,7 @@ class RiderMenu extends HTMLElement {
                         <button type="submit" class="btn rm--btn">Connect</button>
                     </form>
                     <small>For your own use: Garmin's personal key is for the account holder's own data.</small>`}
-                    <small>Sending rides to Garmin is for approved businesses only. Use <i>Send to Garmin</i> in Ride history: it downloads the ride and opens Garmin's import page.</small>
+                    <small>Sending activities to Garmin is for approved businesses only. Use <i>Send to Garmin</i> in Activity history: it downloads the file and opens Garmin's import page.</small>
                 </div>
                 <div class="rm--svc-actions">
                     ${c.garmin?.connected ? `<button type="button" class="btn rm--btn" data-act="sync-garmin">Sync now</button>
@@ -580,7 +581,7 @@ class RiderMenu extends HTMLElement {
                 <span class="rm--svc rm--svc-ai" aria-hidden="true">AI</span>
                 <div class="rm--svc-body">
                     <b>${esc(t.name)}</b>
-                    <small>${t.scope === 'plan' ? 'Reads your training, writes notes on rides and changes your plan' : 'Reads your training and writes notes on rides'}. Created ${when(t.createdAt)}, ${t.lastUsedAt ? `last used ${when(t.lastUsedAt)}` : 'not used yet'}.</small>
+                    <small>${t.scope === 'plan' ? 'Reads your training, writes notes on activities and changes your plan' : 'Reads your training and writes notes on activities'}. Created ${when(t.createdAt)}, ${t.lastUsedAt ? `last used ${when(t.lastUsedAt)}` : 'not used yet'}.</small>
                 </div>
                 <div class="rm--svc-actions">
                     <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="revoke-ai" data-id="${esc(t.id)}">Remove</button>
@@ -603,7 +604,7 @@ class RiderMenu extends HTMLElement {
         if(!this._ridesLimit) this._ridesLimit = 25;
         const existingScroll = this.$body.querySelector('.rm--scroll');
         const prevScrollTop = existingScroll?.scrollTop ?? 0;
-        if(!this.$body.querySelector('.rm--table')) this.$body.innerHTML = '<p class="rm--empty">Loading rides…</p>';
+        if(!this.$body.querySelector('.rm--table')) this.$body.innerHTML = '<p class="rm--empty">Loading activities…</p>';
         try {
             const [{activities}, c] = await Promise.all([api.get('/me/activities'), api.get('/me/connections')]);
             if(this.tab !== 'rides' || !this.$dialog.open) return;
@@ -636,10 +637,10 @@ class RiderMenu extends HTMLElement {
                 });
             } else {
                 this.$body.innerHTML = activities.length === 0 ?
-                    '<p class="rm--empty">No rides on your account yet. Rides you save from now on are uploaded automatically.</p>' : `
-                    <p class="rm--lead">${activities.length} ride${activities.length === 1 ? '' : 's'} on your account, newest first.</p>
+                    '<p class="rm--empty">No activities on your account yet. Activities you save from now on are uploaded automatically.</p>' : `
+                    <p class="rm--lead">${activities.length} ${activities.length === 1 ? 'activity' : 'activities'} on your account, newest first.</p>
                     <div class="rm--scroll"><table class="rm--table rm--rides">
-                        <thead><tr><th>Date</th><th>Workout</th><th>Time</th><th>TSS</th><th>Sent to</th><th></th></tr></thead>
+                        <thead><tr><th>Date</th><th>Activity</th><th>Time</th><th>TSS</th><th>Sent to</th><th></th></tr></thead>
                         <tbody>${visible.map(a => `
                             <tr data-ride-id="${esc(a.id)}">
                                 <td>${fmtDate(a.timestamp)}</td>
@@ -654,7 +655,7 @@ class RiderMenu extends HTMLElement {
                             </tr>`).join('')}</tbody>
                     </table></div>
                     ${remaining > 0 ? `<p class="rm--more-row"><button type="button" class="btn btn--secondary rm--btn" data-act="rides-more">Show more (${remaining} remaining)</button></p>` : ''}
-                    ${!linked.strava && !linked.intervals ? '<p class="rm--note">Connect Strava or intervals.icu under Account to send rides there automatically.</p>' : ''}`;
+                    ${!linked.strava && !linked.intervals ? '<p class="rm--note">Connect Strava or intervals.icu under Account to send activities there automatically.</p>' : ''}`;
                 const nextScroll = this.$body.querySelector('.rm--scroll');
                 if(nextScroll && prevScrollTop > 0) nextScroll.scrollTop = prevScrollTop;
             }
@@ -699,9 +700,9 @@ class RiderMenu extends HTMLElement {
             </ul>
             <form class="rm--form rm--inline" data-form="add-rider">
                 <label class="field">New athlete <input class="input" name="name" maxlength="40" placeholder="Name" required></label>
-                <button type="submit" class="btn rm--btn rm--primary btn--primary">Add rider</button>
+                <button type="submit" class="btn rm--btn rm--primary btn--primary">Add athlete</button>
             </form>
-            <p class="rm--note">Switching reloads the app with that rider's data. Removing a rider deletes their data from this device only.</p>
+            <p class="rm--note">Switching reloads the app with that athlete's data. Removing an athlete deletes their data from this device only.</p>
             ${isAdmin ? '<h3 class="rm--h">Server accounts</h3><div data-k="server-users"><p class="rm--empty">Loading accounts…</p></div>' : ''}`;
 
         if(!isAdmin) return;
@@ -715,12 +716,12 @@ class RiderMenu extends HTMLElement {
             box.innerHTML = `
                 <p class="rm--lead">${users.length} account${users.length === 1 ? '' : 's'} on this server. Self sign-up is ${signup ? 'open (ALLOW_SIGNUP=true)' : 'closed; you create the accounts'}.</p>
                 <div class="rm--scroll"><table class="rm--table">
-                    <thead><tr><th>Rider</th><th>Role</th><th>Status</th><th></th></tr></thead>
+                    <thead><tr><th>User</th><th>Role</th><th>Status</th><th></th></tr></thead>
                     <tbody>${users.map(u => `
                         <tr data-user="${esc(u.id)}">
                             <td><b>${esc(u.displayName)}</b><br><small>@${esc(u.username)}${u.id === me ? ' (you)' : ''}</small></td>
                             <td><select class="input" data-change="role" data-id="${esc(u.id)}" aria-label="Role of ${esc(u.username)}">
-                                <option value="rider" ${u.role === 'rider' ? 'selected' : ''}>Rider</option>
+                                <option value="rider" ${u.role === 'rider' ? 'selected' : ''}>Athlete</option>
                                 <option value="coach" ${u.role === 'coach' ? 'selected' : ''}>Coach</option>
                                 <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
                             </select></td>
@@ -738,7 +739,7 @@ class RiderMenu extends HTMLElement {
                     <label class="field">Username <input class="input" name="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{1,31}"></label>
                     <label class="field">Display name <input class="input" name="displayName" maxlength="64"></label>
                     <label class="field">Temporary password <input class="input" name="password" type="text" minlength="12" required autocomplete="off"></label>
-                    <label class="field">Role <select class="input" name="role"><option value="rider">Rider</option><option value="coach">Coach</option><option value="admin">Admin</option></select></label>
+                    <label class="field">Role <select class="input" name="role"><option value="rider">Athlete</option><option value="coach">Coach</option><option value="admin">Admin</option></select></label>
                     <button type="submit" class="btn rm--btn rm--primary btn--primary">Create account</button>
                 </form>
                 <p class="rm--note">Give them their username and temporary password; they can change it under Account. A coach account has no Ride page: it follows the athletes who share their training with it.</p>`;

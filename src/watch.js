@@ -266,7 +266,12 @@ class SessionWatch {
             }
         }
 
-        if (this.autoStart && this.isStopped()) {
+        const editingLayout = typeof document !== 'undefined' &&
+            Boolean(document.querySelector?.('ride-screens.is-editing, .training.is-editing'));
+        const simulated = typeof document !== 'undefined' &&
+            Boolean(document.body?.classList?.contains('has-simulator'));
+
+        if (this.autoStart && this.isStopped() && !editingLayout && !simulated) {
             if (this.autoStartCounter < 0) return;
 
             if (this.autoStartCounter === 0) {

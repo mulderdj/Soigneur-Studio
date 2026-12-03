@@ -120,7 +120,7 @@ class WelcomeScreen extends HTMLElement {
                 <button type="submit" class="btn btn--primary">Connect</button>
             </form>`;
         } else if(m === 'setup') {
-            form = `<p class="welcome__lead">This server has no accounts yet. The first one becomes the admin, who then makes accounts for the other riders.</p>
+            form = `<p class="welcome__lead">This server has no accounts yet. The first one becomes the admin, who then makes accounts for the other athletes.</p>
             <form class="welcome__form" data-form="setup">
                 <label class="field">Username <input class="input" name="username" autocomplete="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{1,31}"></label>
                 <label class="field">Display name <input class="input" name="displayName" maxlength="64"></label>
@@ -140,14 +140,14 @@ class WelcomeScreen extends HTMLElement {
             <div class="welcome__box">
                 ${this.logo()}
                 <h2 class="welcome__title" id="welcome-title">${m === 'setup' ? 'Set up your server' : m === 'server' ? 'Connect to your server' : 'Welcome back'}</h2>
-                ${m === 'sign-in' ? '<p class="welcome__lead">Sign in to keep your rides, plan and settings on all your devices, and to share them with your coach.</p>' : ''}
-                ${m === 'server' ? '<p class="welcome__lead">The app keeps your rides on this device. With your account server it also syncs them, and brings in intervals.icu and Garmin.</p>' : ''}
+                ${m === 'sign-in' ? '<p class="welcome__lead">Sign in to keep your activities, plan and settings on all your devices, and to share them with your coach.</p>' : ''}
+                ${m === 'server' ? '<p class="welcome__lead">The app keeps your activities on this device. With your account server it also syncs them, and brings in intervals.icu and Garmin.</p>' : ''}
                 ${serverLine}
                 ${form}
                 <p class="welcome__error" role="alert" hidden></p>
                 <div class="welcome__skip">
                     <button type="button" class="btn btn--secondary" data-skip>Continue without an account</button>
-                    <p class="welcome__note">Riding works without one: everything stays on this device. Sign in later from the rider menu.</p>
+                    <p class="welcome__note">Training works without one: everything stays on this device. Sign in later from the profile menu.</p>
                 </div>
             </div>`;
     }

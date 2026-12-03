@@ -415,7 +415,7 @@ class LiveChart extends HTMLElement {
             width,
             height,
             legend: {show: false},
-            padding: [4, 4, 0, 0],
+            padding: [6, 16, 2, 0],
             scales: {
                 x:    {time: false, auto: false, range: () => [this._xMin, this._xMax]},
                 w:    {auto: true,  range: (u, min, max) => [0, powerMax(session.ftp, max)]},

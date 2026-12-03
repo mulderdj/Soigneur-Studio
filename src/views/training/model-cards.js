@@ -114,10 +114,10 @@ class ModelCard extends ModelCardBase {
             return;
         }
         const fit = m.fit, eff = m.effective;
+        const activeFtp = eff?.source === 'settings' && eff?.cp > 0 ? eff.cp : (d.ftp > 0 ? d.ftp : null);
         let body;
         if(fit.ok) {
-            const ftp = d.ftp > 0 ? d.ftp : null;
-            const ofFtp = ftp ? `<p class="mc-ftp">CP is ${Math.round(fit.cp / ftp * 100)} % of your FTP (${ftp} W).</p>` : '';
+            const ofFtp = activeFtp ? `<p class="mc-ftp">CP is ${Math.round(fit.cp / activeFtp * 100)} % of your FTP (${activeFtp} W).</p>` : '';
             const efforts = fit.points.map(p => `<li class="mc-effort"><span class="mc-dur">${durationLabel(p.seconds)}</span>
                 <span class="mc-w">${Math.round(p.watts)} W</span>
                 <span class="mc-from">${esc(p.name ?? 'Ride')} · ${esc(fmtDay(p.day))}</span></li>`).join('');
@@ -162,7 +162,7 @@ class ProfileCard extends ModelCardBase {
         if(!m) { this.innerHTML = `${head}<p class="card__note">Working out your profile…</p>`; return; }
         const p = powerProfile({meanMax: m.meanMax, ftp: d.ftp, weight: d.weight, table});
         if(p.needsWeight) {
-            this.innerHTML = `${head}<p class="mc-missing">Set your weight in Settings to see your power profile in W/kg.</p>`;
+            this.innerHTML = `${head}<p class="mc-missing">Set your weight in <button type="button" class="btn btn--quiet" data-open-rider-tab="profile">Profile &amp; Thresholds</button> to see your power profile in W/kg.</p>`;
             return;
         }
         const top = CATEGORIES.length;

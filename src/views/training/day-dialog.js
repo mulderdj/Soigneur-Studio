@@ -177,9 +177,11 @@ class DayDialog extends HTMLElement {
         const delRide = e.target.closest('[data-delete-ride]');
         if(delRide) {
             const id = delRide.dataset.deleteRide;
+            const item = (this.data.allSummaries ?? this.data.summaries ?? []).find(s => s.id === id);
+            const kind = item?.sport === 'running' ? 'run' : item?.sport === 'cycling' ? 'ride' : 'activity';
             const ok = await confirmAction({
-                title: 'Delete ride?',
-                message: 'Permanently delete this ride from this device and your account?',
+                title: `Delete ${kind}?`,
+                message: `Permanently delete this ${kind} from this device and your account?`,
                 confirmLabel: 'Delete',
                 danger: true,
             });
@@ -275,7 +277,7 @@ class DayDialog extends HTMLElement {
         const allRides = (allSummaries ?? summaries).filter(s => s.day === this.day);
         const goals = goalEventsFromPlan(plan).filter(g => g.day === this.day);
         const allEntries = plan.filter(e => !e.deleted && !isGoalEvent(e) && e.day === this.day);
-        // a planned workout that was ridden is one item: the ride, with its plan
+        // a planned workout that was completed is one item: the activity, with its plan
         const planOf = r => r.hidden ? null : allEntries.find(e => e.rideId && e.rideId === r.id) ?? null;
         const rides = allRides;
         const entries = allEntries.filter(e => !allRides.some(r => planOf(r) === e));
@@ -288,11 +290,12 @@ class DayDialog extends HTMLElement {
             g.targetTss ? `${g.targetTss} TSS` : '',
         ].filter(Boolean).join(' · ');
         const ro = !!this.data.readOnly;
-        // someone else's rides are never changed here, even with their plan open to change
+        // someone else's activities are never changed here, even with their plan open to change
         const ridesRo = ro || !!this.data.viewing;
         // workouts are planned today or later, not on a day that's over
         const canPlan = !ro && !(today && this.day < today);
         const by = e => e.plannedBy?.name ? ` <span class="badge badge-coach" title="Planned by ${esc(e.plannedBy.name)}">${esc(e.plannedBy.name)}</span>` : '';
+        const itemKind = r => r.sport === 'running' ? 'run' : r.sport === 'cycling' ? 'ride' : 'activity';
         this.$dialog.innerHTML = `
             <div class="dd-head">
                 <h2 class="card__title">${esc(fmtDay(this.day, {weekday: 'long', day: 'numeric', month: 'long'}))}</h2>
@@ -309,13 +312,13 @@ class DayDialog extends HTMLElement {
                     <button type="button" class="btn btn--danger" data-remove-goal="${esc(g.id)}">Remove</button>`}
                 </li>`).join('')}</ul>` : ''}
             ${ro ? '' : goalFormHtml(this.goalForm, this.day)}
-            ${rides.length ? `<h3 class="dd-sub">Rides</h3><ul class="dd-list">${rides.map(r => { const e = planOf(r); return `
+            ${rides.length ? `<h3 class="dd-sub">Activities</h3><ul class="dd-list">${rides.map(r => { const e = planOf(r); return `
                 <li class="list-row dd-ride${r.hidden ? ' is-hidden' : ''}${e ? ' dd-done' : ''}"><div class="list-row__main"><div class="list-row__title">${esc(r.name)}</div>
                     <div class="list-row__meta">${e ? `<span class="badge">done</span> ` : ''}${sportLabelFor(r) ? `${esc(sportLabelFor(r))} · ` : ''}${fmtDuration(r.duration)} · ${fmtTss(r.tss)} TSS${planned(e)}${loadTag(r.loadSource) ? ` <span class="badge cal-load" title="${esc(loadTitle(r.loadSource))}">${loadTag(r.loadSource)}</span>` : ''}${Number.isFinite(r.np) ? ` · NP ${Math.round(r.np)} W` : ''}${r.hidden ? ' · hidden' : ''}${e?.origin === 'intervals' ? ' <span class="badge badge-icu">intervals.icu</span>' : ''}</div>${zoneBar(r)}${e ? graph(e) : ''}</div>
                     ${r.hidden ? '' : `<button type="button" class="btn btn--primary" data-analyse="${esc(r.id)}">Analyse</button>`}
                     ${ridesRo ? '' : r.hidden ?
                       `<button type="button" class="btn" data-show="${esc(r.id)}">Show</button>` :
-                      `<button type="button" class="btn" data-hide="${esc(r.id)}">Hide this ride</button>`}
+                      `<button type="button" class="btn" data-hide="${esc(r.id)}">Hide ${itemKind(r)}</button>`}
                     ${ridesRo ? '' : `<button type="button" class="btn btn--danger" data-delete-ride="${esc(r.id)}">Delete</button>`}
                     ${!ridesRo && (r.loadSource === 'rpe' || r.loadSource === 'estimate') ? rating(r) : ''}</li>`; }).join('')}</ul>` : ''}
             ${entries.length ? `<h3 class="dd-sub">Planned</h3><ul class="dd-list">${entries.map(e => `
@@ -342,7 +345,7 @@ class DayDialog extends HTMLElement {
         return `<h3 class="dd-sub">Comments</h3>
             ${list.length ? `<ul class="dd-list dd-comments">${list.map(c => `
                 <li class="list-row dd-comment${c.mine ? ' is-mine' : ''}"><div class="list-row__main">
-                    <div class="list-row__meta"><b>${esc(c.author?.name ?? '')}</b>${c.role === 'ai' ? ' <span class="badge">AI</span>' : ''} · ${esc(when(c.createdAt))}${c.rideId ? ' · on a ride' : ''}</div>
+                    <div class="list-row__meta"><b>${esc(c.author?.name ?? '')}</b>${c.role === 'ai' ? ' <span class="badge">AI</span>' : ''} · ${esc(when(c.createdAt))}${c.rideId ? ' · on an activity' : ''}</div>
                     <div class="dd-comment__text">${esc(c.text)}</div></div>
                     ${c.mine ? `<button type="button" class="btn btn--quiet" data-del-comment="${esc(c.id)}" aria-label="Delete comment">Delete</button>` : ''}
                 </li>`).join('')}</ul>` : ''}

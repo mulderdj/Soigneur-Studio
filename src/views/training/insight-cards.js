@@ -34,7 +34,7 @@ function strength(r) {
 }
 
 class ReadinessPerfCard extends ToggleCard {
-    get title() { return 'Readiness and rides'; }
+    get title() { return 'Readiness & performance'; }
     get defaultOption() { return 'hrv'; }
     get options() { return [['hrv', 'HRV'], ['sleep', 'Sleep']]; }
     emptyText() { return 'Needs morning health data (Garmin) and steady rides with power and heart rate.'; }
@@ -111,7 +111,7 @@ class ComplianceCard extends ToggleCard {
 
 class WeightCard extends ToggleCard {
     get title() { return 'Weight & W/kg'; }
-    emptyText() { return 'Weigh-ins from Garmin, or your weight in Settings saved with each ride, show up here.'; }
+    emptyText() { return 'Weigh-ins from Garmin, or your weight in Profile & Settings saved with each activity, show up here.'; }
     foot() {
         const rows = (this.result?.rows ?? []).filter(r => r.wkg !== null);
         const last = rows.at(-1);

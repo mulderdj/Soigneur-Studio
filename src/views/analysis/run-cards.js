@@ -54,7 +54,7 @@ class RunCards extends HTMLElement {
         if(num(r.decoupling)) items.push(['Decoupling', `${r.decoupling.toFixed(1)}<small> %</small>`,
             r.decoupling < 5 ? 'steady: heart rate held with pace' : 'heart rate drifted up against pace']);
         if(num(r.avgPower)) items.push(['Power', `${r.avgPower}<small> W</small>`, 'running power']);
-        const note = num(r.rtss) ? '' : 'Set your running threshold pace in Settings to see this run\'s load (rTSS).';
+        const note = num(r.rtss) ? '' : 'Set your running threshold pace in Profile & Thresholds (or Settings) to see this run\'s load (rTSS).';
         return this.card('run-pace', 'Pace', this.facts(items), note);
     }
 

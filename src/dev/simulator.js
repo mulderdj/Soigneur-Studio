@@ -101,14 +101,16 @@ function start({xf, hz = 4} = {}) {
     }, 1000 * dt);
 
     const badge = document.createElement('div');
+    badge.className = 'sim-badge';
     badge.textContent = 'Simulated rider';
     badge.title = 'Power, cadence, speed and heart rate are simulated (?simulate in the address).';
-    badge.style.cssText = 'position:fixed;left:8px;bottom:calc(var(--app-bar-h, 64px) + env(safe-area-inset-bottom, 0px) + 8px);z-index:9999;padding:4px 10px;' +
-        'border-radius:999px;background:#b45309;color:#fff;font:600 12px/1.4 sans-serif;pointer-events:none;';
-    document.body.append(badge);
+    document.body.classList.add('has-simulator');
+    const nav = document.querySelector('app-bar');
+    if(nav) nav.append(badge);
+    else document.body.append(badge);
 
     console.log(':simulator :started');
-    return () => { clearInterval(timer); badge.remove(); };
+    return () => { clearInterval(timer); badge.remove(); document.body.classList.remove('has-simulator'); };
 }
 
 export {

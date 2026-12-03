@@ -263,6 +263,12 @@
     font-weight: var(--weight-medium);
 }
 
+.field__label {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-1);
+}
+
 .field input,
 .field select,
 .field textarea,
@@ -297,6 +303,50 @@
 
 .toggle.on,
 .toggle[aria-checked="true"] { color: var(--good); }
+
+/* accessible switch control (role="switch" with visible On/Off label + sliding thumb) */
+.toggle-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-width: 88px;
+    min-height: var(--tap);
+    padding: 0 10px 0 var(--space-3);
+    border: var(--line-w) solid var(--border-control, var(--line));
+    border-radius: var(--radius-pill);
+    background-color: var(--surface-2);
+    color: var(--muted);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-bold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color var(--ease), border-color var(--ease), color var(--ease);
+}
+
+.toggle-switch::after {
+    content: "";
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border-radius: var(--radius-pill);
+    background-color: var(--muted);
+    transition: transform var(--ease), background-color var(--ease);
+}
+
+.toggle-switch.is-on,
+.toggle-switch[aria-checked="true"] {
+    border-color: var(--accent);
+    background-color: color-mix(in srgb, var(--accent) 18%, var(--surface-2));
+    color: var(--ink);
+}
+
+.toggle-switch.is-on::after,
+.toggle-switch[aria-checked="true"]::after {
+    background-color: var(--accent);
+}
 
 /* ---------- dialog ---------- */
 

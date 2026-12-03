@@ -72,6 +72,16 @@ describe('opening a ride', () => {
         expect(el.textContent).not.toMatch(/NaN|undefined/);
     });
 
+    test('uses sport-aware run wording when opening a running activity', async () => {
+        SUMMARIES['run-1'] = {id: 'run-1', name: 'Tempo 8 km', day: '2026-11-21', start: Date.UTC(2026, 10, 21, 7), duration: 2400, sport: 'running', distance: 8000};
+        const el = page(source({rides: {'run-1': {samples: steady({withPower: false}), pauses: [], laps: []}}, hold: true}));
+        const opening = el.open('run-1');
+        await flush();
+        expect(el.textContent).toMatch(/Reading the run/);
+        release(); await opening;
+        delete SUMMARIES['run-1'];
+    });
+
     test('a ride without power: heart rate, speed and elevation, no power series', async () => {
         const el = page(source({rides: {'garmin-7': {samples: steady({withPower: false}), pauses: [], laps: []}}}));
         await el.open('garmin-7'); await flush(); await flush();

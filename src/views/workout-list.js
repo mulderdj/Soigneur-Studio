@@ -46,7 +46,18 @@ function workoutTemplate(workout) {
     const category = escapeHtml(workout.meta.category);
     const description = escapeHtml(workout.meta.description);
     const selected = Boolean(workout.selected);
-    return `<workout-item class='workout cf' id="${id}" metric="ftp">
+    const isFree = models.workout.isFreeRide(workout);
+    const hasGraph = !isFree && (exists(workout.intervals) || exists(workout.points));
+    const optionsBtn = isFree
+        ? ''
+        : `<button type="button" class="workout--options" aria-label="Options for ${name}" aria-expanded="false">${options}</button>`;
+    const fullInfo = hasGraph || description
+        ? `<div class="workout--full-info">
+               ${hasGraph ? `<div class="workout-list--graph-cont">${workout.graph ?? ''}</div>` : ''}
+               ${description ? `<div class="workout--description">${description}</div>` : ''}
+           </div>`
+        : '';
+    return `<workout-item class='workout cf${isFree ? ' workout--free' : ''}' id="${id}" metric="ftp">
                 <div class="workout--info">
                     <div class="workout--short-info">
                         <div class="workout--summary" role="button" tabindex="0" aria-expanded="false">
@@ -55,17 +66,14 @@ function workoutTemplate(workout) {
                             <div class="workout--duration">${duration}</div>
                             <button type="button" class="workout--select" id="btn${id}" aria-label="Select ${name}" aria-pressed="${selected}">${selected ? radioOn : radioOff}
                             </button>
-                            <button type="button" class="workout--options" aria-label="Options for ${name}" aria-expanded="false">${options}</button>
+                            ${optionsBtn}
                         </div>
                     </div>
-                    <div class="workout--full-info">
-                        <div class="workout-list--graph-cont">${workout.graph ?? ''}</div>
-                        <div class="workout--description">${description}</div>
-                    </div>
+                    ${fullInfo}
                 </div>
-                <div class="workout--actions">
+                ${isFree ? '' : `<div class="workout--actions">
                     <button type="button" class="workout--remove" aria-label="Delete ${name}">Delete</button>
-                </div>
+                </div>`}
             </workout-item>`;
 }
 
@@ -77,19 +85,47 @@ class WorkoutList extends HTMLElement {
         this.items = [];
         this.postInit();
         this.workout = {};
+        this.query = '';
+        this.category = 'all';
+        this.durationBand = 'all';
     }
     postInit() { return; }
     connectedCallback() {
-        const self = this;
         this.abortController = new AbortController();
-        this.signal = { signal: self.abortController.signal };
+        this.signal = { signal: this.abortController.signal };
+        this.ensureShell();
 
         xf.sub(`db:workouts`, this.onWorkouts.bind(this), this.signal);
-        xf.sub('db:workout',  this.onWorkout.bind(this), this.signal); // ?
+        xf.sub('db:workout',  this.onWorkout.bind(this), this.signal);
         xf.sub(`db:ftp`,      this.onFTP.bind(this), this.signal);
     }
     disconnectedCallback() {
         this.abortController.abort();
+    }
+    ensureShell() {
+        if(this.$items) return;
+        this.innerHTML = `
+            <div class="workouts__filters">
+                <input type="search" class="input workouts__search" placeholder="Search workouts…" aria-label="Search workouts">
+                <select class="input workouts__cat" aria-label="Filter by category">
+                    <option value="all">All categories</option>
+                </select>
+                <select class="input workouts__dur" aria-label="Filter by duration">
+                    <option value="all">Any duration</option>
+                    <option value="short">Up to 45 min</option>
+                    <option value="medium">45–75 min</option>
+                    <option value="long">Over 75 min</option>
+                </select>
+            </div>
+            <div class="workouts__items"></div>`;
+        this.$search = /** @type {HTMLInputElement} */ (this.querySelector('.workouts__search'));
+        this.$cat = /** @type {HTMLSelectElement} */ (this.querySelector('.workouts__cat'));
+        this.$dur = /** @type {HTMLSelectElement} */ (this.querySelector('.workouts__dur'));
+        this.$items = /** @type {HTMLElement} */ (this.querySelector('.workouts__items'));
+
+        this.$search.addEventListener('input', () => { this.query = this.$search.value.trim().toLowerCase(); this.renderItems(); }, this.signal);
+        this.$cat.addEventListener('change', () => { this.category = this.$cat.value; this.renderItems(); }, this.signal);
+        this.$dur.addEventListener('change', () => { this.durationBand = this.$dur.value; this.renderItems(); }, this.signal);
     }
     getWidth() {
         return window.innerWidth;
@@ -110,22 +146,49 @@ class WorkoutList extends HTMLElement {
         this.render();
     }
     getViewPort() {
-        const self = this;
-
         const $el = document.querySelector('#workouts-page');
-        const fontSize = parseInt(window.getComputedStyle($el).getPropertyValue('font-size'));
+        const fontSize = $el ? (parseInt(window.getComputedStyle($el).getPropertyValue('font-size')) || 16) : 16;
         const em = 8;
 
-        const width = self.getWidth();
+        const width = this.getWidth();
         const height = fontSize * em;
         const aspectRatio = width / height;
-
 
         return {
             height,
             width,
             aspectRatio,
         };
+    }
+    syncCategories() {
+        if(!this.$cat) return;
+        const cats = [...new Set((this.state ?? [])
+            .filter(w => !models.workout.isFreeRide(w))
+            .map(w => String(w?.meta?.category ?? '').trim())
+            .filter(Boolean))];
+        const prev = this.category;
+        this.$cat.innerHTML = `<option value="all">All categories</option>${cats.map(c =>
+            `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}`;
+        this.category = cats.includes(prev) ? prev : 'all';
+        this.$cat.value = this.category;
+    }
+    filteredState() {
+        return (this.state ?? []).filter(w => {
+            if(models.workout.isFreeRide(w) && !this.query && this.category === 'all' && this.durationBand === 'all') return true;
+            if(this.query) {
+                const hay = `${w?.meta?.name ?? ''} ${w?.meta?.category ?? ''} ${w?.meta?.description ?? ''}`.toLowerCase();
+                if(!hay.includes(this.query)) return false;
+            }
+            if(this.category !== 'all' && String(w?.meta?.category ?? '').trim() !== this.category) return false;
+            if(this.durationBand !== 'all') {
+                const mins = (Number(w?.meta?.duration) || 0) / 60;
+                if(!mins) return false;
+                if(this.durationBand === 'short' && mins > 45) return false;
+                if(this.durationBand === 'medium' && (mins <= 45 || mins > 75)) return false;
+                if(this.durationBand === 'long' && mins <= 75) return false;
+            }
+            return true;
+        });
     }
     stateToHtml(state, ftp, selectedWorkout) {
         const viewPort = this.getViewPort();
@@ -134,7 +197,7 @@ class WorkoutList extends HTMLElement {
             const selected = equals(workout.id, selectedWorkout?.id);
             workoutStore.set(workout.id, {workout, ftp});
             let graph = '';
-            if(selected) {
+            if(selected && !models.workout.isFreeRide(workout)) {
                 graph = exists(workout.intervals)
                     ? intervalsToGraph(workout, ftp, viewPort)
                     : courseToGraph(workout, viewPort);
@@ -143,8 +206,17 @@ class WorkoutList extends HTMLElement {
             return acc + workoutTemplate(workout);
         }, '');
     }
+    renderItems() {
+        this.ensureShell();
+        const list = this.filteredState();
+        this.$items.innerHTML = list.length
+            ? this.stateToHtml(list, this.ftp, this.workout)
+            : `<p class="card__note workouts__empty">No workouts match your filter.</p>`;
+    }
     render() {
-        this.innerHTML = this.stateToHtml(this.state, this.ftp, this.workout);
+        this.ensureShell();
+        this.syncCategories();
+        this.renderItems();
     }
 }
 
@@ -180,11 +252,10 @@ class WorkoutListItem extends HTMLElement {
         this.viewPort = this.getViewPort();
 
         xf.sub('db:workout', this.onWorkout.bind(this), this.signal);
-        bindActivate(this.summary, this.toggleExpand.bind(this), this.signal);
-        bindActivate(this.optionsBtn, this.toggleOptions.bind(this), this.signal);
-        bindActivate(this.selectBtn, this.onRadio.bind(this), this.signal);
-
-        bindActivate(this.removeBtn, this.onRemove.bind(this), this.signal);
+        if(this.description) bindActivate(this.summary, this.toggleExpand.bind(this), this.signal);
+        if(this.optionsBtn) bindActivate(this.optionsBtn, this.toggleOptions.bind(this), this.signal);
+        if(this.selectBtn) bindActivate(this.selectBtn, this.onRadio.bind(this), this.signal);
+        if(this.removeBtn) bindActivate(this.removeBtn, this.onRemove.bind(this), this.signal);
 
         this.addEventListener('mouseover', this.onHover.bind(this), this.signal);
         this.addEventListener('mouseout', this.onMouseOut.bind(this), this.signal);
@@ -218,6 +289,7 @@ class WorkoutListItem extends HTMLElement {
         this._graphRendered = true;
     }
     toggleExpand(e) {
+        if(!this.description) return;
         if(e?.target instanceof Element && e.target.closest('.workout--options, .workout--select')) {
             return;
         }
@@ -228,6 +300,7 @@ class WorkoutListItem extends HTMLElement {
         }
     }
     expand() {
+        if(!this.description) return;
         this.description.style.display = 'block';
         this.isExpanded = true;
         this.summary?.setAttribute('aria-expanded', 'true');
@@ -238,7 +311,7 @@ class WorkoutListItem extends HTMLElement {
         }
     }
     collapse() {
-        this.description.style.display = 'none';
+        if(this.description) this.description.style.display = 'none';
         this.isExpanded = false;
         this.summary?.setAttribute('aria-expanded', 'false');
         if(sharedResizeObserver && this.dom?.cont) {
@@ -349,12 +422,15 @@ class WorkoutListItem extends HTMLElement {
         if(this.dom?.info) this.dom.info.style.display = 'none';
     }
     getViewPort() {
+        if(!this.dom?.cont) {
+            return {width: 0, height: 0, left: 0, aspectRatio: 1};
+        }
         const rect = this.dom.cont.getBoundingClientRect();
         return {
             width: rect.width,
             height: rect.height,
             left: rect.left,
-            aspectRatio: rect.width / rect.height,
+            aspectRatio: rect.height ? rect.width / rect.height : 1,
         };
     }
     onWindowResize(e) {

@@ -79,9 +79,9 @@ class RideNotes extends HTMLElement {
         this.innerHTML = `<div class="card__head"><h2 class="card__title">Notes &amp; analysis</h2></div>
             ${loading ? '<p class="card__note">Reading the notes…</p>' : list.length
                 ? `<ul class="rn-list">${list.map(noteHtml).join('')}</ul>`
-                : '<p class="card__note">No notes yet. Write how it felt, or ask your AI to analyse this ride: it saves its analysis here.</p>'}
+                : '<p class="card__note">No notes yet. Write how it felt, or ask your AI to analyse this activity: it saves its analysis here.</p>'}
             <form class="rn-form">
-                <textarea class="input" name="text" rows="3" maxlength="${MAX}" placeholder="How did it go? What stood out?" aria-label="Write a note on this ride" required></textarea>
+                <textarea class="input" name="text" rows="3" maxlength="${MAX}" placeholder="How did it go? What stood out?" aria-label="Write a note on this activity" required></textarea>
                 <button type="submit" class="btn">Save note</button>
             </form>
             <p class="card__note rn-error"${this.error ? '' : ' hidden'}>${esc(this.error ?? '')}</p>`;

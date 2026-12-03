@@ -235,11 +235,12 @@ class UPlotCard extends HTMLElement {
         }))];
         // a window of days only for a time axis (reps, watts: their own range)
         const span = model.time === false ? null : rangeWindow(model.x, this.range ?? 'all', model.today ?? model.x[model.x.length - 1]);
-        const window = span && model.series.some(s => s.kind === 'bars') ? padForBars(span, model.x) : span;
+        const hasBars = model.series.some(s => s.kind === 'bars');
+        const window = span && hasBars ? padForBars(span, model.x) : span;
         const marks = model.marks ?? {};
         const opts = {
             ...this.size(),
-            padding: [6, 4, 0, 0],
+            padding: [6, 8, 0, 0],
             legend: {show: false},
             series,
             bands: (model.bands ?? []).map(([a, b, fill]) => ({series: [a, b], fill})),
@@ -248,7 +249,7 @@ class UPlotCard extends HTMLElement {
             tzDate: ts => uPlot.tzDate(new Date(ts * 1e3), 'Etc/UTC'),
             scales: {
                 x: {time, distr: model.log ? 3 : 1, ...(model.xRange ? {range: model.xRange} : {})},
-                y: model.yRange ? {range: model.yRange} : {},
+                y: model.yRange ? {range: model.yRange} : hasBars ? {range: (u, min, max) => [Math.min(0, min ?? 0), (max ?? 0) > 0 ? max * 1.08 : 1]} : {},
                 ...(y2 ? {y2: model.y2Range ? {range: model.y2Range} : {}} : {}),
             },
             axes: [

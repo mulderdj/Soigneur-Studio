@@ -16,8 +16,10 @@ import { xf } from '../functions.js';
 import { riders } from '../riders.js';
 import { api } from '../account/api.js';
 
-const TRAINING_PAGES = new Set(['training', 'plan', 'progress']);
+const SLOT_PAGES = new Set(['training', 'plan', 'progress', 'workouts', 'settings', 'analysis']);
 let page = null;
+/** @type {HTMLElement | null} */
+let cachedMenu = null;
 // the page on screen (the last one announced, else the one shown)
 const pageNow = () => page ?? document.querySelector('.page.active')?.getAttribute('page') ?? null;
 
@@ -26,22 +28,26 @@ function isCoach() {
     return !!a?.token && a.role === 'coach';
 }
 
-// the rider pill: in the Ride page's header for riders, in the header of the
-// Training page on screen for a coach
-function placeRiderMenu() {
-    const menu = document.getElementById('rider-menu');
+// The athlete/account pill (<rider-menu>): in .ride__header on the Ride page,
+// and in the active page's [data-rider-slot] everywhere else for both riders and coaches.
+function placeRiderMenu(explicitPage = null) {
+    const menu = document.getElementById('rider-menu') ?? cachedMenu;
     if(!menu) return;
+    cachedMenu = menu;
+    if(typeof explicitPage === 'string' && explicitPage) page = explicitPage;
+    const active = explicitPage ?? pageNow();
     let slot = null;
-    if(isCoach()) {
-        const shown = TRAINING_PAGES.has(pageNow()) ? pageNow() : 'training';
-        slot = document.querySelector(`.page[page="${shown}"] [data-rider-slot]`);
-        // the Training pages are loaded when first shown: place it once they are
+    if(!isCoach() && (!active || active === 'home')) {
+        slot = document.querySelector('#home-page .ride__header');
+    } else {
+        const target = SLOT_PAGES.has(active ?? '') ? active : 'training';
+        slot = document.querySelector(`.page[page="${target}"] [data-rider-slot]`)
+            ?? document.querySelector(`#${target}-page [data-rider-slot]`);
         if(!slot && !customElements.get('training-page')) {
-            customElements.whenDefined('training-page').then(() => requestAnimationFrame(placeRiderMenu));
+            customElements.whenDefined('training-page').then(() => requestAnimationFrame(() => placeRiderMenu()));
             return;
         }
-    } else {
-        slot = document.querySelector('#home-page .ride__header');
+        if(!slot) slot = document.querySelector('#home-page .ride__header');
     }
     if(!slot || menu.parentElement === slot) return;
     if(slot.matches('.ride__header')) slot.prepend(menu);
@@ -71,13 +77,15 @@ async function refreshRole() {
 
 function startRole() {
     xf.sub('db:page', p => {
-        page = p;
-        if(isCoach() && p === 'home') { setTimeout(() => xf.dispatch('ui:page-set', 'training'), 0); return; }
+        const next = typeof p === 'string' ? p : p?.page;
+        if(next) page = next;
+        if(isCoach() && page === 'home') { setTimeout(() => xf.dispatch('ui:page-set', 'training'), 0); return; }
         placeRiderMenu();
     });
     window.addEventListener('account:signed-out', () => applyRole());
+    window.addEventListener('riders:changed', () => applyRole());
     applyRole();
     refreshRole();
 }
 
-export { isCoach, startRole, applyRole };
+export { isCoach, startRole, applyRole, placeRiderMenu };

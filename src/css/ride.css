@@ -567,9 +567,14 @@ body.white-theme .hero-meta--zone {
     font-family: var(--font-num);
     font-size: var(--text-m);
     font-weight: var(--weight-medium);
+    font-variant-numeric: tabular-nums;
 }
 
-/* z-stack tiles cycle what they show when tapped */
+/* z-stack tiles cycle what they show when tapped or activated with Enter/Space */
+.rs-slot > .tile:focus-visible {
+    outline-offset: -2px;
+}
+
 .ride z-stack {
     display: contents;
 }
@@ -585,6 +590,31 @@ body.white-theme .hero-meta--zone {
     gap: var(--space-1);
     min-height: 0;
     flex: 1;
+}
+
+.ride .z-stack__dots {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    pointer-events: none;
+}
+
+.ride .z-stack__dot {
+    width: 4px;
+    height: 4px;
+    border-radius: var(--radius-pill);
+    background-color: var(--muted);
+    opacity: 0.45;
+    transition: width var(--ease), background-color var(--ease), opacity var(--ease);
+}
+
+.ride .z-stack__dot.is-active {
+    width: 10px;
+    background-color: var(--accent);
+    opacity: 0.9;
 }
 
 .ride .tile:has(z-stack) {

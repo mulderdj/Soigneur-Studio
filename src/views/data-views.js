@@ -791,11 +791,28 @@ class ZStack extends HTMLElement {
         this.key = this.dataset.key;
         this.persistance = exists(this.key) ? true : false;
         this.hasSwitchSub = exists(this.dataset.sub);
+        const host = /** @type {HTMLElement} */ (this.closest('.tile') ?? this);
+
+        if(this.$items.length > 1 && !this.hasSwitchSub) {
+            if(!host.hasAttribute('role')) host.setAttribute('role', 'button');
+            if(!host.hasAttribute('tabindex')) host.setAttribute('tabindex', '0');
+            if(!host.hasAttribute('aria-label')) host.setAttribute('aria-label', 'Switch tile metric');
+            let dots = this.querySelector('.z-stack__dots');
+            if(!dots) {
+                dots = document.createElement('span');
+                dots.className = 'z-stack__dots';
+                dots.setAttribute('aria-hidden', 'true');
+                dots.innerHTML = Array.from({length: this.$items.length}, (_, i) =>
+                    `<i class="z-stack__dot${i === this.activeIndex ? ' is-active' : ''}"></i>`).join('');
+                this.append(dots);
+            }
+            this.$dots = dots.querySelectorAll('.z-stack__dot');
+        }
 
         if(this.hasSwitchSub) {
-            xf.sub(this.$sub, this.onSwitch.bind(this), this.signal);
+            xf.sub(this.dataset.sub, this.onSwitch.bind(this), this.signal);
         } else {
-            bindActivate(this, this.onSwitch.bind(this), this.signal);
+            bindActivate(host, this.onSwitch.bind(this), this.signal);
         }
 
         if(this.persistance) {
@@ -807,7 +824,6 @@ class ZStack extends HTMLElement {
     }
     onSources(value) {
         const index = parseInt(value[this.key] ?? this.activeIndex);
-        // console.log(`:onSources ${index} === ${this.activeIndex}`);
         if(index === this.activeIndex) return;
         this.activeIndex = index;
         this.render();
@@ -836,6 +852,9 @@ class ZStack extends HTMLElement {
                 $item.classList.remove('active');
             }
         });
+        if(this.$dots) {
+            this.$dots.forEach((dot, i) => dot.classList.toggle('is-active', equals(i, this.activeIndex)));
+        }
     }
 }
 
@@ -1558,7 +1577,7 @@ class AutoPause extends DataView {
     postInit() {
         this.effect  = 'sources';
         this.key     = 'autoPause';
-        this.state   = { autoPause: false };
+        this.state   = false;
         this.values  = {on: {autoPause: true}, off: {autoPause: false}};
     }
     getDefaults() {
@@ -1568,11 +1587,15 @@ class AutoPause extends DataView {
         };
     }
     subs() {
+        this.classList.add('toggle-switch');
+        this.setAttribute('role', 'switch');
+        if(!this.hasAttribute('tabindex')) this.setAttribute('tabindex', '0');
+        this.render();
         xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
         bindActivate(this, this.onEffect.bind(this), this.signal);
     }
     onUpdate(value) {
-        this.state = value[this.key];
+        this.state = Boolean(value?.[this.key]);
         this.render();
     }
     onEffect() {
@@ -1583,7 +1606,10 @@ class AutoPause extends DataView {
         }
     }
     render() {
-        this.textContent = this.state ? 'On' : 'Off';
+        const on = Boolean(this.state && typeof this.state === 'object' ? this.state[this.key] : this.state);
+        this.setAttribute('aria-checked', String(on));
+        this.classList.toggle('is-on', on);
+        this.textContent = on ? 'On' : 'Off';
     }
 }
 
@@ -1593,7 +1619,7 @@ class AutoStart extends AutoPause {
     postInit() {
         this.effect  = 'sources';
         this.key     = 'autoStart';
-        this.state   = { autoStart: true };
+        this.state   = true;
         this.values  = {on: {autoStart: true}, off: {autoStart: false}};
     }
 }
@@ -1980,6 +2006,10 @@ class PowerMatchToggle extends DataView {
         };
     }
     subs() {
+        this.classList.add('toggle-switch');
+        this.setAttribute('role', 'switch');
+        if(!this.hasAttribute('tabindex')) this.setAttribute('tabindex', '0');
+        this.render();
         xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
         bindActivate(this, this.onEffect.bind(this), this.signal);
     }
@@ -1991,7 +2021,10 @@ class PowerMatchToggle extends DataView {
         xf.dispatch(`${this.effect}`, { powerMatch: !this.state });
     }
     render() {
-        this.textContent = this.state ? 'On' : 'Off';
+        const on = Boolean(this.state);
+        this.setAttribute('aria-checked', String(on));
+        this.classList.toggle('is-on', on);
+        this.textContent = on ? 'On' : 'Off';
     }
 }
 
@@ -2144,15 +2177,32 @@ class VoiceCoachSettings extends HTMLElement {
 
 customElements.define('voice-coach-settings', VoiceCoachSettings);
 
+const COMPAT_DISMISSED = 'soigneur:compat-dismissed';
+const BLE_RELEVANT_PAGES = new Set(['home', 'settings']);
 
 class CompatibilityCheck extends HTMLElement {
     constructor() {
         super();
+        this.activePage = null;
     }
     connectedCallback() {
         const self = this;
         this.abortController = new AbortController();
         this.signal = { signal: self.abortController.signal };
+
+        this.addEventListener('click', e => {
+            if(e.target instanceof Element && e.target.closest('[data-compat-dismiss]')) {
+                try { sessionStorage.setItem(COMPAT_DISMISSED, '1'); } catch(_) {}
+                this.hide();
+            }
+        }, this.signal);
+
+        xf.sub('db:page', p => {
+            this.activePage = typeof p === 'string' ? p : p?.page ?? null;
+            this.syncVisibility();
+        }, this.signal);
+        window.addEventListener('riders:changed', () => this.syncVisibility(), this.signal);
+        window.addEventListener('account:signed-out', () => this.syncVisibility(), this.signal);
 
         // after the platform's patch: the Android app's Bluetooth arrives with it
         startPlatform().then(() => {
@@ -2173,17 +2223,43 @@ class CompatibilityCheck extends HTMLElement {
     compatible() {
         return this.problem() === null;
     }
+    isDismissed() {
+        try { return sessionStorage.getItem(COMPAT_DISMISSED) === '1'; } catch(_) { return false; }
+    }
+    shouldShowOnPage() {
+        if(document.body?.classList.contains('role-coach')) return false;
+        if(this.isDismissed()) return false;
+        const pages = document.querySelectorAll('.page[page]');
+        if(pages.length === 0) return true; // standalone mount (e.g. unit tests)
+        const current = this.activePage ?? document.querySelector('.page.active')?.getAttribute('page') ?? 'home';
+        return BLE_RELEVANT_PAGES.has(current);
+    }
+    syncVisibility() {
+        if(this.compatible()) { this.hide(); return; }
+        if(this.shouldShowOnPage()) {
+            if(!this.querySelector('#compatibility--cont')) this.show();
+            else this.hidden = false;
+        } else {
+            this.hide();
+        }
+    }
     show() {
         const problem = this.problem();
         if(!problem) return;
+        if(!this.shouldShowOnPage()) {
+            this.hide();
+            return;
+        }
+        this.hidden = false;
         this.innerHTML =
         `<div id="compatibility--cont" data-kind="${problem.kind}" role="status">
              <p>${esc(problem.text)}</p>
+             <button type="button" class="compat-dismiss btn btn--icon" data-compat-dismiss aria-label="Dismiss Bluetooth notice" title="Dismiss">×</button>
          </div>`;
     }
     hide() {
-        const self = this;
         this.innerHTML = '';
+        this.hidden = true;
     }
 }
 

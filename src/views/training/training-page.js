@@ -78,7 +78,7 @@ class TrainingPage extends HTMLElement {
         this.view = VIEWS[this.getAttribute('view') ?? 'feed'] ? (this.getAttribute('view') ?? 'feed') : 'feed';
         this.pageName = VIEWS[this.view].page;
         // the workout library as it is now: its change events may have fired before this page existed
-        this.state = {ftp: 250, weight: 75, workouts: db.workouts ?? []};
+        this.state = {ftp: db.ftp > 0 ? db.ftp : 250, weight: db.weight > 0 ? db.weight : 75, workouts: db.workouts ?? []};
         const head = `
             <header class="page-head">
                 <span class="page-head__rider" data-rider-slot></span>
@@ -101,12 +101,14 @@ class TrainingPage extends HTMLElement {
             <coach-bar></coach-bar>`;
         const status = `<p class="tp-status card__note" hidden></p>`;
         if(this.view === 'feed') {
+            const coachEmpty = isCoach();
             this.innerHTML = `${head}
                 ${status}
                 <div class="tp-empty empty" hidden>
-                    <h2 class="empty__title">No rides yet</h2>
-                    <p>Ride with Soigneur and your rides, plan, form and progress show up here.
-                       Signed in? Rides saved to your account appear too.</p>
+                    <h2 class="empty__title">${coachEmpty ? 'No athlete activities yet' : 'No activities yet'}</h2>
+                    <p>${coachEmpty
+                        ? 'Accept athlete sharing invites in your account menu to review their activities, plans and progress here.'
+                        : 'Record a ride in Soigneur, import .fit files, or connect Garmin or intervals.icu in your account menu to see your activities, plan and progress here.'}</p>
                 </div>
                 <div class="training training--feed">
                     <readiness-card class="card tp-readiness"></readiness-card>
@@ -225,7 +227,7 @@ class TrainingPage extends HTMLElement {
                 onProgress: ({done, total}) => {
                     if(total === 0) return;
                     this.$status.hidden = done >= total;
-                    this.$status.textContent = `Reading ${done} of ${total} rides…`;
+                    this.$status.textContent = `Reading ${done} of ${total} activities…`;
                 },
             });
             // runs: their files read once for the running progress cards
@@ -239,7 +241,7 @@ class TrainingPage extends HTMLElement {
             backfill.done = true;
             if(result.skipped.length) {
                 this.$status.hidden = false;
-                this.$status.textContent = `${result.skipped.length} ride${result.skipped.length === 1 ? '' : 's'} could not be read and ${result.skipped.length === 1 ? 'is' : 'are'} left out.`;
+                this.$status.textContent = `${result.skipped.length} ${result.skipped.length === 1 ? 'activity' : 'activities'} could not be read and ${result.skipped.length === 1 ? 'is' : 'are'} left out.`;
             }
         } catch(e) {
             console.warn(':training :backfill', e);

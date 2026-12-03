@@ -16,6 +16,7 @@ import { openRide, rideFromHash } from './open-ride.js';
 import { confirmAction } from '../confirm.js';
 import { history as rideHistory } from '../../training/history.js';
 import { coachView } from '../../coach/viewing.js';
+import { placeRiderMenu } from '../../coach/role.js';
 import './ride-chart.js';
 import '../charts/route-map.js';
 import './ride-insights.js';
@@ -28,17 +29,26 @@ import './ride-notes.js';
 const SOURCES = {garmin: 'Garmin', intervals: 'intervals.icu', fit: 'Imported .fit'};
 const sourceOf = s => SOURCES[s?.source] ?? (String(s?.id ?? '').startsWith('garmin-') ? 'Garmin' : String(s?.id ?? '').startsWith('icu-') ? 'intervals.icu' : 'Soigneur');
 
+function activityNoun(s) {
+    if(isRunSport(s?.sport)) return 'run';
+    if(s?.sport === 'cycling' || (!s?.sport && Number.isFinite(s?.np))) return 'ride';
+    return 'activity';
+}
+
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
 function problemText(reason, summary) {
     const from = sourceOf(summary);
+    const kind = activityNoun(summary);
     return ({
-        'not-connected': `This ride comes from ${from}, which is no longer connected to your account. Connect it again in the rider menu to analyse the ride.`,
-        'strava': 'intervals.icu doesn\'t hand out rides that came from Strava, so this one can\'t be analysed here.',
-        'refused': `${from} refused to send this ride. Try again later.`,
-        'unreadable': 'The ride\'s file couldn\'t be read.',
-        'not-found': `${from} no longer has this ride.`,
-        'no-account': 'Sign in to your account to analyse rides from Garmin or intervals.icu.',
+        'not-connected': `This ${kind} comes from ${from}, which is no longer connected to your account. Connect it again in your account menu to analyse the ${kind}.`,
+        'strava': `intervals.icu doesn't hand out activities that came from Strava, so this ${kind} can't be analysed here.`,
+        'refused': `${from} refused to send this ${kind}. Try again later.`,
+        'unreadable': `The ${kind}'s file couldn't be read.`,
+        'not-found': `${from} no longer has this ${kind}.`,
+        'no-account': `Sign in to your account to analyse activities from Garmin or intervals.icu.`,
         'offline': 'The account server can\'t be reached right now.',
-    })[reason] ?? 'The ride couldn\'t be loaded.';
+    })[reason] ?? `The ${kind} couldn't be loaded.`;
 }
 
 let lastFrom = 'training';
@@ -61,15 +71,16 @@ class RidePage extends HTMLElement {
         this.addEventListener('click', async e => {
             if(e.target.closest('[data-rp-back]')) { this.back(); return; }
             if(e.target.closest('[data-rp-delete]') && this.rideId && this.canDelete()) {
+                const kind = activityNoun(this.summary);
                 const ok = await confirmAction({
-                    title: 'Delete ride?',
-                    message: 'Permanently delete this ride from this device and your account?',
+                    title: `Delete ${kind}?`,
+                    message: `Permanently delete this ${kind} from this device and your account?`,
                     confirmLabel: 'Delete',
                     danger: true,
                 });
                 if(ok) {
                     await rideHistory.deleteRide(this.rideId);
-                    xf.dispatch('ui:toast', 'Ride deleted');
+                    xf.dispatch('ui:toast', `${cap(kind)} deleted`);
                     this.back();
                 }
             }
@@ -145,7 +156,7 @@ class RidePage extends HTMLElement {
             this.renderRide();
         } catch(e) {
             console.error(':ride-page', e);
-            if(token === this.token) this.renderProblem('Something went wrong while analysing this ride.');
+            if(token === this.token) this.renderProblem(`Something went wrong while analysing this ${activityNoun(summary)}.`);
         }
     }
 
@@ -205,8 +216,9 @@ class RidePage extends HTMLElement {
 
     header(s) {
         const when = s.start ? new Date(s.start).toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'}) : '';
+        const kind = activityNoun(s);
         const deleteBtn = this.canDelete() ? `
-                <button type="button" class="btn btn--icon btn--danger rp-delete" data-rp-delete aria-label="Delete ride" title="Delete ride">
+                <button type="button" class="btn btn--icon btn--quiet rp-delete" data-rp-delete aria-label="Delete ${kind}" title="Delete ${kind}">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" fill="currentColor" stroke="none"/></svg>
                 </button>` : '';
         return `
@@ -215,10 +227,11 @@ class RidePage extends HTMLElement {
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg>
                 </button>
                 <div class="rp-titles">
-                    <h1 class="rp-title">${esc(s.name ?? 'Ride')}</h1>
+                    <h1 class="rp-title">${esc(s.name ?? cap(kind))}</h1>
                     <p class="rp-sub">${esc(fmtDay(s.day, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}))}${when ? ` · ${esc(when)}` : ''}
-                        · ${esc(subSportName(s) || sportLabel(s.sport) || 'Ride')} <span class="badge rp-source">${esc(sourceOf(s))}</span></p>
-                </div>${deleteBtn}
+                        · ${esc(subSportName(s) || sportLabel(s.sport) || cap(kind))} <span class="badge rp-source">${esc(sourceOf(s))}</span></p>
+                </div>
+                <span class="page-head__rider" data-rider-slot></span>${deleteBtn}
             </div>
             ${this.facts(s)}`;
     }
@@ -227,14 +240,18 @@ class RidePage extends HTMLElement {
         this.innerHTML = `<div class="rp">
             <div class="rp-head"><button type="button" class="btn btn--icon rp-back" data-rp-back aria-label="Back">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg></button>
-                <h1 class="rp-title">Ride not found</h1></div>
-            <p class="card__note">This ride isn't on this device or in your account (any more).</p>
+                <h1 class="rp-title">Activity not found</h1>
+                <span class="page-head__rider" data-rider-slot></span></div>
+            <p class="card__note">This activity isn't on this device or in your account (any more).</p>
             <button type="button" class="btn btn--secondary" data-rp-back>Back</button></div>`;
+        if(this.closest('.page.active')) placeRiderMenu();
     }
 
     renderShell(s) {
+        const kind = activityNoun(s);
         this.innerHTML = `<div class="rp">${this.header(s)}
-            <div class="rp-body"><p class="card__note rp-loading">Reading the ride…</p></div></div>`;
+            <div class="rp-body"><p class="card__note rp-loading">Reading the ${kind}…</p></div></div>`;
+        if(this.closest('.page.active')) placeRiderMenu();
     }
 
     renderProblem(text) {

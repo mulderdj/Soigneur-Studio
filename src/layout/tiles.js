@@ -83,7 +83,7 @@ const TRAINING_CARDS = [
     {id: 'zones',    name: 'Time in zones', sizes: CARD, size: 'wide'},
     {id: 'ftp',      name: 'FTP trend',     sizes: CARD, size: 'wide'},
     {id: 'efficiency',     name: 'Aerobic efficiency',  sizes: CARD, size: 'full'},
-    {id: 'readiness-perf', name: 'Readiness and rides', sizes: CARD, size: 'narrow'},
+    {id: 'readiness-perf', name: 'Readiness & performance', sizes: CARD, size: 'narrow'},
     {id: 'decoupling',     name: 'Aerobic decoupling',  sizes: CARD, size: 'wide'},
     {id: 'compliance',     name: 'Plan compliance',     sizes: CARD, size: 'narrow'},
     {id: 'durability',     name: 'Durability',          sizes: CARD, size: 'full'},

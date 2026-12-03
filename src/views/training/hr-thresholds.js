@@ -77,7 +77,7 @@ class HrThresholds extends HTMLElement {
                     : 'The pace you can hold for about an hour, for the load of runs (rTSS). An estimate appears after five runs with heart rate in the last four months, once your running threshold heart rate is known.'}</p>
                 ${this._paceError ? '<p class="settings-tile--hint hr-thresholds__error" role="alert">Write the pace as minutes:seconds per km, between 2:30 and 15:00, e.g. 4:45.</p>' : ''}
                 <div class="hr-thresholds__foot">
-                    <button type="submit" class="btn btn--secondary hr-thresholds__save">Save</button>
+                    <button type="submit" class="btn btn--secondary hr-thresholds__save">Save thresholds</button>
                     <span class="hr-thresholds__status" role="status" aria-live="polite">${this._saved ? 'Saved' : ''}</span>
                 </div>
             </form>`;

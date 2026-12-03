@@ -7,7 +7,7 @@ import '../training/browser-stubs.js';
 import { riders } from '../../src/riders.js';
 import { api } from '../../src/account/api.js';
 import { coachView } from '../../src/coach/viewing.js';
-import { isCoach, applyRole, startRole } from '../../src/coach/role.js';
+import { isCoach, applyRole, startRole, placeRiderMenu } from '../../src/coach/role.js';
 import { orderAthletes } from '../../src/views/coach-bar.js';
 import '../../src/views/training/feed.js';
 import { xf } from '../../src/functions.js';
@@ -111,5 +111,23 @@ describe('a coach account', () => {
         applyRole();
         expect(document.body.classList.contains('role-coach')).toBe(false);
         jest.useRealTimers();
+    });
+
+    test('placeRiderMenu mounts #rider-menu globally into [data-rider-slot] on every page and restores to Ride header', () => {
+        document.body.innerHTML = `
+            <div id="home-page"><header class="ride__header"><div id="rider-menu"></div><div class="sensor"></div></header></div>
+            <div id="training-page"><span data-rider-slot></span></div>
+            <div id="settings-page"><span data-rider-slot></span></div>
+            <div id="workouts-page"><span data-rider-slot></span></div>
+            <div id="analysis-page"><span data-rider-slot></span></div>`;
+        const menu = document.getElementById('rider-menu');
+
+        for(const p of ['training', 'settings', 'workouts', 'analysis']) {
+            placeRiderMenu(p);
+            expect(document.querySelector(`#${p}-page [data-rider-slot]`).contains(menu)).toBe(true);
+        }
+
+        placeRiderMenu('home');
+        expect(document.querySelector('#home-page .ride__header').firstElementChild).toBe(menu);
     });
 });

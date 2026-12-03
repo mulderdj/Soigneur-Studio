@@ -194,10 +194,10 @@ class CoachBar extends HTMLElement {
         const q = this.query.trim().toLowerCase();
         const fixed = [];
         if(this.shares.length > 1 && (!q || 'all athletes'.includes(q))) {
-            fixed.push(option(ALL, 'All athletes', `${this.shares.length} athletes · their latest rides`, 0, '👥'));
+            fixed.push(option(ALL, 'All athletes', `${this.shares.length} athletes · their latest activities`, 0, '👥'));
         }
         if(!isCoach() && (!q || 'me'.includes(q))) fixed.push(option(ME, 'Me', 'your own training', 0, initial(riders.current()?.name)));
-        const rideText = r => (r === undefined ? 'Loading…' : r ? `${esc(fmtDay(r.ride.day, {weekday: 'short', day: 'numeric', month: 'short'}))} · ${esc(r.ride.name ?? 'Ride')}` : 'No rides yet');
+        const rideText = r => (r === undefined ? 'Loading…' : r ? `${esc(fmtDay(r.ride.day, {weekday: 'short', day: 'numeric', month: 'short'}))} · ${esc(r.ride.name ?? 'Activity')}` : 'No activities yet');
         const people = orderAthletes(this.rows(), this.query).map(r =>
             option(r.id, r.name, rideText(lastRides.has(r.id) ? (r.ride ? r : null) : undefined), r.unread, initial(r.name)));
         list.innerHTML = [...fixed, ...people].join('') || '<li class="cb-empty">No one by that name.</li>';
@@ -229,12 +229,12 @@ class CoachBar extends HTMLElement {
                         <ul class="cb-list" role="listbox" aria-label="Whose training"></ul>
                     </div>
                 </div>` : ''}
-                ${coach && !this.shares.length ? `<p class="card__note coach-bar__note">No athletes yet. Ask your athletes to share their training with <b>@${esc(me)}</b> (rider menu, Sharing), then accept their invites in your rider menu.</p>` : ''}
-                ${this.pending ? `<p class="card__note coach-bar__note">${this.pending} invite${this.pending === 1 ? '' : 's'} to see someone's training: accept in the rider menu, under Sharing.</p>` : ''}
+                ${coach && !this.shares.length ? `<p class="card__note coach-bar__note">No athletes yet. Ask your athletes to share their training with <b>@${esc(me)}</b> (account menu, Sharing), then accept their invites in your account menu.</p>` : ''}
+                ${this.pending ? `<p class="card__note coach-bar__note">${this.pending} invite${this.pending === 1 ? '' : 's'} to see someone's training: accept in your account menu, under Sharing.</p>` : ''}
             </div>
             ${v ? `<p class="coach-bar__banner" role="status">Viewing <b>${esc(v.athlete.displayName)}</b>'s training (shared: ${esc(allows)}). ${
                 v.plan ? 'Workouts you plan show your name.' : 'Read-only.'}</p>` : ''}
-            ${team ? `<p class="coach-bar__banner" role="status">All your athletes' latest rides. Choose one athlete to see their plan and progress.</p>` : ''}`;
+            ${team ? `<p class="coach-bar__banner" role="status">All your athletes' latest activities. Choose one athlete to see their plan and progress.</p>` : ''}`;
         if(open) this.openPanel();
     }
 }

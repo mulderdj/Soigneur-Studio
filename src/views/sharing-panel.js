@@ -14,7 +14,7 @@ import { isCoach } from '../coach/role.js';
 const PERMS = [
     ['health', 'Health', 'HRV, sleep, resting heart rate and weight'],
     ['plan', 'Plan', 'add, move and remove planned workouts'],
-    ['comment', 'Comment', 'notes on rides and planned days'],
+    ['comment', 'Comment', 'notes on activities and planned days'],
 ];
 
 class SharingPanel extends HTMLElement {
@@ -51,7 +51,7 @@ class SharingPanel extends HTMLElement {
             <p class="rm--note">Athletes share their training with you from their own account (Sharing, your username). Accept their invites here.</p>
             ${message ? `<p class="rm--note sharing__msg" role="status">${esc(message)}</p>` : ''}
             ${received.length ? '' : '<p class="rm--empty">No athletes share with you yet.</p>'}` : `
-            <p class="rm--note">Share your training with a coach, club or family member who has an account on this server. They always see your calendar, rides and trends; tick what else they get. You can change or end it at any time.</p>
+            <p class="rm--note">Share your training with a coach, club or family member who has an account on this server. They always see your calendar, activities and trends; tick what else they get. You can change or end it at any time.</p>
             ${message ? `<p class="rm--note sharing__msg" role="status">${esc(message)}</p>` : ''}
             ${given.map(s => `
             <div class="rm--service sharing__row" data-given="${esc(s.id)}">
