@@ -14,7 +14,7 @@
     gap: var(--space-2);
     min-height: var(--tap);
     padding: 0 var(--space-4);
-    border: var(--line-w) solid var(--line);
+    border: var(--line-w) solid var(--border-control, var(--line));
     border-radius: var(--radius-s);
     background-color: var(--surface-2);
     color: var(--ink);
@@ -269,7 +269,7 @@
 .input {
     min-height: var(--tap);
     padding: 0 var(--space-3);
-    border: var(--line-w) solid var(--line);
+    border: var(--line-w) solid var(--border-control, var(--line));
     border-radius: var(--radius-s);
     background-color: var(--bg);
     color: var(--ink);
@@ -330,7 +330,7 @@
     align-items: center;
     min-height: var(--tap);
     padding: 0 var(--space-4);
-    border: var(--line-w) solid var(--line);
+    border: var(--line-w) solid var(--border-control, var(--line));
     border-radius: var(--radius-s);
     background-color: var(--surface-2);
     color: var(--ink);
@@ -358,7 +358,7 @@
     gap: var(--space-2);
     min-height: var(--tap);
     padding: 0 var(--space-4) 0 var(--space-2);
-    border: var(--line-w) solid var(--line);
+    border: var(--line-w) solid var(--border-control, var(--line));
     border-radius: var(--radius-pill);
     background-color: var(--surface);
     color: var(--ink);
@@ -850,7 +850,7 @@ div.graph--bar-group {
     appearance: none;
     min-height: 44px;   /* a finger-sized target, still one line of chips */
     padding: 0 calc(var(--space-2) + 14px) 0 var(--space-2);
-    border: var(--line-w) solid var(--line);
+    border: var(--line-w) solid var(--border-control, var(--line));
     border-radius: 999px;
     background-color: var(--surface-2);
     color: var(--ink);

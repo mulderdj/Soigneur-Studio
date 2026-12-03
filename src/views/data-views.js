@@ -453,7 +453,6 @@ class HeartRateValue extends DataView {
         };
     }
     transform(state) {
-        this.style = 'color: #FE340B';
         return Math.round(state);
     }
 }
@@ -514,14 +513,6 @@ class SmO2Value extends DataView {
     // this.style = 'color: #278B65';
     // this.style = 'color: #D72A1C';
     transform(state) {
-        // if(state < models.smo2.zones.one) {
-        //     this.style = 'color: #328AFF';
-        // } else if(state < models.smo2.zones.two) {
-        //     this.style = 'color: #56C057';
-        // } else {
-        //     this.style = 'color: #FE340B';
-        // }
-        this.style = 'color: #56C057';
         return toFixed(state, 1);
     }
 }
@@ -539,7 +530,6 @@ class THbValue extends DataView {
         xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
     }
     transform(state) {
-        this.style = 'color: #FF663A';
         return toFixed(state, 2);
     }
 }
@@ -1601,6 +1591,12 @@ function syncThemeSurface(themeMode = currentThemeMode(), palette = undefined, s
 
     const meta = document.querySelector('meta[name="theme-color"]');
     if(meta) meta.setAttribute('content', color);
+
+    if(typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('theme:changed', {
+            detail: {mode, bg: color, palette: activePalette},
+        }));
+    }
 }
 
 function updateThemeColor(themeMode = currentThemeMode(), palette = undefined) {

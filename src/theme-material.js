@@ -20,6 +20,7 @@ const TOKEN_KEYS = [
     '--surface',
     '--surface-2',
     '--line',
+    '--border-control',
     '--ink',
     '--muted',
     '--accent',
@@ -69,29 +70,31 @@ function buildMaterialTokens(seedHex, dark) {
     if(dark) {
         const accent = hex(primary, 80);
         return {
-            '--bg':        hex(neutral, 8),
-            '--surface':   hex(neutral, 12),
-            '--surface-2': hex(neutral, 17),
-            '--line':      hex(neutralVariant, 30),
-            '--ink':       hex(neutral, 92),
-            '--muted':     hex(neutralVariant, 70),
-            '--accent':    accent,
-            '--on-accent': hex(primary, 20),
-            '--band':      hexToRgba(accent, 0.16),
+            '--bg':             hex(neutral, 8),
+            '--surface':        hex(neutral, 12),
+            '--surface-2':      hex(neutral, 17),
+            '--line':           hex(neutralVariant, 30),
+            '--border-control': hex(neutralVariant, 54),
+            '--ink':            hex(neutral, 92),
+            '--muted':          hex(neutralVariant, 70),
+            '--accent':         accent,
+            '--on-accent':      hex(primary, 20),
+            '--band':           hexToRgba(accent, 0.16),
         };
     }
 
     const accent = hex(primary, 40);
     return {
-        '--bg':        hex(neutral, 94),
-        '--surface':   hex(neutral, 99),
-        '--surface-2': hex(neutral, 90),
-        '--line':      hex(neutralVariant, 76),
-        '--ink':       hex(neutral, 10),
-        '--muted':     hex(neutralVariant, 38),
-        '--accent':    accent,
-        '--on-accent': hex(primary, 100),
-        '--band':      hexToRgba(accent, 0.12),
+        '--bg':             hex(neutral, 94),
+        '--surface':        hex(neutral, 99),
+        '--surface-2':      hex(neutral, 90),
+        '--line':           hex(neutralVariant, 76),
+        '--border-control': hex(neutralVariant, 48),
+        '--ink':            hex(neutral, 10),
+        '--muted':          hex(neutralVariant, 38),
+        '--accent':         accent,
+        '--on-accent':      hex(primary, 100),
+        '--band':           hexToRgba(accent, 0.12),
     };
 }
 

@@ -264,12 +264,27 @@ class LiveChart extends HTMLElement {
         this.handler = xf.sub('analytics:update', this.onUpdate);
         this.themeObserver = new MutationObserver(() => this.rebuild());
         this.themeObserver.observe(document.body, {attributes: true, attributeFilter: ['class', 'data-palette']});
+        this._themeRaf = 0;
+        this._onThemeChanged = () => {
+            if(this._themeRaf) return;
+            if(typeof requestAnimationFrame === 'function') {
+                this._themeRaf = requestAnimationFrame(() => { this._themeRaf = 0; this.rebuild(); });
+            } else {
+                this.rebuild();
+            }
+        };
+        window.addEventListener('theme:changed', this._onThemeChanged);
 
         this.syncEmpty();
         this.ensurePlot();
     }
 
     disconnectedCallback() {
+        if(this._themeRaf && typeof cancelAnimationFrame === 'function') {
+            cancelAnimationFrame(this._themeRaf);
+            this._themeRaf = 0;
+        }
+        if(this._onThemeChanged) window.removeEventListener('theme:changed', this._onThemeChanged);
         this.tooltip?.hide();
         this.ro?.disconnect();
         this.themeObserver?.disconnect();

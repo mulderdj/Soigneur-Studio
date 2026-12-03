@@ -103,7 +103,7 @@
     place-items: center;
     width: var(--tap);
     height: var(--tap);
-    border: var(--line-w) solid var(--line);
+    border: var(--line-w) solid var(--border-control, var(--line));
     border-radius: var(--radius-pill);
     background-color: var(--surface);
     color: var(--ink);
@@ -452,7 +452,19 @@
 }
 
 power-value.tile__value {
-    color: #F8C73A;
+    color: var(--warn);
+}
+
+heart-rate-value.tile__value {
+    color: var(--hr);
+}
+
+smo2-value.tile__value {
+    color: var(--good);
+}
+
+thb-value.tile__value {
+    color: var(--danger);
 }
 
 body.white-theme .ride .tile--hero .tile__value,
@@ -1545,7 +1557,7 @@ mode-lock-toggle .mode-lock--toggle--icon {
     width: 100%;
     min-height: var(--tap);
     padding: 0 var(--space-1);
-    border: var(--line-w) solid var(--line);
+    border: var(--line-w) solid var(--border-control, var(--line));
     border-radius: var(--radius-s);
     background-color: var(--bg);
     color: var(--ink);
@@ -1799,7 +1811,7 @@ mode-lock-toggle .mode-lock--toggle--icon {
     width: 4.2em;
     min-height: var(--tap);
     padding: 0 var(--space-1);
-    border: var(--line-w) solid var(--line);
+    border: var(--line-w) solid var(--border-control, var(--line));
     border-radius: var(--radius-s);
     background-color: var(--bg);
     color: var(--ink);

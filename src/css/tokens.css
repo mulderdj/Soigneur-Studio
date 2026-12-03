@@ -17,6 +17,7 @@ body.dark-theme {
     --surface:   #1C242F;
     --surface-2: #232D3A;
     --line:      #364354;
+    --border-control: #6E7F96;
     --ink:       #E9EEF4;
     --muted:     #8C98A8;
     --accent:    #4C9AFF;
@@ -24,12 +25,13 @@ body.dark-theme {
     --band:      rgba(76, 154, 255, 0.16); /* a shaded range in charts (HRV normal range) */
     --good:      #57C057;
     --warn:      #F8C73A;
+    --on-warn:   #0B1220;
     --danger:    #FF663A;
     --on-danger: #0B1220;
     --overlay:   rgba(5, 9, 14, 0.72);
 
     /* services' own brand colours */
-    --brand-strava:    #FC4C02;
+    --brand-strava:    #C83A00;
     --brand-intervals: #3A7BD5;
     --brand-garmin:    #4A4A4A;
     --on-brand:        #FFFFFF;
@@ -57,6 +59,7 @@ body.white-theme {
     --surface:   #FFFFFF;
     --surface-2: #F3F5F8;
     --line:      #BCC6D2;
+    --border-control: #738193;
     --ink:       #18212C;
     --muted:     #556272;
     --accent:    #1660C9;
@@ -64,6 +67,7 @@ body.white-theme {
     --band:      rgba(22, 96, 201, 0.12); /* a shaded range in charts (HRV normal range) */
     --good:      #1F7A2E;
     --warn:      #8F6200;
+    --on-warn:   #FFFFFF;
     --danger:    #C13A12;
     --on-danger: #FFFFFF;
     --overlay:   rgba(15, 22, 32, 0.72);
@@ -83,6 +87,7 @@ body.white-theme {
         --surface:   #FFFFFF;
         --surface-2: #F3F5F8;
         --line:      #BCC6D2;
+        --border-control: #738193;
         --ink:       #18212C;
         --muted:     #556272;
         --accent:    #1660C9;
@@ -90,6 +95,7 @@ body.white-theme {
         --band:      rgba(22, 96, 201, 0.12); /* a shaded range in charts (HRV normal range) */
         --good:      #1F7A2E;
         --warn:      #8F6200;
+        --on-warn:   #FFFFFF;
         --danger:    #C13A12;
         --on-danger: #FFFFFF;
         --overlay:   rgba(15, 22, 32, 0.72);
@@ -110,6 +116,7 @@ body[data-palette="abricot"].dark-theme {
     --surface:   #211A16;
     --surface-2: #2B221D;
     --line:      #3A2F28;
+    --border-control: #8A796B;
     --ink:       #FAF1E6;
     --muted:     #B7A595;
     --accent:    #FFD7B3;   /* apricot 100 */
@@ -118,6 +125,7 @@ body[data-palette="abricot"].dark-theme {
     --band:      rgba(255, 215, 179, 0.14);
     --good:      #6FBF86;
     --warn:      #E8D44A;
+    --on-warn:   #17120F;
     --danger:    #F06A5A;
     --on-danger: #17120F;
     --overlay:   rgba(8, 5, 3, 0.72);
@@ -135,14 +143,16 @@ body[data-palette="abricot"].white-theme {
     --surface:   #FFFDF9;
     --surface-2: #F3E8DC;
     --line:      #E6D9C9;
+    --border-control: #877766;
     --ink:       #1F2A44;
     --muted:     #6F604F;
     --accent:    #A5522A;   /* siena 700 */
     --on-accent: #FFFFFF;
     --link:      #2F6DB5;
     --band:      rgba(165, 82, 42, 0.10);
-    --good:      #3E8A56;
-    --warn:      #B07D12;
+    --good:      #2C6E42;
+    --warn:      #8A6008;
+    --on-warn:   #FFFFFF;
     --danger:    #B4234F;
     --on-danger: #FFFFFF;
     --overlay:   rgba(31, 42, 68, 0.40);
@@ -162,14 +172,16 @@ body[data-palette="abricot"].white-theme {
         --surface:   #FFFDF9;
         --surface-2: #F3E8DC;
         --line:      #E6D9C9;
+        --border-control: #877766;
         --ink:       #1F2A44;
         --muted:     #6F604F;
         --accent:    #A5522A;   /* siena 700 */
         --on-accent: #FFFFFF;
         --link:      #2F6DB5;
         --band:      rgba(165, 82, 42, 0.10);
-        --good:      #3E8A56;
-        --warn:      #B07D12;
+        --good:      #2C6E42;
+        --warn:      #8A6008;
+        --on-warn:   #FFFFFF;
         --danger:    #B4234F;
         --on-danger: #FFFFFF;
         --overlay:   rgba(31, 42, 68, 0.40);

@@ -136,10 +136,23 @@ class RideChart extends HTMLElement {
         this.resize.observe(this.$plot);
         this.theme = new MutationObserver(() => this.build());
         this.theme.observe(document.body, {attributes: true, attributeFilter: ['class', 'data-palette']});
+        this._themeRaf = 0;
+        window.addEventListener('theme:changed', () => {
+            if(this._themeRaf) return;
+            if(typeof requestAnimationFrame === 'function') {
+                this._themeRaf = requestAnimationFrame(() => { this._themeRaf = 0; this.build(); });
+            } else {
+                this.build();
+            }
+        }, signal);
         this.build();
     }
 
     disconnectedCallback() {
+        if(this._themeRaf && typeof cancelAnimationFrame === 'function') {
+            cancelAnimationFrame(this._themeRaf);
+            this._themeRaf = 0;
+        }
         this.tooltip?.hide();
         this.exitFull({fromBack: true}); // don't trigger unexpected history.back() when unmounting
         this.abort?.abort();

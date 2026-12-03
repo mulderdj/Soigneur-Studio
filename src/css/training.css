@@ -645,7 +645,7 @@ coach-bar:not([hidden]) {
 }
 .cal-goal__prio[data-priority="B"] {
     background-color: var(--warn);
-    color: #111;
+    color: var(--on-warn, #0B1220);
 }
 .cal-goal__prio[data-priority="C"] {
     background-color: transparent;
@@ -868,7 +868,7 @@ coach-bar:not([hidden]) {
 .dd-rpe {
     min-width: var(--tap, 44px);
     min-height: var(--tap, 44px);
-    border: 1px solid var(--line);
+    border: 1px solid var(--border-control, var(--line));
     border-radius: var(--radius-s, 8px);
     background-color: var(--surface-2);
     color: var(--ink);
