@@ -8,6 +8,7 @@
 // `actions` defaults to the training history (tests swap it).
 //
 
+import { showToast } from '../toast.js';
 import { history } from '../../training/history.js';
 import { planStatus, plannedTss, isGoalEvent } from '../../training/plan.js';
 import { goalEventsFromPlan, EVENT_TYPES, eventTypeLabel } from '../../training/season.js';
@@ -171,7 +172,13 @@ class DayDialog extends HTMLElement {
             return;
         }
         const hide = e.target.closest('[data-hide]');
-        if(hide) { this.actions.hideRide(hide.dataset.hide); this.close(); return; }
+        if(hide) {
+            const id = hide.dataset.hide;
+            this.actions.hideRide(id);
+            this.close();
+            showToast({text: 'Hidden from your training', actionLabel: 'Undo', onAction: () => this.actions.showRide(id)});
+            return;
+        }
         const show = e.target.closest('[data-show]');
         if(show) { this.actions.showRide(show.dataset.show); this.close(); return; }
         const delRide = e.target.closest('[data-delete-ride]');

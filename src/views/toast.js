@@ -7,11 +7,13 @@
 // Usage:
 //   xf.dispatch('ui:toast', 'ERG mode');
 //   xf.dispatch('ui:toast', {text: 'Tap Stop again to end ride', tone: 'warn', duration: 3000});
+//   showToast({text: 'Activity hidden', actionLabel: 'Undo', onAction: () => {}});  // 6 s, clickable
 //
 
 import { xf } from '../functions.js';
 
 const DEFAULT_DURATION = 2600;
+const ACTION_DURATION = 6000;
 
 class ToastHost {
     constructor() {
@@ -41,9 +43,21 @@ class ToastHost {
         const el = this.ensure();
         if(!el) return;
         const tone = ['info', 'good', 'warn', 'danger'].includes(opts.tone) ? opts.tone : 'info';
-        const duration = Number.isFinite(opts.duration) && opts.duration > 0 ? opts.duration : DEFAULT_DURATION;
+        const fallback = typeof opts.onAction === 'function' ? ACTION_DURATION : DEFAULT_DURATION;
+        const duration = Number.isFinite(opts.duration) && opts.duration > 0 ? opts.duration : fallback;
 
         el.textContent = text;
+        // optional action (e.g. Undo): the toast takes clicks only while it has one
+        const hasAction = typeof opts.onAction === 'function' && !!opts.actionLabel;
+        el.classList.toggle('has-action', hasAction);
+        if(hasAction) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'app-toast__action';
+            btn.textContent = String(opts.actionLabel);
+            btn.addEventListener('click', () => { this.hide(); opts.onAction(); }, {once: true});
+            el.append(btn);
+        }
         el.dataset.tone = tone;
         el.hidden = false;
         if(typeof el.showPopover === 'function') {

@@ -2257,3 +2257,11 @@ mode-lock-toggle .mode-lock--toggle--icon {
 .ride__header .ride__settings.active {
     color: var(--accent);
 }
+
+/* unit on the primary tiles' label: "Power · W" (static units; speed/distance follow the measurement setting) */
+.tile__label[data-unit]::after {
+    content: ' \00B7  ' attr(data-unit);
+    font-weight: var(--weight-medium);
+    opacity: 0.75;
+    text-transform: none;
+}

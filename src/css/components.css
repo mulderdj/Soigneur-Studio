@@ -721,6 +721,19 @@ div.graph--bar-group {
     .app-toast[data-tone="warn"]   { border-left-color: var(--warn); }
     .app-toast[data-tone="danger"] { border-left-color: var(--danger); }
     .app-toast[hidden] { display: none; }
+    .app-toast.has-action { pointer-events: auto; }
+    .app-toast__action {
+        min-width: var(--tap);
+        min-height: var(--tap);
+        margin-left: var(--space-3);
+        padding: 0 var(--space-3);
+        border: var(--line-w) solid var(--accent);
+        border-radius: var(--radius-s);
+        background: none;
+        color: var(--accent);
+        font-weight: var(--weight-bold);
+        cursor: pointer;
+    }
 
     .kb-dialog[open] {
         display: flex;

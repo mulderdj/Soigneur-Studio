@@ -60,7 +60,8 @@ class RideThumb extends HTMLElement {
     connectedCallback() {
         const id = this.dataset.id;
         if(!id) { this.hidden = true; return; }
-        if(cache.has(id)) { this.show(cache.get(id)); return; }
+        const key = cacheKey(id, this.dataset.athlete || null);
+        if(cache.has(key)) { this.show(cache.get(key)); return; }
         this.hidden = true;
         if(typeof IntersectionObserver !== 'function') { this.fetch(id); return; }
         this.io = new IntersectionObserver(entries => {
