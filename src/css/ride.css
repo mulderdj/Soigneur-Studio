@@ -73,13 +73,13 @@
     color: var(--accent);
 }
 
-@media (pointer: coarse), (max-width: 599px) {
-    body.is-app-full .ride {
+@media (pointer: coarse) {
+    body.is-app-full:not(:has(app-bar[data-mode="riding"])) .ride {
         height: 100dvh;
         padding: calc(var(--ride-pad) + env(safe-area-inset-top, 0px))
-                 calc(var(--ride-pad) + env(safe-area-inset-right, 0px))
+                 calc(var(--ride-pad) + max(env(safe-area-inset-right, 0px), var(--cutout-right, 0px)))
                  calc(var(--ride-pad) + env(safe-area-inset-bottom, 0px))
-                 calc(var(--ride-pad) + env(safe-area-inset-left, 0px));
+                 calc(var(--ride-pad) + max(env(safe-area-inset-left, 0px), var(--cutout-left, 0px)));
     }
 
     /* the Android app hides the status bar but keeps the bottom bar: the
@@ -1990,7 +1990,7 @@ mode-lock-toggle .mode-lock--toggle--icon {
 
 /* ---------- phone: chart keeps to the last 5 minutes, no controls ---------- */
 
-@media (max-width: 599px), (max-height: 599px) and (orientation: landscape) and (max-width: 1199px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 599px) and (orientation: landscape) and (max-width: 1199px) {
     .ride__chart .lc--legend,
     .ride__chart .lc--range {
         display: none;
@@ -2056,7 +2056,7 @@ mode-lock-toggle .mode-lock--toggle--icon {
 
 /* ---------- phone landscape: handlebar mount ---------- */
 
-@media (max-height: 599px) and (orientation: landscape) and (max-width: 1199px) {
+@media (pointer: coarse) and (max-height: 599px) and (orientation: landscape) and (max-width: 1199px) {
     .ride {
         --ride-gap: var(--space-2);
         --ride-pad: var(--space-2);

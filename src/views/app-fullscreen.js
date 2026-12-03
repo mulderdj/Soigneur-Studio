@@ -31,7 +31,7 @@ function initAppFullscreen(root = document) {
 
     const isPhone = () => typeof window !== 'undefined' &&
         typeof window.matchMedia === 'function' &&
-        window.matchMedia('(pointer: coarse), (max-width: 599px)').matches;
+        window.matchMedia('(pointer: coarse)').matches;
 
     async function enter() {
         active = true;

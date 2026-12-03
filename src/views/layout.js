@@ -8,16 +8,21 @@ const PHONE_MAX = 599;
 const DESKTOP_MIN = 1200;
 const TV_MIN = {width: 2200, height: 1100};
 
-function layoutFor(width, height) {
-    if(height <= PHONE_MAX && width > height && width < DESKTOP_MIN) return 'phone-landscape';
+function layoutFor(width, height, coarse = true) {
+    if(coarse && height <= PHONE_MAX && width > height && width < DESKTOP_MIN) return 'phone-landscape';
     if(width <= PHONE_MAX) return 'phone';
     if(width < DESKTOP_MIN) return 'tablet';
     if(width >= TV_MIN.width && height >= TV_MIN.height) return 'tv';
     return 'desktop';
 }
 
+function isFinePointer() {
+    if(typeof matchMedia !== 'function') return false;
+    return matchMedia('(pointer: fine)').matches && !matchMedia('(pointer: coarse)').matches;
+}
+
 function currentLayout() {
-    return layoutFor(window.innerWidth, window.innerHeight);
+    return layoutFor(window.innerWidth, window.innerHeight, !isFinePointer());
 }
 
 function isPhone(layout = currentLayout()) {

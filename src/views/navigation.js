@@ -5,13 +5,49 @@
 //
 
 import { xf } from '../functions.js';
+import { rideFromHash } from './analysis/open-ride.js';
 
 const MAX_STACK = 32;
 /** @type {string[]} */
 const pageStack = ['home'];
 let currentPage = 'home';
 let navigatingBack = false;
+let fromHistory = false;
+let initialSynced = false;
 let started = false;
+
+const PAGE_TO_HASH = {
+    home: '#ride',
+    training: '#feed',
+    plan: '#plan',
+    progress: '#progress',
+    workouts: '#workouts',
+    settings: '#settings',
+};
+
+const HASH_TO_PAGE = {
+    '#ride': 'home',
+    '#home': 'home',
+    '#feed': 'training',
+    '#training': 'training',
+    '#plan': 'plan',
+    '#progress': 'progress',
+    '#workouts': 'workouts',
+    '#workouts/editor': 'workouts',
+    '#settings': 'settings',
+};
+
+/** @param {string} hash */
+function pageFromHash(hash) {
+    if(!hash || hash.startsWith('#ride=')) return null;
+    const key = hash.toLowerCase();
+    return HASH_TO_PAGE[key] ?? null;
+}
+
+/** @param {string} page */
+function hashForPage(page) {
+    return PAGE_TO_HASH[page] ?? null;
+}
 
 /**
  * Dismiss the topmost open overlay (dialog, riding menu, fullscreen chart/map,
@@ -95,26 +131,67 @@ function navigateBack() {
     return false;
 }
 
+function syncHistoryForPage(page) {
+    if(typeof window === 'undefined' || typeof history === 'undefined') return;
+    if(page === 'analysis') return;
+    const hash = hashForPage(page);
+    if(!hash) return;
+    const currentHash = location.hash;
+    // Keep #workouts/editor when already on workouts
+    if(page === 'workouts' && currentHash.toLowerCase() === '#workouts/editor') {
+        initialSynced = true;
+        return;
+    }
+    if(currentHash !== hash) {
+        try {
+            if(!initialSynced) history.replaceState({page}, '', hash);
+            else history.pushState({page}, '', hash);
+        } catch(_) {}
+    }
+    initialSynced = true;
+}
+
+function applyHashRoute() {
+    if(typeof window === 'undefined' || rideFromHash()) return;
+    const hash = location.hash;
+    const target = pageFromHash(hash);
+    if(!target) return;
+    if(target !== currentPage) {
+        fromHistory = true;
+        xf.dispatch('ui:page-set', target);
+    }
+    if(hash.toLowerCase() === '#workouts/editor') {
+        xf.dispatch(':nav', 'workouts:editor');
+    }
+}
+
 function startNavigation() {
     if(started) return;
     started = true;
     xf.sub('db:page', page => {
         if(!page) return;
         currentPage = page;
+        const skipPush = fromHistory;
+        fromHistory = false;
         if(navigatingBack) {
             navigatingBack = false;
-            return;
-        }
-        if(pageStack[pageStack.length - 1] !== page) {
+        } else if(pageStack[pageStack.length - 1] !== page) {
             pageStack.push(page);
             if(pageStack.length > MAX_STACK) pageStack.shift();
         }
+        if(!skipPush) syncHistoryForPage(page);
+        else initialSynced = true;
     });
     if(typeof window !== 'undefined') {
         window.addEventListener('soigneur:back', e => {
             if(navigateBack()) e.preventDefault();
         });
+        window.addEventListener('popstate', applyHashRoute);
+        window.addEventListener('hashchange', applyHashRoute);
+        if(!rideFromHash() && pageFromHash(location.hash)) {
+            setTimeout(applyHashRoute, 0);
+        }
     }
 }
 
-export { closeTopOverlay, navigateBack, startNavigation };
+export { closeTopOverlay, navigateBack, startNavigation, pageFromHash, hashForPage };

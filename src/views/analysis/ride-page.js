@@ -80,11 +80,11 @@ class RidePage extends HTMLElement {
         xf.sub('db:page', page => {
             // the app remembers its page: back on this one with no ride in the link → Training
             if(page === 'analysis' && !rideFromHash()) setTimeout(() => { if(!rideFromHash()) xf.dispatch('ui:page-set', 'training'); }, 0);
-            // left by a tab: the ride goes from the link (a reload doesn't reopen it)
-            if(page !== 'analysis' && rideFromHash()) {
+            // left by a tab: clear ride state and strip any stale #ride=<id> link
+            if(page !== 'analysis' && (this.showing || rideFromHash())) {
                 this.showing = false;
                 this.rideId = null;
-                history.replaceState(null, '', location.pathname + location.search);
+                if(rideFromHash()) history.replaceState(null, '', location.pathname + location.search);
             }
         }, signal);
         this.innerHTML = '';

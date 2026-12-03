@@ -339,7 +339,7 @@ svg {
 }
 
 /* phone, riding: only the ride controls; pages behind the menu button */
-@media (max-width: 599px), (max-height: 599px) and (orientation: landscape) and (max-width: 1199px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 599px) and (orientation: landscape) and (max-width: 1199px) {
     .app-bar[data-mode="riding"] {
         grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap);
     }
@@ -379,15 +379,16 @@ svg {
     }
 }
 
-/* On phones, full screen hides the bottom bar; on desktop, OS fullscreen
-   hides browser chrome while keeping the ride controls bar visible. The
-   Android app keeps the bottom bar: there full screen hides Android's bars. */
-@media (pointer: coarse), (max-width: 599px) {
-    html:not(.is-native-app) body.is-app-full {
+/* On touch phones (outside riding), full screen hides the bottom bar; while
+   riding, watch controls stay reachable. On desktop, OS fullscreen hides
+   browser chrome while keeping the ride controls bar visible. The Android app
+   keeps the bottom bar: there full screen hides Android's bars. */
+@media (pointer: coarse) {
+    html:not(.is-native-app) body.is-app-full:not(:has(app-bar[data-mode="riding"])) {
         --app-bar-h: 0px;
     }
 
-    html:not(.is-native-app) body.is-app-full .app-bar {
+    html:not(.is-native-app) body.is-app-full:not(:has(app-bar[data-mode="riding"])) .app-bar {
         display: none;
     }
 }
