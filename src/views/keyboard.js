@@ -94,6 +94,17 @@ function Keyboard() {
 
     window.addEventListener('keydown', onKeydown.bind(this));
 
+    // on-tile −/+ (handlebar landscape): the same step the arrow keys take, for the current mode.
+    // Captured first so tapping a stepper never cycles the tile's stack.
+    if(typeof document !== 'undefined') {
+        document.addEventListener('click', e => {
+            const btn = /** @type {Element | null} */ (e.target)?.closest?.('[data-target-step]');
+            if(!btn) return;
+            e.stopPropagation();
+            xf.dispatch(btn.getAttribute('data-target-step') === 'up' ? 'key:up' : 'key:down');
+        }, true);
+    }
+
     function onKeydown(e) {
         // Alt+1–4 switches pages in the browser and the desktop app (Ctrl+1–4 also works in the app)
         if(!e.defaultPrevented && !e.isComposing && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {

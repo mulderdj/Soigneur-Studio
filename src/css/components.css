@@ -1013,3 +1013,9 @@ div.graph--bar-group {
     pointer-events: none;
     z-index: var(--z-controls);
 }
+
+/* dialogs stay clear of notches and system bars */
+dialog.dialog {
+    max-width: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - var(--space-4));
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - var(--space-4));
+}

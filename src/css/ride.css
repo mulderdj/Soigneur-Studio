@@ -2288,3 +2288,30 @@ mode-lock-toggle .mode-lock--toggle--icon {
         transparent calc(var(--guide-cell) + var(--rs-gap))
     );
 }
+
+/* on-tile target steppers: only where the arrow keys and the trainer panel are out of reach (handlebar landscape) */
+.tile__steppers { display: none; }
+
+@media (orientation: landscape) and (max-height: 599px) and (pointer: coarse) {
+    #data-tile--target { position: relative; }
+    .tile__steppers {
+        position: absolute;
+        inset: auto var(--space-2) var(--space-2) var(--space-2);
+        z-index: var(--z-controls);
+        display: flex;
+        justify-content: space-between;
+        pointer-events: none;
+    }
+    .tile__step {
+        pointer-events: auto;
+        min-width: var(--tap);
+        min-height: var(--tap);
+        border: var(--line-w) solid var(--line);
+        border-radius: var(--radius-m);
+        background-color: var(--surface-2);
+        color: var(--ink);
+        font-size: var(--text-l);
+        font-weight: var(--weight-bold);
+        cursor: pointer;
+    }
+}

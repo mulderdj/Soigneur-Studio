@@ -6,6 +6,7 @@
 
 import { xf } from '../functions.js';
 import { rideFromHash } from './analysis/open-ride.js';
+import { isCoach } from '../coach/role.js';
 
 const MAX_STACK = 32;
 /** @type {string[]} */
@@ -97,6 +98,26 @@ function closeTopOverlay() {
         return true;
     }
 
+    const editingTraining = /** @type {any} */ (document.querySelector('.training.is-editing'));
+    if(editingTraining) {
+        const cancel = /** @type {HTMLElement | null} */ (document.querySelector('[data-tl="cancel"], .tl-edit [data-cancel]'));
+        if(cancel) cancel.click();
+        else editingTraining.classList.remove('is-editing');
+        return true;
+    }
+
+    const coachPanel = /** @type {HTMLElement | null} */ (document.querySelector('.cb-panel:not([hidden])'));
+    if(coachPanel) {
+        coachPanel.hidden = true;
+        return true;
+    }
+
+    const chartMenu = /** @type {HTMLElement | null} */ (document.querySelector('.rc-chips.rc-menu:not([hidden])'));
+    if(chartMenu) {
+        chartMenu.hidden = true;
+        return true;
+    }
+
     if(document.body?.classList.contains('is-app-full')) {
         const fsBtn = /** @type {HTMLElement | null} */ (document.querySelector('[data-app-fullscreen]'));
         if(fsBtn) fsBtn.click();
@@ -121,11 +142,13 @@ function navigateBack() {
         xf.dispatch('ui:page-set', prev);
         return true;
     }
-    if(currentPage && currentPage !== 'home') {
+    // a coach has no Ride page: their root is the Feed
+    const root = isCoach() ? 'training' : 'home';
+    if(currentPage && currentPage !== root) {
         navigatingBack = true;
         pageStack.length = 0;
-        pageStack.push('home');
-        xf.dispatch('ui:page-set', 'home');
+        pageStack.push(root);
+        xf.dispatch('ui:page-set', root);
         return true;
     }
     return false;

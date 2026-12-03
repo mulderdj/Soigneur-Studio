@@ -128,3 +128,19 @@ describe('Alt+number page shortcuts', () => {
         expect(SHORTCUTS.some(([k]) => k.startsWith('Alt+1'))).toBe(true);
     });
 });
+
+describe('on-tile target steppers', () => {
+    test('a stepper tap sends the same key event as the arrow key and does not reach the tile', () => {
+        document.body.innerHTML = '<div id="t"><button data-target-step="up">+</button><button data-target-step="down">-</button></div>';
+        const seen = [], tile = jest.fn();
+        const ac = new AbortController();
+        xf.sub('key:up', () => seen.push('up'), {signal: ac.signal});
+        xf.sub('key:down', () => seen.push('down'), {signal: ac.signal});
+        document.querySelector('#t').addEventListener('click', tile);
+        document.querySelector('[data-target-step="up"]').click();
+        document.querySelector('[data-target-step="down"]').click();
+        ac.abort();
+        expect(seen).toEqual(['up', 'down']);
+        expect(tile).not.toHaveBeenCalled();
+    });
+});
