@@ -24,6 +24,7 @@ import { session, setWprime, loadWprime } from '../views/training-dashboard.js';
 import { history } from '../training/history.js';
 import { thresholds } from '../training/rider-thresholds.js';
 import { layouts } from '../layout/store.js';
+import { readLayout } from '../layout/tiles.js';
 
 const DEFAULT_WORKOUT_CATEGORY = 'Imported';
 
@@ -94,6 +95,9 @@ function sameProfile(current, syncedJson) {
             const patched = {...prev};
             if(!('palette' in patched) && (current.palette ?? 'default') === 'default') patched.palette = 'default';
             if(!('avatar' in patched) && (current.avatar ?? null) === null) patched.avatar = null;
+            if(patched.layouts && patched.layouts.version === 1 && current.layouts?.version === 2) {
+                patched.layouts = readLayout(patched.layouts);
+            }
             const keys = Object.keys(current);
             if(keys.length === Object.keys(patched).length &&
                keys.every(k => k in patched && JSON.stringify(patched[k]) === JSON.stringify(current[k]))) {

@@ -34,6 +34,7 @@ import { api } from '../../src/account/api.js';
 import { syncNow } from '../../src/account/sync.js';
 import { history } from '../../src/training/history.js';
 import { idb } from '../../src/storage/idb.js';
+import { layouts } from '../../src/layout/store.js';
 
 beforeAll(() => idb.start('profile-sync', 6, ['session', 'workouts', 'activity', 'rideSummaries', 'plan', 'externalRides', 'hiddenRides', 'wellness', 'rideRatings']));
 
@@ -195,5 +196,30 @@ describe('profile sync', () => {
         await syncNow();
         expect(profilePuts()).toEqual([]);
         expect(riders.current().avatar).toBe(remoteAvatar);
+    });
+
+    test('legacy v1 synced layout does not mark profileDirty when upgraded to v2 on startup', async () => {
+        const v1Layout = {
+            version: 1,
+            ride: {
+                phone: {screens: [{id: 's1', name: 'My Phone', tiles: [{id: 'power', size: 'wide'}]}]},
+                large: {screens: [{id: 's2', name: 'My Desk', tiles: [{id: 'power', size: 'large'}]}]},
+            },
+            training: {
+                phone: {cards: [{id: 'form', size: 'full', hidden: false}]},
+                large: {cards: [{id: 'form', size: 'narrow', hidden: false}]},
+            },
+        };
+        layouts.applyRemote(v1Layout);
+        await syncNow();
+        const syncedObj = JSON.parse(local('profileSynced'));
+        syncedObj.layouts = v1Layout;
+        localStorage.setItem('r:sync:profileSynced', JSON.stringify(JSON.stringify(syncedObj)));
+        api.put.mockClear();
+
+        appStart();
+        expect(local('profileDirty')).toBe(false);
+        await wait(1700);
+        expect(profilePuts()).toEqual([]);
     });
 });

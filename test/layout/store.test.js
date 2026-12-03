@@ -101,4 +101,33 @@ describe('the layout store', () => {
         s.endEdit();
         expect(s.get().ride.phone.screens[0].name).toBe('Mine');
     });
+
+    test('maintains isolated draft Undo/Redo history per section and screen class (phone, landscape, large)', () => {
+        const {s} = store();
+        s.beginEdit();
+        const d0 = s.startDraft('ride', 'landscape');
+        expect(d0.screens[0].name).toBe('Ride');
+        expect(s.canUndo('ride', 'landscape')).toBe(false);
+
+        const d1 = JSON.parse(JSON.stringify(d0));
+        d1.screens[0].name = 'Handlebar 1';
+        s.updateDraft('ride', 'landscape', d1);
+        expect(s.canUndo('ride', 'landscape')).toBe(true);
+
+        const d2 = JSON.parse(JSON.stringify(d1));
+        d2.screens[0].name = 'Handlebar 2';
+        s.updateDraft('ride', 'landscape', d2);
+        expect(s.getDraft('ride', 'landscape').screens[0].name).toBe('Handlebar 2');
+
+        expect(s.undo('ride', 'landscape').screens[0].name).toBe('Handlebar 1');
+        expect(s.canRedo('ride', 'landscape')).toBe(true);
+        expect(s.redo('ride', 'landscape').screens[0].name).toBe('Handlebar 2');
+
+        s.saveSection('ride', 'landscape', s.getDraft('ride', 'landscape'));
+        s.endEdit();
+
+        expect(s.get().ride.landscape.screens[0].name).toBe('Handlebar 2');
+        expect(s.get().ride.phone.screens[0].name).toBe('Ride');
+        expect(s.get().ride.large.screens[0].name).toBe('Ride');
+    });
 });

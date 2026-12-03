@@ -31,6 +31,7 @@
     "src/views/toast.js",
     "src/views/confirm.js",
     "src/views/*.js",
+    "src/layout/**/*.js",
     "src/models/**/*.js",
     "src/storage/**/*.js",
     "src/workouts/**/*.js",
