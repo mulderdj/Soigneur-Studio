@@ -2265,3 +2265,26 @@ mode-lock-toggle .mode-lock--toggle--icon {
     opacity: 0.75;
     text-transform: none;
 }
+
+/* the screen dots stay small to look at, but the whole 44 px square is the target (fine pointers included) */
+.ride__hint .rs-dot { position: relative; }
+.ride__hint .rs-dot::before {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: var(--tap);
+    height: var(--tap);
+    transform: translate(-50%, -50%);
+}
+
+/* while a tile is being resized, the grid's columns show faintly so each size step reads as a snap */
+.rs-screen.has-resizing {
+    --guide-cell: calc((100% - (var(--cols, 12) - 1) * var(--rs-gap)) / var(--cols, 12));
+    background-image: repeating-linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--accent) 14%, transparent) 0,
+        color-mix(in srgb, var(--accent) 14%, transparent) var(--guide-cell),
+        transparent var(--guide-cell),
+        transparent calc(var(--guide-cell) + var(--rs-gap))
+    );
+}

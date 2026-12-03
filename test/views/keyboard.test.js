@@ -104,3 +104,27 @@ describe('the ride shortcuts stay out of the way', () => {
         expect(toasts.at(-1)).toBe('Lap 2 · 00:45');
     });
 });
+
+describe('Alt+number page shortcuts', () => {
+    const pageFor = init => {
+        const pages = [];
+        const ac = new AbortController();
+        xf.sub('ui:page-set', p => pages.push(p), {signal: ac.signal});
+        window.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, cancelable: true, ...init}));
+        ac.abort();
+        return pages;
+    };
+    beforeEach(() => { document.body.innerHTML = ''; });
+
+    test('Alt+2 opens Feed, Alt+4 Progress', () => {
+        expect(pageFor({key: '2', altKey: true})).toEqual(['training']);
+        expect(pageFor({key: '4', altKey: true})).toEqual(['progress']);
+    });
+    test('other combinations leave the page alone', () => {
+        expect(pageFor({key: '2', altKey: true, shiftKey: true})).toEqual([]);
+        expect(pageFor({key: '2'})).toEqual([]);
+    });
+    test('the shortcuts dialog lists them', () => {
+        expect(SHORTCUTS.some(([k]) => k.startsWith('Alt+1'))).toBe(true);
+    });
+});
