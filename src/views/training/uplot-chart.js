@@ -86,7 +86,17 @@ class UPlotCard extends HTMLElement {
             listenChips(this, e => this.onClick(e));
         }
         if(typeof ResizeObserver === 'function') {
-            this.resize = new ResizeObserver(() => this.plot?.setSize(this.size()));
+            // one resize per frame, and none when the size did not change (or the plot is hidden)
+            this.resize = new ResizeObserver(() => {
+                if(this._resizeRaf) return;
+                this._resizeRaf = requestAnimationFrame(() => {
+                    this._resizeRaf = 0;
+                    if(!this.plot || !this.$plot?.clientWidth) return;
+                    const {width, height} = this.size();
+                    if(width === this.plot.width && height === this.plot.height) return;
+                    this.plot.setSize({width, height});
+                });
+            });
             this.resize.observe(this.$plot);
         }
         if(typeof MutationObserver === 'function') {
@@ -133,6 +143,8 @@ class UPlotCard extends HTMLElement {
         this._io?.disconnect();
         this._io = null;
         this.resize?.disconnect();
+        if(this._resizeRaf) cancelAnimationFrame(this._resizeRaf);
+        this._resizeRaf = 0;
         this.theme?.disconnect();
         this.plot?.destroy();
         this.plot = null;
