@@ -2,6 +2,7 @@
 import { xf, equals, exists, existance, } from '../functions.js';
 import { models } from '../models/models.js';
 import { confirmAction } from './confirm.js';
+import { bindActivate } from './data-views.js';
 
 class ConnectionSwitch extends HTMLElement {
     constructor() {
@@ -148,7 +149,7 @@ class SourceSwitch extends HTMLElement {
         this.$toggle   = this.querySelector('.toggle--button');
 
         xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
-        this.addEventListener('pointerup', this.onEffect.bind(this), this.signal);
+        bindActivate(this, this.onEffect.bind(this), this.signal);
         this.render();
     }
     disconnectedCallback() {
@@ -166,6 +167,7 @@ class SourceSwitch extends HTMLElement {
     }
     disable() {
         this.classList.add('active');
+        this.setAttribute('aria-pressed', 'true');
         this.$dataView.removeAttribute('disabled');
 
         if(this.$toggle) {
@@ -174,6 +176,7 @@ class SourceSwitch extends HTMLElement {
     };
     enable() {
         this.classList.remove('active');
+        this.setAttribute('aria-pressed', 'false');
         this.$dataView.setAttribute('disabled', '');
 
         if(this.$toggle) {
@@ -213,6 +216,7 @@ class ANTDeviceRequest extends HTMLElement {
         this.abortController = new AbortController();
         this.signal = { signal: self.abortController.signal };
 
+        this.$dialog    = this.querySelector('dialog');
         this.$list      = this.querySelector(this.listSelector);
         this.$cancelBtn = this.querySelector(this.cancelSelector);
         this.$pairBtn   = this.querySelector(this.pairSelector);
@@ -221,9 +225,24 @@ class ANTDeviceRequest extends HTMLElement {
         xf.sub(`ant:search:cancel`, this.onCancel.bind(this), this.signal);
         xf.sub(`ant:search:found`,  this.onFound.bind(this), this.signal);
 
-        this.$list.addEventListener(`pointerup`, this.onSelectAction.bind(this), this.signal);
-        this.$cancelBtn.addEventListener(`pointerup`, this.onCancelAction.bind(this), this.signal);
-        this.$pairBtn.addEventListener(`pointerup`, this.onPairAction.bind(this), this.signal);
+        if(this.$dialog) {
+            this.$dialog.addEventListener('cancel', (e) => {
+                e.preventDefault();
+                this.onCancelAction();
+            }, this.signal);
+        }
+
+        let lastListPointerUp = 0;
+        this.$list?.addEventListener('pointerup', (e) => {
+            lastListPointerUp = Date.now();
+            this.onSelectAction(e);
+        }, this.signal);
+        this.$list?.addEventListener('click', (e) => {
+            if(Date.now() - lastListPointerUp < 400) return;
+            this.onSelectAction(e);
+        }, this.signal);
+        bindActivate(this.$cancelBtn, this.onCancelAction.bind(this), this.signal);
+        bindActivate(this.$pairBtn, this.onPairAction.bind(this), this.signal);
     }
     disconnectedCallback() {
         this.abortController.abort();
@@ -245,14 +264,19 @@ class ANTDeviceRequest extends HTMLElement {
         this.remove(device);
     }
     onSelectAction(e) {
+        if(!(e.target instanceof Element)) return;
         const el = e.target.closest('.device-request--item');
         const els = this.$list.querySelectorAll('.device-request--item');
 
         if(el === undefined || el === null) return;
         if(el.id === undefined) return;
 
-        els.forEach(el => el.classList.remove('active'));
+        els.forEach(item => {
+            item.classList.remove('active');
+            item.setAttribute('aria-selected', 'false');
+        });
         el.classList.add('active');
+        el.setAttribute('aria-selected', 'true');
 
         this.select(parseInt(el.id));
     }
@@ -265,11 +289,19 @@ class ANTDeviceRequest extends HTMLElement {
     open() {
         this.status = 'opened';
         this.classList.add('active');
+        if(this.$dialog instanceof HTMLDialogElement && !this.$dialog.open) {
+            if(typeof this.$dialog.showModal === 'function') this.$dialog.showModal();
+            else this.$dialog.setAttribute('open', '');
+        }
     }
     close() {
         this.status = 'closed';
         this.clear();
         this.classList.remove('active');
+        if(this.$dialog instanceof HTMLDialogElement && this.$dialog.open) {
+            if(typeof this.$dialog.close === 'function') this.$dialog.close();
+            else this.$dialog.removeAttribute('open');
+        }
     }
     select(deviceNumber) {
         const channelId = this.devices.get(deviceNumber);
@@ -282,11 +314,11 @@ class ANTDeviceRequest extends HTMLElement {
         xf.dispatch('ant:search:pair', this.selected);
     }
     deviceItemTemplate(args = { deviceNumber: '--', deviceType: '--'}) {
-        return `<div class="device-request--item" id="${args.deviceNumber}" data-device-number="${args.deviceNumber}">
-        <div class="device-request--item--protocol">ANT+</div>
-        <div class="device-request--item--number">${args.deviceNumber}</div>
-        <div class="device-request--item--type">${args.deviceType}</div>
-     </div>`;
+        return `<button type="button" role="option" aria-selected="false" class="device-request--item" id="${args.deviceNumber}" data-device-number="${args.deviceNumber}">
+        <span class="device-request--item--protocol">ANT+</span>
+        <span class="device-request--item--number">${args.deviceNumber}</span>
+        <span class="device-request--item--type">${args.deviceType}</span>
+     </button>`;
     }
     add(channelId) {
         if(this.devices.has(channelId.deviceNumber)) return;

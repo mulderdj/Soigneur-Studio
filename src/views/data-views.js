@@ -13,6 +13,52 @@ import { TONES, cleanTone, toneLabel } from '../voice-coach/phrases.js';
 import { createBrowserSpeech } from '../voice-coach/speech.js';
 import { applyMaterialTheme, clearMaterialTheme, extractSeedFromFile, normalizeSeed } from '../theme-material.js';
 
+/**
+ * Bind pointer, click, and keyboard (Enter/Space) activation on an element
+ * without double-firing on real pointer clicks, while keeping synthetic
+ * pointerup and click events working.
+ * @param {Element | null} el
+ * @param {(e: Event) => void} fn
+ * @param {AddEventListenerOptions} [opts]
+ */
+function bindActivate(el, fn, opts) {
+    if(!el) return;
+    let lastPointerUp = 0;
+    /** @type {{x: number, y: number} | null} */
+    let down = null;
+    el.addEventListener('pointerdown', (e) => {
+        const pe = /** @type {PointerEvent} */ (e);
+        down = Number.isFinite(pe.clientX) ? {x: pe.clientX, y: pe.clientY} : null;
+    }, opts);
+    el.addEventListener('pointerup', (e) => {
+        const pe = /** @type {PointerEvent} */ (e);
+        if(pe.button && pe.button !== 0) { down = null; return; }
+        if(down && Number.isFinite(pe.clientX) && Math.hypot(pe.clientX - down.x, pe.clientY - down.y) > 12) {
+            down = null;
+            return;
+        }
+        down = null;
+        lastPointerUp = Date.now();
+        fn(e);
+    }, opts);
+    el.addEventListener('click', (e) => {
+        if(Date.now() - lastPointerUp < 400) return;
+        fn(e);
+    }, opts);
+    const nativeInteractive = el.localName === 'button' || el.localName === 'a' || el.localName === 'input' || el.localName === 'select';
+    if(!nativeInteractive) {
+        if(!el.hasAttribute('role')) el.setAttribute('role', 'button');
+        if(!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+        el.addEventListener('keydown', (e) => {
+            const ke = /** @type {KeyboardEvent} */ (e);
+            if(ke.key === 'Enter' || ke.key === ' ') {
+                ke.preventDefault();
+                fn(e);
+            }
+        }, opts);
+    }
+}
+
 
 //
 // DataView
@@ -710,7 +756,7 @@ class CompanionGroup extends DataView {
         this.$aux = this.querySelector('.companion-aux');
     }
     subs() {
-        this.addEventListener(`pointerup`, this.onPointerup.bind(this), this.signal);
+        bindActivate(this, this.onPointerup.bind(this), this.signal);
     }
     onPointerup() {
         this.active = !this.active;
@@ -748,7 +794,7 @@ class ZStack extends HTMLElement {
         if(this.hasSwitchSub) {
             xf.sub(this.$sub, this.onSwitch.bind(this), this.signal);
         } else {
-            this.addEventListener(`pointerup`, this.onSwitch.bind(this), this.signal);
+            bindActivate(this, this.onSwitch.bind(this), this.signal);
         }
 
         if(this.persistance) {
@@ -836,8 +882,8 @@ class PowerTargetControl extends DataView {
     }
     subs() {
         this.$input.addEventListener('change', this.onChange.bind(this), this.signal);
-        this.$inc.addEventListener('pointerup', this.onInc.bind(this), this.signal);
-        this.$dec.addEventListener('pointerup', this.onDec.bind(this), this.signal);
+        bindActivate(this.$inc, this.onInc.bind(this), this.signal);
+        bindActivate(this.$dec, this.onDec.bind(this), this.signal);
 
         xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
     }
@@ -1129,7 +1175,7 @@ class SwitchGroup extends HTMLElement {
         this.config();
 
         xf.sub(`db:${this.prop}`, this.onState.bind(this), this.signal);
-        this.addEventListener('pointerup', this.onSwitch.bind(this), this.signal);
+        bindActivate(this, this.onSwitch.bind(this), this.signal);
     }
     disconnectedCallback() {
         this.abortController.abort();
@@ -1303,14 +1349,18 @@ class ViewAction extends HTMLElement {
             throw Error(`need to setup action attribute on view-action `, self);
         }
 
-        this.addEventListener(on, (e) => {
+        const fire = (e) => {
             if(stopPropagation) {
                 e.stopPropagation();
             }
-            // console.log(`action${topic}`, action, stopPropagation);
             xf.dispatch(`action${topic}`, action);
             this.postAction();
-        }, this.signal);
+        };
+        if(on === 'pointerup') {
+            bindActivate(this, fire, this.signal);
+        } else {
+            this.addEventListener(on, fire, this.signal);
+        }
     }
     disconnectedCallback() {
         this.abortController.abort();
@@ -1397,7 +1447,7 @@ class ModalError extends HTMLElement {
         this.$message = this.querySelector(`.dialog--message`);
 
         xf.sub(`ui:modal:error:open`, this.onOpen.bind(this), this.signal);
-        this.$dismissBtn.addEventListener('pointerup', this.onClose.bind(this), this.signal);
+        bindActivate(this.$dismissBtn, this.onClose.bind(this), this.signal);
     }
     disconnectedCallback() {
         this.abortController.abort();
@@ -1482,7 +1532,7 @@ class VirtualStateSource extends DataView {
     }
     subs() {
         xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
-        this.addEventListener('pointerup', this.onEffect.bind(this), this.signal);
+        bindActivate(this, this.onEffect.bind(this), this.signal);
     }
     onUpdate(value) {
         this.state = value.virtualState;
@@ -1518,7 +1568,7 @@ class AutoPause extends DataView {
     }
     subs() {
         xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
-        this.addEventListener('pointerup', this.onEffect.bind(this), this.signal);
+        bindActivate(this, this.onEffect.bind(this), this.signal);
     }
     onUpdate(value) {
         this.state = value[this.key];
@@ -1671,7 +1721,7 @@ class Theme extends DataView {
     }
     subs() {
         xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
-        this.addEventListener('pointerup', this.onEffect.bind(this), this.signal);
+        bindActivate(this, this.onEffect.bind(this), this.signal);
     }
     onUpdate(value) {
         this.state = value.theme;
@@ -1707,7 +1757,7 @@ class PaletteLayout extends DataView {
         this.state = models.palette.state || models.palette.default;
         this.render();
         xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
-        this.addEventListener('pointerup', this.onEffect.bind(this), this.signal);
+        bindActivate(this, this.onEffect.bind(this), this.signal);
     }
     onUpdate(value) {
         this.state = models.palette.isValid(value) ? value : models.palette.default;
@@ -1893,9 +1943,9 @@ class SoundControl extends DataView {
         this.$volume = this.querySelector(this.selectors.volume);
     }
     subs() {
-        this.$mute.addEventListener(`pointerup`, this.onMute.bind(this), this.signal);
-        this.$down.addEventListener(`pointerup`, this.onDown.bind(this), this.signal);
-        this.$up.addEventListener(`pointerup`, this.onUp.bind(this), this.signal);
+        bindActivate(this.$mute, this.onMute.bind(this), this.signal);
+        bindActivate(this.$down, this.onDown.bind(this), this.signal);
+        bindActivate(this.$up, this.onUp.bind(this), this.signal);
         xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
     }
     onMute() {
@@ -1928,7 +1978,7 @@ class PowerMatchToggle extends DataView {
     }
     subs() {
         xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
-        this.addEventListener('pointerup', this.onEffect.bind(this), this.signal);
+        bindActivate(this, this.onEffect.bind(this), this.signal);
     }
     onUpdate(value) {
         this.state = Boolean(value?.[this.key]);
@@ -1958,7 +2008,7 @@ class FuellingReminderToggle extends DataView {
     }
     subs() {
         xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
-        this.addEventListener('pointerup', this.onEffect.bind(this), this.signal);
+        bindActivate(this, this.onEffect.bind(this), this.signal);
     }
     onUpdate(value) {
         this.state = Number(value?.[this.key]) || 0;
@@ -2138,6 +2188,7 @@ class CompatibilityCheck extends HTMLElement {
 customElements.define('compatibility-check', CompatibilityCheck);
 
 export {
+    bindActivate,
     DataView,
 
     TimerTime,

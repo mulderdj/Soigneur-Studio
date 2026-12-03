@@ -185,7 +185,11 @@ workout-item.workout {
     place-items: center;
     width: var(--tap);
     height: var(--tap);
+    padding: 0;
+    border: 0;
     border-radius: var(--radius-pill);
+    background: none;
+    color: inherit;
     cursor: pointer;
 }
 
@@ -243,6 +247,9 @@ workout-item.workout {
     place-items: center;
     width: 100%;
     height: 100%;
+    border: 0;
+    background: none;
+    color: inherit;
     font-weight: var(--weight-bold);
     cursor: pointer;
 }
@@ -362,9 +369,10 @@ textarea.editor--input {
     flex: 1 1 auto;
 }
 
-.editor--input:focus {
+.editor--input:focus-visible {
     border-color: var(--accent);
-    outline: none;
+    outline: var(--focus-w) solid var(--accent);
+    outline-offset: 1px;
 }
 
 .editor--table {
@@ -410,9 +418,10 @@ textarea.editor--input {
     text-align: center;
 }
 
-input.editor--td:focus {
+input.editor--td:focus-visible {
     background-color: var(--surface-2);
-    outline: none;
+    outline: var(--focus-w) solid var(--accent);
+    outline-offset: -2px;
 }
 
 .editor--td.power,
@@ -447,15 +456,21 @@ input.editor--td:focus {
 }
 
 .editor--icon {
-    box-sizing: content-box;
-    width: var(--icon);
-    height: var(--icon);
-    padding: var(--icon-pad);
+    width: var(--tap);
+    height: var(--tap);
+    padding: 0;
     border: var(--line-w) solid var(--border-control, var(--line));
     border-radius: var(--radius-s);
     background-color: var(--surface-2);
-    fill: var(--ink);
+    color: var(--ink);
+    fill: currentColor;
     cursor: pointer;
+}
+
+.editor--icon svg {
+    width: var(--icon);
+    height: var(--icon);
+    fill: currentColor;
 }
 
 .editor--icon:hover {
@@ -463,7 +478,7 @@ input.editor--td:focus {
 }
 
 .editor--save {
-    fill: var(--ink);
+    color: var(--ink);
     cursor: pointer;
 }
 }

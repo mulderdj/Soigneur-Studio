@@ -455,18 +455,12 @@ battery-level.critical::before { background-color: var(--danger); }
     gap: var(--space-1);
 }
 
-.sound--row svg.sound--item {
-    box-sizing: content-box;
-    width: var(--icon);
-    height: var(--icon);
-    padding: var(--icon-pad);
-    border-radius: var(--radius-pill);
-    fill: var(--ink);
-    cursor: pointer;
+.sound--row .sound--item {
+    color: var(--ink);
 }
 
-.sound--row svg.sound--item:hover {
-    background-color: var(--surface-2);
+.sound--row .sound--item svg {
+    fill: currentColor;
 }
 
 .sound--volume {
@@ -493,26 +487,18 @@ battery-level.critical::before { background-color: var(--danger); }
 /* ---------- ANT+ pairing dialog ---------- */
 
 #ant-device-request {
-    position: fixed;
-    inset: 0;
-    z-index: var(--z-modal);
-    display: none;
-    place-items: start center;
-    padding: var(--space-4);
-    background-color: var(--overlay);
+    display: contents;
 }
 
-#ant-device-request.active {
-    display: grid;
+.device-request--dialog {
+    padding: 0;
+    overflow: hidden;
+    text-align: left;
 }
 
 .device-request--wrapper {
-    width: min(560px, 100%);
-    border: var(--line-w) solid var(--line);
-    border-radius: var(--radius-m);
+    width: 100%;
     background-color: var(--surface);
-    box-shadow: var(--shadow);
-    overflow: hidden;
     text-align: left;
 }
 
@@ -524,8 +510,13 @@ battery-level.critical::before { background-color: var(--danger); }
     display: grid;
     grid-template-columns: 1fr 1fr 1fr;
     align-items: center;
+    width: 100%;
     min-height: var(--tap);
     padding: 0 var(--space-4);
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: left;
     cursor: pointer;
 }
 

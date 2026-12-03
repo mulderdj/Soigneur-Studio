@@ -1,6 +1,7 @@
 // @ts-check
 import { xf, exists, equals } from '../functions.js';
 import { models } from '../models/models.js';
+import { bindActivate } from './data-views.js';
 
 class IntInput extends HTMLInputElement {
     constructor() {
@@ -93,10 +94,12 @@ class EffectButton extends HTMLButtonElement {
         this.effect = this.getAttribute('effect');
     }
     connectedCallback() {
-        this.addEventListener('pointerup', this.onEffect.bind(this));
+        this._abort?.abort();
+        this._abort = new AbortController();
+        bindActivate(this, this.onEffect.bind(this), {signal: this._abort.signal});
     }
     disconnectedCallback() {
-        this.removeEventListener('pointerup', this.onEffect);
+        this._abort?.abort();
     }
     onEffect(e) {
         xf.dispatch(`ui:${this.effect}`);
@@ -114,11 +117,14 @@ class SetButton extends HTMLButtonElement {
         this.state = 0;
     }
     connectedCallback() {
-        xf.sub(`db:${this.prop}`, this.onUpdate.bind(this));
-        this.addEventListener('pointerup', this.onEffect.bind(this));
+        this._abort?.abort();
+        this._abort = new AbortController();
+        const signal = {signal: this._abort.signal};
+        xf.sub(`db:${this.prop}`, this.onUpdate.bind(this), signal);
+        bindActivate(this, this.onEffect.bind(this), signal);
     }
     disconnectedCallback() {
-        this.removeEventListener('pointerup', this.onEffect);
+        this._abort?.abort();
     }
     onEffect(e) {
         xf.dispatch(`ui:${this.effect}`, parseInt(this.state));

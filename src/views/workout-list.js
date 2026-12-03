@@ -2,6 +2,7 @@
 import { xf, exists, empty, equals, debounce, escapeHtml } from '../functions.js';
 import { models } from '../models/models.js';
 import { intervalsToGraph, courseToGraph, renderInfo } from './workout-graph.js';
+import { bindActivate } from './data-views.js';
 
 const radioOff = `
         <svg class="radio radio-off">
@@ -30,16 +31,17 @@ function workoutTemplate(workout) {
     const name = escapeHtml(workout.meta.name);
     const category = escapeHtml(workout.meta.category);
     const description = escapeHtml(workout.meta.description);
+    const selected = Boolean(workout.selected);
     return `<workout-item class='workout cf' id="${id}" metric="ftp">
                 <div class="workout--info">
                     <div class="workout--short-info">
-                        <div class="workout--summary">
+                        <div class="workout--summary" role="button" tabindex="0" aria-expanded="false">
                             <div class="workout--name">${name}</div>
                             <div class="workout--type">${category}</div>
                             <div class="workout--duration">${duration}</div>
-                            <div class="workout--select" id="btn${id}">${workout.selected ? radioOn : radioOff}
-                            </div>
-                            <div class="workout--options">${options}</div>
+                            <button type="button" class="workout--select" id="btn${id}" aria-label="Select ${name}" aria-pressed="${selected}">${selected ? radioOn : radioOff}
+                            </button>
+                            <button type="button" class="workout--options" aria-label="Options for ${name}" aria-expanded="false">${options}</button>
                         </div>
                     </div>
                     <div class="workout--full-info">
@@ -48,7 +50,7 @@ function workoutTemplate(workout) {
                     </div>
                 </div>
                 <div class="workout--actions">
-                    <span class="workout--remove">Delete</span>
+                    <button type="button" class="workout--remove" aria-label="Delete ${name}">Delete</button>
                 </div>
             </workout-item>`;
 }
@@ -171,11 +173,11 @@ class WorkoutListItem extends HTMLElement {
         this.viewPort = this.getViewPort();
 
         xf.sub('db:workout', this.onWorkout.bind(this), this.signal);
-        this.summary.addEventListener('pointerup', this.toggleExpand.bind(this), this.signal);
-        this.optionsBtn.addEventListener('pointerup', this.toggleOptions.bind(this), this.signal);
-        this.selectBtn.addEventListener('pointerup', this.onRadio.bind(this), this.signal);
+        bindActivate(this.summary, this.toggleExpand.bind(this), this.signal);
+        bindActivate(this.optionsBtn, this.toggleOptions.bind(this), this.signal);
+        bindActivate(this.selectBtn, this.onRadio.bind(this), this.signal);
 
-        this.removeBtn.addEventListener('pointerup', this.onRemove.bind(this), this.signal);
+        bindActivate(this.removeBtn, this.onRemove.bind(this), this.signal);
 
         this.addEventListener('mouseover', this.onHover.bind(this), this.signal);
         this.addEventListener('mouseout', this.onMouseOut.bind(this), this.signal);
@@ -186,7 +188,7 @@ class WorkoutListItem extends HTMLElement {
         this.abortController.abort();
     }
     toggleExpand(e) {
-        if(e.target.classList.contains('workout--options')) {
+        if(e?.target instanceof Element && e.target.closest('.workout--options, .workout--select')) {
             return;
         }
         if(this.isExpanded) {
@@ -198,10 +200,12 @@ class WorkoutListItem extends HTMLElement {
     expand() {
         this.description.style.display = 'block';
         this.isExpanded = true;
+        this.summary?.setAttribute('aria-expanded', 'true');
     }
     collapse() {
         this.description.style.display = 'none';
         this.isExpanded = false;
+        this.summary?.setAttribute('aria-expanded', 'false');
     }
     toggleSelect(id) {
         if(equals(this.id, id)) {
@@ -215,13 +219,16 @@ class WorkoutListItem extends HTMLElement {
     }
     select() {
         this.indicator.innerHTML = radioOn;
+        this.indicator.setAttribute('aria-pressed', 'true');
         this.isSelected = true;
     }
     diselect() {
         this.indicator.innerHTML = radioOff;
+        this.indicator.setAttribute('aria-pressed', 'false');
         this.isSelected = false;
     }
-    toggleOptions() {
+    toggleOptions(e) {
+        e?.stopPropagation?.();
         if(this.optionsActive) {
             this.hideOptions();
         } else {
@@ -232,11 +239,13 @@ class WorkoutListItem extends HTMLElement {
         this.infoCont.classList.remove('options-hide');
         this.infoCont.classList.add('options-show');
         this.optionsActive = true;
+        this.optionsBtn?.setAttribute('aria-expanded', 'true');
     }
     hideOptions() {
         this.infoCont.classList.remove('options-show');
         this.infoCont.classList.add('options-hide');
         this.optionsActive = false;
+        this.optionsBtn?.setAttribute('aria-expanded', 'false');
     }
     onWorkout(workout) {
         this.workout = workout;
