@@ -12,7 +12,14 @@ class FileHandler {
         TextPlain: 'text/plain',
     }
 
-    constructor(args) {}
+    constructor(args) {
+        /** @type {((blob: Blob, name: string, mimeType: string) => Promise<void> | void) | null} */
+        this.exporter = null;
+    }
+    /** @param {((blob: Blob, name: string, mimeType: string) => Promise<void> | void) | null} fn */
+    setExporter(fn) {
+        this.exporter = fn;
+    }
     readTextFile(file) {
         const self = this;
         const reader = new FileReader();
@@ -57,18 +64,33 @@ class FileHandler {
         const self = this;
         return new Blob([buffer], {type: type ?? self.Type.OctetStream});
     }
+    save(buffer, name, type) {
+        const blob = buffer instanceof Blob ? buffer : this.toBlob(buffer, type);
+        const mimeType = type ?? (blob.type || this.Type.OctetStream);
+        if(typeof this.exporter === 'function') {
+            return Promise.resolve(this.exporter(blob, name, mimeType)).catch(err => {
+                console.warn(':file :export', err);
+                this._downloadBlob(blob, name);
+            });
+        }
+        this._downloadBlob(blob, name);
+        return Promise.resolve();
+    }
+    _downloadBlob(blob, name) {
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        const url = window.URL.createObjectURL(blob);
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+    }
     download() {
         const self = this;
         return function (buffer, name, type) {
-            const a = document.createElement('a');
-            a.style.display = 'none';
-            const url = window.URL.createObjectURL(self.toBlob(buffer, type));
-            a.href = url;
-            a.download = name;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+            return self.save(buffer, name, type);
         };
     };
 }

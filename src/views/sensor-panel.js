@@ -17,6 +17,7 @@ import { sensors } from '../sensors.js';
 import { esc } from './training/format.js';
 import { SENSORS, icon } from './sensor-icons.js';
 import { bleLog } from '../ble/ble-log.js';
+import { fileHandler } from '../file.js';
 
 const LOG_SHOWN = 30;
 
@@ -26,14 +27,7 @@ function clock(t) {
 }
 
 function saveJson(data, name) {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], {type: 'application/json'}));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    fileHandler.save(JSON.stringify(data, null, 1), name, 'application/json');
 }
 
 function stamp() {

@@ -113,6 +113,10 @@ svg {
     padding: 0;
 }
 
+.page:not(#home-page) {
+    padding-top: env(safe-area-inset-top, 0px);
+}
+
 .page.active {
     display: block;
 }
@@ -121,7 +125,7 @@ svg {
     width: 100%;
     max-width: var(--content-max);
     margin: 0 auto;
-    padding: calc(var(--space-2) + env(safe-area-inset-top, 0px))
+    padding: var(--space-2)
              calc(var(--space-2) + env(safe-area-inset-right, 0px))
              var(--space-2)
              calc(var(--space-2) + env(safe-area-inset-left, 0px));
@@ -134,7 +138,7 @@ svg {
 
 @media (min-width: 600px) {
     .page-content {
-        padding: calc(var(--space-3) + env(safe-area-inset-top, 0px))
+        padding: var(--space-3)
                  calc(var(--space-3) + env(safe-area-inset-right, 0px))
                  var(--space-3)
                  calc(var(--space-3) + env(safe-area-inset-left, 0px));

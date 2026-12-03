@@ -27,9 +27,9 @@
     gap: var(--ride-gap);
     height: calc(100dvh - var(--app-bar-h) - env(safe-area-inset-bottom, 0px));
     padding: calc(var(--ride-pad) + env(safe-area-inset-top, 0px))
-             calc(var(--ride-pad) + env(safe-area-inset-right, 0px))
+             calc(var(--ride-pad) + max(env(safe-area-inset-right, 0px), var(--cutout-right, 0px)))
              var(--ride-pad)
-             calc(var(--ride-pad) + env(safe-area-inset-left, 0px));
+             calc(var(--ride-pad) + max(env(safe-area-inset-left, 0px), var(--cutout-left, 0px)));
     text-align: left;
 }
 
@@ -86,7 +86,7 @@
        header moves up into the status bar's band, and the icon the camera
        hole would cover steps aside (src/platform/android/cutout.js) */
     .is-native-app body.is-app-full .ride {
-        height: calc(100dvh - var(--app-bar-h));
+        height: calc(100dvh - var(--app-bar-h) - env(safe-area-inset-bottom, 0px));
         padding-top: var(--ride-pad);
         padding-bottom: var(--ride-pad);
     }

@@ -13,6 +13,7 @@ import { api, ApiError } from '../account/api.js';
 import { syncNow, status as syncStatus } from '../account/sync.js';
 import { completeSignIn } from '../account/sign-in.js';
 import { syncCounts, garminCounts } from './training/format.js';
+import { fileHandler } from '../file.js';
 import './sharing-panel.js';
 
 function esc(s) {
@@ -668,13 +669,7 @@ class RiderMenu extends HTMLElement {
         const res = await api.raw(`/me/activities/${encodeURIComponent(id)}/fit`);
         const blob = await res.blob();
         const name = (res.headers.get('content-disposition') ?? '').match(/filename="([^"]+)"/)?.[1] ?? 'ride.fit';
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        await fileHandler.save(blob, name, blob.type || fileHandler.Type.OctetStream);
         return name;
     }
 

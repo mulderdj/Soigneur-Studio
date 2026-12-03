@@ -37,6 +37,7 @@ import { readinessSource } from '../training/readiness-source.js';
 import '../sensors.js';
 import '../account/sync.js';
 import './rider-menu.js';
+import { startNavigation } from './navigation.js';
 
 ReadinessNote.source = readinessSource;
 
@@ -144,6 +145,7 @@ if(typeof window !== 'undefined') {
 
 function start() {
     console.log('start views.');
+    startNavigation();
     // a tap on a figure's label explains it (glossary.js)
     if(typeof document !== 'undefined') startTermTips(document);
 }

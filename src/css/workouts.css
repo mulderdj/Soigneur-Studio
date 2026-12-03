@@ -5,6 +5,7 @@
 
 @layer pages {
 .workouts__tabs {
+    padding-top: 0;
     padding-bottom: 0;
 }
 

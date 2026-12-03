@@ -25,6 +25,24 @@ function topHoles({rects = [], height = 0} = {}) {
     return rects.filter(r => r.top <= 1 && (!(height > 0) || r.bottom < height * 0.2));
 }
 
+/**
+ * Landscape side camera holes, returning horizontal padding needed on left/right.
+ * @param {{rects?: Box[], width?: number}} c
+ * @returns {{left: number, right: number}}
+ */
+function sideHoles({rects = [], width = 0} = {}) {
+    let left = 0, right = 0;
+    for(const r of rects) {
+        if(r.left <= 1 && (!(width > 0) || r.right < width * 0.2)) {
+            left = Math.max(left, Math.ceil(r.right));
+        }
+        if(width > 0 && r.right >= width - 1 && r.left > width * 0.8) {
+            right = Math.max(right, Math.ceil(width - r.left));
+        }
+    }
+    return {left, right};
+}
+
 /** @param {Box} a @param {Box} b */
 function overlaps(a, b) {
     return a.left < b.right + MARGIN && a.right > b.left - MARGIN &&
@@ -92,13 +110,36 @@ function fitAroundHoles(header, holes) {
 
 async function applyCutout() {
     const header = /** @type {HTMLElement | null} */ (document.querySelector('.ride__header'));
-    if(!header) return;
-    if(!document.body.classList.contains('is-app-full')) { reset(header); return; }
     try {
-        fitAroundHoles(header, topHoles(await Cutout.get()));
+        const info = await Cutout.get();
+        const sides = sideHoles(info);
+        if(sides.left > 0) document.documentElement.style.setProperty('--cutout-left', `${sides.left}px`);
+        else document.documentElement.style.removeProperty('--cutout-left');
+        if(sides.right > 0) document.documentElement.style.setProperty('--cutout-right', `${sides.right}px`);
+        else document.documentElement.style.removeProperty('--cutout-right');
+
+        if(!header) return;
+        if(!document.body.classList.contains('is-app-full')) { reset(header); return; }
+        fitAroundHoles(header, topHoles(info));
     } catch(e) {
         console.warn(':native :cutout', e);
     }
+}
+
+/**
+ * Export a Blob via the Android FileProvider share sheet.
+ * @param {Blob} blob
+ * @param {string} name
+ * @param {string} mimeType
+ */
+async function shareNativeFile(blob, name, mimeType) {
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    let bin = '';
+    const chunk = 0x8000;
+    for(let i = 0; i < buf.length; i += chunk) {
+        bin += String.fromCharCode(...buf.subarray(i, i + chunk));
+    }
+    await Cutout.shareFile({name, mimeType, data: btoa(bin)});
 }
 
 function startCutout() {
@@ -121,4 +162,4 @@ function startCutout() {
     else watch();
 }
 
-export { topHoles, fitAroundHoles, applyCutout, startCutout };
+export { topHoles, sideHoles, fitAroundHoles, applyCutout, startCutout, shareNativeFile };
