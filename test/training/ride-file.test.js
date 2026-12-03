@@ -5,8 +5,9 @@ import './fake-idb.js';
 import { idb } from '../../src/storage/idb.js';
 import { history } from '../../src/training/history.js';
 import { ApiError } from '../../src/account/api.js';
+import { rideFiles } from '../../src/training/ride-files.js';
 
-const STORES = ['session', 'workouts', 'activity', 'rideSummaries', 'plan', 'externalRides', 'hiddenRides', 'wellness', 'rideRatings', 'rideIntervals'];
+const STORES = ['session', 'workouts', 'activity', 'rideSummaries', 'plan', 'externalRides', 'hiddenRides', 'wellness', 'rideRatings', 'rideIntervals', 'rideFiles'];
 let n = 0;
 const fitBytes = tag => { const b = new Uint8Array(40).fill(tag); b[0] = 14; b.set([46, 70, 73, 84], 8); return b; };
 
@@ -35,6 +36,28 @@ describe('a ride\'s file for the ride page', () => {
         expect(await history.rideFile('icu-i3')).toMatchObject({reason: 'offline'});
         history.connect({linked: () => false, api: null});
         expect(await history.rideFile('garmin-1')).toMatchObject({reason: 'no-account'});
+    });
+});
+
+describe('Garmin and intervals.icu files kept for offline', () => {
+    beforeEach(() => localStorage.clear());
+    test('fetched once, then opened without the server', async () => {
+        history.connect({linked: () => true, api: {raw: async () => { const b = fitBytes(5); return {arrayBuffer: async () => b.buffer}; }}});
+        await history.rideFile('garmin-5');
+        history.connect({linked: () => true, api: {raw: async () => { throw new ApiError(0, 'The account server cannot be reached.'); }}});
+        const out = await history.rideFile('garmin-5');
+        expect(out.view.getUint8(20)).toBe(5);
+    });
+    test('the least recently opened go beyond the kept count; none keeps nothing', async () => {
+        await rideFiles.setCapacity(25);
+        for(let i = 0; i < 27; i++) await rideFiles.put(`garmin-${i}`, fitBytes(i).buffer);
+        expect((await rideFiles.usage()).count).toBe(25);
+        expect(await rideFiles.get('garmin-0')).toBeNull();
+        expect(await rideFiles.get('garmin-26')).not.toBeNull();
+        await rideFiles.setCapacity(0);
+        expect((await rideFiles.usage()).count).toBe(0);
+        await rideFiles.put('garmin-x', fitBytes(1).buffer);
+        expect((await rideFiles.usage()).count).toBe(0);
     });
 });
 

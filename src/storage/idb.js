@@ -13,6 +13,7 @@ const DEFAULT_STORES = [
     'wellness',
     'rideRatings',
     'rideIntervals',
+    'rideFiles',
 ];
 
 function wrapRequest(request) {

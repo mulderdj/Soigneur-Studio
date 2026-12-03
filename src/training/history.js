@@ -25,6 +25,7 @@ import { analyseRun, bestEfforts, isRunSport, EFFORT_DISTANCES } from '../analys
 import { matchRide } from './plan.js';
 import { isGoalEvent, normalizeGoalEvent, goalEventsFromPlan } from './season.js';
 import { mergeRides } from './merge.js';
+import { rideFiles } from './ride-files.js';
 import { effectiveLoad, restingHrOn } from './load-sources.js';
 
 const SUMMARIES = 'rideSummaries';
@@ -222,6 +223,7 @@ async function deleteRide(id) {
     const outside = !!(await idb.get(EXTERNAL, id).catch(() => null)) || /^(icu|garmin|fit)-/.test(id);
     await Promise.all([
         idb.remove('activity', id).catch(() => {}),
+        rideFiles.remove(id),
         idb.remove(SUMMARIES, id).catch(() => {}),
         outside ? idb.put(EXTERNAL, {id, deleted: true, pendingDelete: true}).catch(() => {}) : idb.remove(EXTERNAL, id).catch(() => {}),
         idb.remove(HIDDEN, id).catch(() => {}),
@@ -539,7 +541,9 @@ async function backfillRuns({today = new Date().toISOString().slice(0, 10), days
     for(const r of todo) {
         try {
             const res = await remote.api.raw(`/me/rides/${encodeURIComponent(r.id)}/file`);
-            const view = new DataView(await res.arrayBuffer());
+            const buf = await res.arrayBuffer();
+            const view = new DataView(buf);
+            await rideFiles.put(r.id, buf);
             const existing = await idb.get(EXTERNAL, r.id);
             if(existing && !existing.deleted) await enrichRunFromFit(existing, view, {notify: false});
             read++;
@@ -585,18 +589,23 @@ async function enrichExternalFromFit(id, view) {
     } catch(e) { /* leave summary as is */ }
 }
 
-// a ride's .fit for the ride page: this device's copy (own rides), else the
-// account server (which fetches Garmin and intervals.icu rides). Never
-// throws: {view} or {reason, message}
+// a ride's .fit for the ride page: this device's copy (own rides, or a
+// Garmin / intervals.icu file kept from before), else the account server
+// (which fetches Garmin and intervals.icu rides), kept for next time.
+// Never throws: {view} or {reason, message}
 async function rideFile(id) {
     try {
         const local = await idb.get('activity', id);
         if(local?.blob) return {view: await toDataView(local.blob)};
     } catch(e) { /* not on this device */ }
+    const kept = await rideFiles.get(id);
+    if(kept) return {view: kept};
     if(!remote.linked() || !remote.api) return {reason: 'no-account', message: 'Sign in to your account to open this ride.'};
     try {
         const res = await remote.api.raw(`/me/rides/${encodeURIComponent(id)}/file`);
-        const view = new DataView(await res.arrayBuffer());
+        const buf = await res.arrayBuffer();
+        const view = new DataView(buf);
+        await rideFiles.put(id, buf);
         await enrichExternalFromFit(id, view);
         return {view};
     } catch(e) {

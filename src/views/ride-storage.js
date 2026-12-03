@@ -2,11 +2,13 @@
 //
 // Rides kept on this device: how many (a per-rider setting), how many there
 // are and the space their files take, with a warning when that may not fit.
+// Below it, how many Garmin / intervals.icu ride files are kept for offline.
 //
 
 import { xf } from '../functions.js';
 import { models } from '../models/models.js';
 import { confirmAction } from './confirm.js';
+import { rideFiles } from '../training/ride-files.js';
 
 const MB = 1024 * 1024;
 const LOW_SPACE = 200 * MB;   // free space under this: warn
@@ -32,10 +34,22 @@ class RideStorage extends HTMLElement {
                 <span class="ride-storage__usage" aria-live="polite"></span>
             </div>
             <p class="ride-storage__warn card__note" hidden></p>
+            <div class="ride-storage__row">
+                <label class="ride-storage__label" for="ride-storage-files">Garmin &amp; intervals.icu files kept for offline</label>
+                <select id="ride-storage-files" class="input ride-storage__select">${rideFiles.choices
+                    .map(n => `<option value="${n}">${n === 0 ? 'None' : n}</option>`).join('')}</select>
+                <span class="ride-storage__usage ride-storage__files-usage" aria-live="polite"></span>
+            </div>
         `;
         this.$select = /** @type {HTMLSelectElement} */ (this.querySelector('select'));
         this.$usage = this.querySelector('.ride-storage__usage');
         this.$warn = /** @type {HTMLElement} */ (this.querySelector('.ride-storage__warn'));
+        this.$files = /** @type {HTMLSelectElement} */ (this.querySelector('#ride-storage-files'));
+        this.$filesUsage = this.querySelector('.ride-storage__files-usage');
+        this.$files.addEventListener('change', async () => {
+            await rideFiles.setCapacity(parseInt(this.$files.value, 10));
+            this.refresh();
+        }, signal);
 
         this.$select.addEventListener('change', () => this.onChange(), signal);
         for(const topic of ['activity:restore', 'activity:add', 'activity:trimmed', 'rides:kept']) {
@@ -68,6 +82,12 @@ class RideStorage extends HTMLElement {
         let usage = {count: 0, bytes: 0};
         try { usage = await models.activity.usage(); } catch(e) { /* storage not ready */ }
         this.$usage.textContent = `${usage.count}/${cap === 0 ? '∞' : cap} rides · ${formatBytes(usage.bytes)}`;
+
+        const fileCap = rideFiles.capacity();
+        this.$files.value = String(fileCap);
+        let files = {count: 0, bytes: 0};
+        try { files = await rideFiles.usage(); } catch(e) { /* storage not ready */ }
+        this.$filesUsage.textContent = `${files.count}/${fileCap} files · ${formatBytes(files.bytes)}`;
 
         let free = null;
         try {
