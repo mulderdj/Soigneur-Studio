@@ -69,6 +69,7 @@ class RidePage extends HTMLElement {
         this.abort = new AbortController();
         const signal = {signal: this.abort.signal};
         this.addEventListener('click', async e => {
+            if(e.target.closest?.('[data-rp-retry]') && this.rideId) { this.open(this.rideId); return; }
             if(e.target.closest('[data-rp-back]')) { this.back(); return; }
             if(e.target.closest('[data-rp-delete]') && this.rideId && this.canDelete()) {
                 const kind = activityNoun(this.summary);
@@ -140,7 +141,7 @@ class RidePage extends HTMLElement {
         try {
             const [got, context] = await Promise.all([src.ride(id), src.context(summary)]);
             if(token !== this.token) return;
-            if(!got.ride) { this.renderProblem(problemText(got.reason, summary)); return; }
+            if(!got.ride) { this.renderProblem(problemText(got.reason, summary), got.reason); return; }
             const ride = got.ride;
             // the FTP the ride was ridden with (kept in its summary), else today's
             context.ftp = summary.ftp > 0 ? summary.ftp : context.ftp;
@@ -254,8 +255,13 @@ class RidePage extends HTMLElement {
         if(this.closest('.page.active')) placeRiderMenu();
     }
 
-    renderProblem(text) {
-        this.querySelector('.rp-body').innerHTML = `<p class="rp-problem card">${esc(text)}</p>`;
+    // what the rider can do about it: sign in / reconnect in the account menu, or try again
+    renderProblem(text, reason = '') {
+        const open = ['no-account', 'not-connected'].includes(reason);
+        const retry = ['offline', 'refused'].includes(reason) || !reason;
+        const action = open ? `<button type="button" class="btn btn--secondary" data-open-rider-tab="account">Open account</button>`
+            : retry ? `<button type="button" class="btn btn--secondary" data-rp-retry>Try again</button>` : '';
+        this.querySelector('.rp-body').innerHTML = `<div class="rp-problem card"><p>${esc(text)}</p>${action}</div>`;
     }
 
     renderRide() {

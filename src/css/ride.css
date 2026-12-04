@@ -2315,3 +2315,13 @@ mode-lock-toggle .mode-lock--toggle--icon {
         cursor: pointer;
     }
 }
+
+/* a sensor lost mid-ride: the tiles it feeds dim so a frozen number is not mistaken for a live one */
+body[data-lost~="hr"] heart-rate-value,
+body[data-lost~="power"] power-value,
+body[data-lost~="cadence"] cadence-value,
+body[data-lost~="speed"] speed-value {
+    opacity: 0.4;
+    text-decoration: line-through;
+    text-decoration-thickness: 2px;
+}

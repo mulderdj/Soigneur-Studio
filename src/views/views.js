@@ -21,6 +21,7 @@ import './workout-graph.js';
 import './moxy-graph.js';
 import './watch.js';
 import './toast.js';
+import './sensor-dropout.js';
 import './keyboard.js';
 import './training-dashboard.js';
 import './ride-screens.js';
