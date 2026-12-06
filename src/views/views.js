@@ -4,6 +4,7 @@ import './connection-switch.js';
 import { startTermTips } from './term-tips.js';
 import './device-list.js';
 import './server-address.js';
+import './language-select.js';
 import './welcome.js';
 import './data-views.js';
 import './effect-views.js';
