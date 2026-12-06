@@ -63,7 +63,7 @@ class SharingPanel extends HTMLElement {
                     <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="end-share" data-id="${esc(s.id)}">Stop sharing</button>
                 </div>
             </div>`).join('')}
-            <form class="rm--form" data-form="share">
+            <form class="rm--form stack" data-form="share">
                 <label class="field">Username <input class="input" name="username" maxlength="32" placeholder="their username" required autocomplete="off"></label>
                 <div class="sharing__ticks">${PERMS.map(([k, label, title]) =>
                     `<label class="sharing__tick" title="${esc(title)}"><input type="checkbox" name="${k}"> ${label}</label>`).join('')}</div>

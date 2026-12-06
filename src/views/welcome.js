@@ -115,13 +115,13 @@ class WelcomeScreen extends HTMLElement {
         const pw = (name, auto) => `<label class="field">Password <input class="input" name="${name}" type="password" autocomplete="${auto}" ${auto === 'new-password' ? 'minlength="12"' : ''} required></label>`;
         let form = '';
         if(m === 'server') {
-            form = `<form class="welcome__form" data-form="server">
+            form = `<form class="welcome__form stack" data-form="server">
                 <label class="field">Address of your Soigneur server <input class="input" name="server" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="192.168.1.20:8443" required value="${esc(this.server ?? '')}"></label>
                 <button type="submit" class="btn btn--primary">Connect</button>
             </form>`;
         } else if(m === 'setup') {
             form = `<p class="welcome__lead">This server has no accounts yet. The first one becomes the admin, who then makes accounts for the other athletes.</p>
-            <form class="welcome__form" data-form="setup">
+            <form class="welcome__form stack" data-form="setup">
                 <label class="field">Username <input class="input" name="username" autocomplete="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{1,31}"></label>
                 <label class="field">Display name <input class="input" name="displayName" maxlength="64"></label>
                 ${pw('password', 'new-password')}
@@ -130,7 +130,7 @@ class WelcomeScreen extends HTMLElement {
                 <button type="submit" class="btn btn--primary">Create the admin account</button>
             </form>`;
         } else {
-            form = `<form class="welcome__form" data-form="sign-in">
+            form = `<form class="welcome__form stack" data-form="sign-in">
                 <label class="field">Username <input class="input" name="username" autocomplete="username" required></label>
                 ${pw('password', 'current-password')}
                 <button type="submit" class="btn btn--primary">Sign in</button>

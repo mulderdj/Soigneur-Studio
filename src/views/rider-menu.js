@@ -327,8 +327,8 @@ class RiderMenu extends HTMLElement {
             </div>
             ${isCoach() ? `<p class="rm--note">A coach account follows its athletes: their activities, plans and progress are on the Feed, Plan and Progress pages.</p>` : `
             <h3 class="rm--h">Athlete metrics</h3>
-            <form class="rm--metrics" data-form="metrics">
-                <div class="rm--metrics-grid">
+            <form class="rm--metrics stack stack--tight" data-form="metrics">
+                <div class="rm--metrics-grid grid-2">
                     <label class="field"><span class="field__label">FTP <span class="rm--unit">(W)</span></span>
                         <input class="input" name="ftp" type="number" min="0" max="500" step="1" inputmode="numeric" value="${esc(this._ftp)}" required>
                     </label>
@@ -401,12 +401,12 @@ class RiderMenu extends HTMLElement {
                 <h3 class="rm--h">Sharing</h3>
                 <sharing-panel class="rm--sharing"></sharing-panel>
                 <h3 class="rm--h">Display name</h3>
-                <form class="rm--form rm--inline" data-form="display-name">
+                <form class="rm--form stack rm--inline" data-form="display-name">
                     <input class="input" name="displayName" maxlength="64" value="${esc(r.name)}" aria-label="Display name" required>
                     <button type="submit" class="btn rm--btn">Save</button>
                 </form>
                 <h3 class="rm--h">Change password</h3>
-                <form class="rm--form" data-form="password">
+                <form class="rm--form stack" data-form="password">
                     <label class="field">Current password <input class="input" name="currentPassword" type="password" autocomplete="current-password" required></label>
                     <label class="field">New password <input class="input" name="newPassword" type="password" autocomplete="new-password" minlength="12" required></label>
                     <p class="rm--note">At least 12 characters. A few unrelated words make a strong one.</p>
@@ -425,7 +425,7 @@ class RiderMenu extends HTMLElement {
         this.$body.innerHTML = `
             ${this.server.needsSetup ? `
                 <p class="rm--lead">This server has no accounts yet. The first account becomes the admin, who then creates accounts for the other athletes.</p>
-                <form class="rm--form" data-form="register">
+                <form class="rm--form stack" data-form="register">
                     <label class="field">Username <input class="input" name="username" autocomplete="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{1,31}"></label>
                     <label class="field">Display name <input class="input" name="displayName" maxlength="64" value="${esc(r.name)}"></label>
                     <label class="field">Password <input class="input" name="password" type="password" autocomplete="new-password" minlength="12" required></label>
@@ -434,14 +434,14 @@ class RiderMenu extends HTMLElement {
                 </form>` : `
                 <p class="rm--lead">${relink ? `Sign in again as @${esc(r.account.username)} to resume syncing.` :
                     `Sign in to sync <b>${esc(r.name)}</b> across your devices.`}</p>
-                <form class="rm--form" data-form="login">
+                <form class="rm--form stack" data-form="login">
                     <label class="field">Username <input class="input" name="username" autocomplete="username" required value="${relink ? esc(r.account.username) : ''}"></label>
                     <label class="field">Password <input class="input" name="password" type="password" autocomplete="current-password" required></label>
                     <button type="submit" class="btn rm--btn rm--primary btn--primary">Sign in</button>
                 </form>
                 ${this.server.signup ? `
                 <h3 class="rm--h">New here?</h3>
-                <form class="rm--form" data-form="register">
+                <form class="rm--form stack" data-form="register">
                     <label class="field">Username <input class="input" name="username" autocomplete="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{1,31}"></label>
                     <label class="field">Display name <input class="input" name="displayName" maxlength="64" value="${esc(r.name)}"></label>
                     <label class="field">Password <input class="input" name="password" type="password" autocomplete="new-password" minlength="12" required></label>
@@ -466,7 +466,7 @@ class RiderMenu extends HTMLElement {
         if(s.enabled) {
             box.innerHTML = `<p class="rm--note">On: signing in also asks for a code from your authenticator app. ${s.backupCodesLeft} backup code${s.backupCodesLeft === 1 ? '' : 's'} left.</p>
                 ${s.required ? '<p class="rm--note">This server requires it for your account.</p>' : `
-                <form class="rm--form" data-form="2fa-off">
+                <form class="rm--form stack" data-form="2fa-off">
                     <label class="field">Password <input class="input" name="password" type="password" autocomplete="current-password" required></label>
                     <button type="submit" class="btn rm--btn">Turn off</button>
                 </form>`}`;
@@ -475,7 +475,7 @@ class RiderMenu extends HTMLElement {
         if(setup) {
             box.innerHTML = `<p class="rm--note">Add Soigneur Studio to an authenticator app (Google or Microsoft Authenticator, 2FAS, Aegis, a password manager): <a href="${esc(setup.uri)}">open it in the app</a> on this phone, or type this key there:</p>
                 <p><code class="rm--key">${esc(setup.secret)}</code></p>
-                <form class="rm--form" data-form="2fa-on">
+                <form class="rm--form stack" data-form="2fa-on">
                     <label class="field">The 6-digit code it shows <input class="input" name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
                     <button type="submit" class="btn rm--btn rm--primary btn--primary">Turn on</button>
                 </form>`;
@@ -587,7 +587,7 @@ class RiderMenu extends HTMLElement {
                     <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="revoke-ai" data-id="${esc(t.id)}">Remove</button>
                 </div>
             </div>`).join('')}
-            <form class="rm--form" data-form="ai-access">
+            <form class="rm--form stack" data-form="ai-access">
                 <label class="field">Name <input class="input" name="name" maxlength="60" placeholder="Claude Code on my PC" required></label>
                 <label class="field">May
                     <select class="input" name="scope">
@@ -698,7 +698,7 @@ class RiderMenu extends HTMLElement {
                     </span>
                 </li>`).join('')}
             </ul>
-            <form class="rm--form rm--inline" data-form="add-rider">
+            <form class="rm--form stack rm--inline" data-form="add-rider">
                 <label class="field">New athlete <input class="input" name="name" maxlength="40" placeholder="Name" required></label>
                 <button type="submit" class="btn rm--btn rm--primary btn--primary">Add athlete</button>
             </form>
@@ -735,7 +735,7 @@ class RiderMenu extends HTMLElement {
                         </tr>`).join('')}</tbody>
                 </table></div>
                 <h3 class="rm--h">Add an account</h3>
-                <form class="rm--form rm--grid" data-form="add-user">
+                <form class="rm--form stack rm--grid" data-form="add-user">
                     <label class="field">Username <input class="input" name="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{1,31}"></label>
                     <label class="field">Display name <input class="input" name="displayName" maxlength="64"></label>
                     <label class="field">Temporary password <input class="input" name="password" type="text" minlength="12" required autocomplete="off"></label>
