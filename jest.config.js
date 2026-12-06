@@ -10,7 +10,8 @@ module.exports = {
         "<rootDir>/test/visual/"
     ],
     "moduleNameMapper": {
-        "^@daft/ui/(.*)$": "<rootDir>/packages/ui/$1"
+        "^@daft/ui/(.*)$": "<rootDir>/packages/ui/$1",
+        "\\.css$": "<rootDir>/test/style-mock.js"
     },
     "transform": {
         "^.+\\.js$": ["babel-jest", {

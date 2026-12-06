@@ -37,6 +37,7 @@
     "src/workouts/**/*.js",
     "src/account/**/*.js",
     "src/*.js",
+    "src/css.d.ts",
     "packages/ui/components/**/*.js",
     "server/**/*.js"
   ],
