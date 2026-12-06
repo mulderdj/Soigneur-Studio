@@ -9,6 +9,9 @@ module.exports = {
         "<rootDir>/server/",
         "<rootDir>/test/visual/"
     ],
+    "moduleNameMapper": {
+        "^@daft/ui/(.*)$": "<rootDir>/packages/ui/$1"
+    },
     "transform": {
         "^.+\\.js$": ["babel-jest", {
             "plugins": ["@babel/plugin-transform-modules-commonjs"]

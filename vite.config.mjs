@@ -63,6 +63,11 @@ export default defineConfig({
     root: SRC,
     base: '/',
     plugins: [soigneurPwaPlugin()],
+    resolve: {
+        alias: {
+            '@daft/ui': path.join(ROOT, 'packages/ui'),
+        },
+    },
     // the Android app's account server (npm run android); empty: the same origin
     define: {
         __SOIGNEUR_API_ORIGIN__: JSON.stringify(process.env.SOIGNEUR_API_ORIGIN ?? ''),
@@ -74,6 +79,9 @@ export default defineConfig({
         port: 1234,
         strictPort: true,
         https: httpsConfig(),
+        fs: {
+            allow: [ROOT],
+        },
         proxy: {
             '/api': 'http://localhost:3000',
         },
