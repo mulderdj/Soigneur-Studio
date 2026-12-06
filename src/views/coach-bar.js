@@ -216,7 +216,7 @@ class CoachBar extends HTMLElement {
         const allows = v ? ['training', v.health ? 'health' : '', v.plan ? 'plan' : '', v.comment ? 'comments' : ''].filter(Boolean).join(', ') : '';
         const me = riders.current()?.account?.username ?? '';
         this.innerHTML = `
-            <div class="coach-bar">
+            <div class="coach-bar cluster cluster--wrap">
                 ${this.shares.length ? `<div class="cb">
                     <button type="button" class="btn cb-who" aria-haspopup="listbox" aria-expanded="false" title="Whose training">
                         <span class="cb-avatar" aria-hidden="true">${team ? '👥' : initial(name)}</span>

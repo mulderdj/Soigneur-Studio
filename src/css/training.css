@@ -56,12 +56,6 @@
 .rd[data-state="take-care"] { --rd-color: var(--warn); }
 .rd[data-state="rest"]      { --rd-color: var(--danger); }
 
-.rd-head {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-}
-
 .rd-dot {
     flex: none;
     width: 28px;
@@ -129,7 +123,6 @@
 .tl-inspector-host { margin-bottom: var(--space-3); }
 .tl-edit__actions button { min-height: var(--tap); }
 .tl-edit__note { color: var(--muted); font-size: var(--text-s); }
-.tl-edit__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 .tl-live {
     position: absolute;
@@ -159,13 +152,6 @@
 coach-bar:not([hidden]) {
     display: block;
     margin-bottom: var(--space-2);
-}
-
-.coach-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
 }
 
 .coach-bar__who {
@@ -886,12 +872,6 @@ coach-bar:not([hidden]) {
     grid-column: 1 / -1;
 }
 
-.dd-goal-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-}
-
 .dd-library {
     max-height: 40dvh;
     overflow-y: auto;
@@ -1016,7 +996,6 @@ uplot-card, .uc-card { position: relative; overflow: visible; }
     font-variant-numeric: tabular-nums;
 }
 .mc-from { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mc-using { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 
 .pp-row {
     display: grid;
