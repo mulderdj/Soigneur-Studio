@@ -13,8 +13,9 @@ import { riders } from '../../riders.js';
 import { coachView } from '../../coach/viewing.js';
 import { createCommenter } from '../../coach/comments.js';
 import { esc } from '../training/format.js';
+import { t, onLocaleChange } from '../../i18n/index.js';
 
-const ROLE = {athlete: 'Athlete', coach: 'Coach', ai: 'AI'};
+const roleLabel = r => (r === 'coach' ? t('analysis.roleCoach') : r === 'ai' ? t('analysis.roleAi') : t('analysis.roleAthlete'));
 const MAX = 4000;
 
 // comments are on with an account: your own rides, or an athlete's under a
@@ -26,14 +27,14 @@ function commenterNow() {
     return createCommenter({api});
 }
 
-const when = t => new Date(t).toLocaleString(undefined, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
+const when = ts => new Date(ts).toLocaleString(undefined, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
 
 function noteHtml(c) {
     return `<li class="rn-note rn-note--${esc(c.role ?? 'athlete')}">
         <div class="rn-meta">
-            <span class="badge rn-role">${ROLE[c.role] ?? 'Athlete'}</span>
+            <span class="badge rn-role">${esc(roleLabel(c.role))}</span>
             <b>${esc(c.author?.name ?? '')}</b> · ${esc(when(c.createdAt))}${c.rideId ? '' : ' · on the day'}
-            ${c.mine ? `<button type="button" class="btn btn--quiet rn-del" data-del="${esc(c.id)}" aria-label="Delete note">Delete</button>` : ''}
+            ${c.mine ? `<button type="button" class="btn btn--quiet rn-del" data-del="${esc(c.id)}" aria-label="${esc(t('analysis.deleteNote'))}">${esc(t('common.delete'))}</button>` : ''}
         </div>
         <div class="rn-text">${esc(c.text)}</div>
     </li>`;
@@ -41,10 +42,17 @@ function noteHtml(c) {
 
 class RideNotes extends HTMLElement {
     connectedCallback() {
-        if(this.wired) return;
-        this.wired = true;
-        this.addEventListener('click', e => this.onClick(e));
-        this.addEventListener('submit', e => this.onSubmit(e));
+        if(!this.wired) {
+            this.wired = true;
+            this.addEventListener('click', e => this.onClick(e));
+            this.addEventListener('submit', e => this.onSubmit(e));
+        }
+        if(!this._offLocale) this._offLocale = onLocaleChange(() => { if(this.commenter && !this.hidden) this.render(); });
+    }
+
+    disconnectedCallback() {
+        this._offLocale?.();
+        this._offLocale = null;
     }
 
     set data(d) {
@@ -76,13 +84,13 @@ class RideNotes extends HTMLElement {
     render(loading = false) {
         const list = this.list ?? [];
         this.className = 'card rp-notes';
-        this.innerHTML = `<div class="card__head"><h2 class="card__title">Notes &amp; analysis</h2></div>
-            ${loading ? '<p class="card__note">Reading the notes…</p>' : list.length
+        this.innerHTML = `<div class="card__head"><h2 class="card__title">${esc(t('analysis.notesTitle'))}</h2></div>
+            ${loading ? `<p class="card__note">${esc(t('analysis.notesReading'))}</p>` : list.length
                 ? `<ul class="rn-list">${list.map(noteHtml).join('')}</ul>`
-                : '<p class="card__note">No notes yet. Write how it felt, or ask your AI to analyse this activity: it saves its analysis here.</p>'}
+                : `<p class="card__note">${esc(t('analysis.notesEmpty'))}</p>`}
             <form class="rn-form">
-                <textarea class="input" name="text" rows="3" maxlength="${MAX}" placeholder="How did it go? What stood out?" aria-label="Write a note on this activity" required></textarea>
-                <button type="submit" class="btn">Save note</button>
+                <textarea class="input" name="text" rows="3" maxlength="${MAX}" placeholder="${esc(t('analysis.notesPlaceholder'))}" aria-label="${esc(t('analysis.notesWriteAria'))}" required></textarea>
+                <button type="submit" class="btn">${esc(t('analysis.saveNote'))}</button>
             </form>
             <p class="card__note rn-error"${this.error ? '' : ' hidden'}>${esc(this.error ?? '')}</p>`;
         this.error = null;

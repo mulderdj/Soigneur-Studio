@@ -19,6 +19,7 @@ import { coachView } from '../coach/viewing.js';
 import { unreadComments } from '../coach/comments.js';
 import { isCoach } from '../coach/role.js';
 import { esc, fmtDay } from './training/format.js';
+import { t, onLocaleChange } from '../i18n/index.js';
 
 const ALL = 'all', ME = 'me';
 const choiceKey = () => riders.key('coach-view');
@@ -60,11 +61,14 @@ class CoachBar extends HTMLElement {
         }, signal);
         this.addEventListener('keydown', e => this.onKey(e), signal);
         document.addEventListener('click', e => { if(this.isOpen && !this.contains(/** @type {Node} */ (e.target))) this.close(); }, signal);
+        this._offLocale = onLocaleChange(() => this.render());
         this.load();
     }
 
     disconnectedCallback() {
         this.abortController?.abort();
+        this._offLocale?.();
+        this._offLocale = null;
     }
 
     get isOpen() { return !!this.querySelector('.cb-panel:not([hidden])'); }
@@ -192,12 +196,14 @@ class CoachBar extends HTMLElement {
                 <span class="cb-avatar" aria-hidden="true">${avatar}</span>
                 <span class="cb-name">${esc(name)}${sub ? `<small>${sub}</small>` : ''}</span>${badge(n)}</li>`;
         const q = this.query.trim().toLowerCase();
+        const allLabel = t('rider.allAthletes');
+        const meLabel = t('rider.me');
         const fixed = [];
-        if(this.shares.length > 1 && (!q || 'all athletes'.includes(q))) {
-            fixed.push(option(ALL, 'All athletes', `${this.shares.length} athletes · their latest activities`, 0, '👥'));
+        if(this.shares.length > 1 && (!q || allLabel.toLowerCase().includes(q) || 'all athletes'.includes(q))) {
+            fixed.push(option(ALL, allLabel, `${this.shares.length} athletes · their latest activities`, 0, '👥'));
         }
-        if(!isCoach() && (!q || 'me'.includes(q))) fixed.push(option(ME, 'Me', 'your own training', 0, initial(riders.current()?.name)));
-        const rideText = r => (r === undefined ? 'Loading…' : r ? `${esc(fmtDay(r.ride.day, {weekday: 'short', day: 'numeric', month: 'short'}))} · ${esc(r.ride.name ?? 'Activity')}` : 'No activities yet');
+        if(!isCoach() && (!q || meLabel.toLowerCase().includes(q) || 'me'.includes(q))) fixed.push(option(ME, meLabel, esc(t('rider.yourOwnTraining')), 0, initial(riders.current()?.name)));
+        const rideText = r => (r === undefined ? esc(t('common.loading')) : r ? `${esc(fmtDay(r.ride.day, {weekday: 'short', day: 'numeric', month: 'short'}))} · ${esc(r.ride.name ?? 'Activity')}` : esc(t('rider.noActivitiesYet')));
         const people = orderAthletes(this.rows(), this.query).map(r =>
             option(r.id, r.name, rideText(lastRides.has(r.id) ? (r.ride ? r : null) : undefined), r.unread, initial(r.name)));
         list.innerHTML = [...fixed, ...people].join('') || '<li class="cb-empty">No one by that name.</li>';
@@ -211,22 +217,22 @@ class CoachBar extends HTMLElement {
         this.hidden = this.shares.length === 0 && this.pending === 0 && !v && !team && !coach;
         if(this.hidden) { this.innerHTML = ''; return; }
         const total = [...this.unread.values()].reduce((a, b) => a + b, 0);
-        const name = team ? 'All athletes' : v ? (v.athlete.displayName || v.athlete.username) : 'Me';
-        const sub = team ? `${team.length} athletes` : v ? 'athlete' : 'your own training';
+        const name = team ? t('rider.allAthletes') : v ? (v.athlete.displayName || v.athlete.username) : t('rider.me');
+        const sub = team ? `${team.length} athletes` : v ? 'athlete' : t('rider.yourOwnTraining');
         const allows = v ? ['training', v.health ? 'health' : '', v.plan ? 'plan' : '', v.comment ? 'comments' : ''].filter(Boolean).join(', ') : '';
         const me = riders.current()?.account?.username ?? '';
         this.innerHTML = `
             <div class="coach-bar cluster cluster--wrap">
                 ${this.shares.length ? `<div class="cb">
-                    <button type="button" class="btn cb-who" aria-haspopup="listbox" aria-expanded="false" title="Whose training">
+                    <button type="button" class="btn cb-who" aria-haspopup="listbox" aria-expanded="false" title="${esc(t('rider.whoseTraining'))}">
                         <span class="cb-avatar" aria-hidden="true">${team ? '👥' : initial(name)}</span>
                         <span class="cb-name">${esc(name)}<small>${esc(sub)}</small></span>
                         ${total ? `<span class="cb-new" aria-label="${total} new note${total === 1 ? '' : 's'}">💬 ${total}</span>` : ''}
                         <svg class="cb-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>
                     </button>
                     <div class="cb-panel" hidden>
-                        <input class="input cb-search" type="search" placeholder="Search athletes" aria-label="Search athletes" autocomplete="off">
-                        <ul class="cb-list" role="listbox" aria-label="Whose training"></ul>
+                        <input class="input cb-search" type="search" placeholder="${esc(t('rider.searchAthletes'))}" aria-label="${esc(t('rider.searchAthletes'))}" autocomplete="off">
+                        <ul class="cb-list" role="listbox" aria-label="${esc(t('rider.whoseTraining'))}"></ul>
                     </div>
                 </div>` : ''}
                 ${coach && !this.shares.length ? `<p class="card__note coach-bar__note">No athletes yet. Ask your athletes to share their training with <b>@${esc(me)}</b> (account menu, Sharing), then accept their invites in your account menu.</p>` : ''}

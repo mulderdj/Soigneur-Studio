@@ -21,6 +21,7 @@ import { completeSignIn } from '../account/sign-in.js';
 import { platform, startPlatform } from '../platform/index.js';
 import { serverSetting } from '../platform/server.js';
 import { askTrustServer } from './trust-server.js';
+import { t, onLocaleChange } from '../i18n/index.js';
 
 const SKIPPED = 'soigneur:welcome-skipped';
 
@@ -41,23 +42,27 @@ function welcomeMode({native, serverSet, probe, signedIn, skipped, riding}) {
 
 class WelcomeScreen extends HTMLElement {
     connectedCallback() {
-        if(this.$dialog) return;
-        this.innerHTML = '<dialog class="welcome" aria-labelledby="welcome-title"></dialog>';
-        this.$dialog = /** @type {HTMLDialogElement} */ (this.querySelector('dialog'));
-        this.$dialog.addEventListener('submit', e => this.onSubmit(e));
-        this.$dialog.addEventListener('click', e => this.onClick(e));
-        // Escape: the same as continuing without an account
-        this.$dialog.addEventListener('cancel', e => { e.preventDefault(); this.skip(); });
-        this.abort = new AbortController();
-        // a ride starting (the simulator, a key) closes it: riding comes first
-        xf.sub('watch:started', () => this.close(), {signal: this.abort.signal});
-        this.riding = false;
-        xf.sub('db:watchStatus', s => { this.riding = s === 'started'; if(this.riding) this.close(); }, {signal: this.abort.signal});
-        this.start();
+        if(!this.$dialog) {
+            this.innerHTML = '<dialog class="welcome" aria-labelledby="welcome-title"></dialog>';
+            this.$dialog = /** @type {HTMLDialogElement} */ (this.querySelector('dialog'));
+            this.$dialog.addEventListener('submit', e => this.onSubmit(e));
+            this.$dialog.addEventListener('click', e => this.onClick(e));
+            // Escape: the same as continuing without an account
+            this.$dialog.addEventListener('cancel', e => { e.preventDefault(); this.skip(); });
+            this.abort = new AbortController();
+            // a ride starting (the simulator, a key) closes it: riding comes first
+            xf.sub('watch:started', () => this.close(), {signal: this.abort.signal});
+            this.riding = false;
+            xf.sub('db:watchStatus', s => { this.riding = s === 'started'; if(this.riding) this.close(); }, {signal: this.abort.signal});
+            this.start();
+        }
+        if(!this._offLocale) this._offLocale = onLocaleChange(() => { if(this.mode && this.$dialog?.open) this.render(); });
     }
 
     disconnectedCallback() {
         this.abort?.abort();
+        this._offLocale?.();
+        this._offLocale = null;
     }
 
     async start({force = false} = {}) {
@@ -111,19 +116,19 @@ class WelcomeScreen extends HTMLElement {
     render() {
         const m = this.mode;
         const serverLine = platform.native && this.server && m !== 'server'
-            ? `<p class="welcome__server">Server: <b>${esc(this.server.replace(/^https?:\/\//, ''))}</b> <button type="button" class="btn btn--quiet welcome__link" data-change-server>Change</button></p>` : '';
-        const pw = (name, auto) => `<label class="field">Password <input class="input" name="${name}" type="password" autocomplete="${auto}" ${auto === 'new-password' ? 'minlength="12"' : ''} required></label>`;
+            ? `<p class="welcome__server">${esc(t('settings.server'))}: <b>${esc(this.server.replace(/^https?:\/\//, ''))}</b> <button type="button" class="btn btn--quiet welcome__link" data-change-server>Change</button></p>` : '';
+        const pw = (name, auto) => `<label class="field">${esc(t('rider.password'))} <input class="input" name="${name}" type="password" autocomplete="${auto}" ${auto === 'new-password' ? 'minlength="12"' : ''} required></label>`;
         let form = '';
         if(m === 'server') {
             form = `<form class="welcome__form stack" data-form="server">
                 <label class="field">Address of your Soigneur server <input class="input" name="server" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="192.168.1.20:8443" required value="${esc(this.server ?? '')}"></label>
-                <button type="submit" class="btn btn--primary">Connect</button>
+                <button type="submit" class="btn btn--primary">${esc(t('rider.connect'))}</button>
             </form>`;
         } else if(m === 'setup') {
             form = `<p class="welcome__lead">This server has no accounts yet. The first one becomes the admin, who then makes accounts for the other athletes.</p>
             <form class="welcome__form stack" data-form="setup">
-                <label class="field">Username <input class="input" name="username" autocomplete="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{1,31}"></label>
-                <label class="field">Display name <input class="input" name="displayName" maxlength="64"></label>
+                <label class="field">${esc(t('rider.username'))} <input class="input" name="username" autocomplete="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{1,31}"></label>
+                <label class="field">${esc(t('rider.displayName'))} <input class="input" name="displayName" maxlength="64"></label>
                 ${pw('password', 'new-password')}
                 <p class="welcome__note">At least 12 characters. A few unrelated words make a strong one.</p>
                 ${this.probe?.setupCode ? '<label class="field">Setup code <input class="input" name="setupCode" autocomplete="off" required><small>SETUP_CODE in the server\'s .env</small></label>' : ''}
@@ -131,22 +136,22 @@ class WelcomeScreen extends HTMLElement {
             </form>`;
         } else {
             form = `<form class="welcome__form stack" data-form="sign-in">
-                <label class="field">Username <input class="input" name="username" autocomplete="username" required></label>
+                <label class="field">${esc(t('rider.username'))} <input class="input" name="username" autocomplete="username" required></label>
                 ${pw('password', 'current-password')}
-                <button type="submit" class="btn btn--primary">Sign in</button>
+                <button type="submit" class="btn btn--primary">${esc(t('rider.signIn'))}</button>
             </form>`;
         }
         this.$dialog.innerHTML = `
             <div class="welcome__box">
                 ${this.logo()}
-                <h2 class="welcome__title" id="welcome-title">${m === 'setup' ? 'Set up your server' : m === 'server' ? 'Connect to your server' : 'Welcome back'}</h2>
+                <h2 class="welcome__title" id="welcome-title">${esc(m === 'setup' ? t('rider.setupServer') : m === 'server' ? t('rider.connectServer') : t('rider.welcomeBack'))}</h2>
                 ${m === 'sign-in' ? '<p class="welcome__lead">Sign in to keep your activities, plan and settings on all your devices, and to share them with your coach.</p>' : ''}
                 ${m === 'server' ? '<p class="welcome__lead">The app keeps your activities on this device. With your account server it also syncs them, and brings in intervals.icu and Garmin.</p>' : ''}
                 ${serverLine}
                 ${form}
                 <p class="welcome__error" role="alert" hidden></p>
                 <div class="welcome__skip">
-                    <button type="button" class="btn btn--secondary" data-skip>Continue without an account</button>
+                    <button type="button" class="btn btn--secondary" data-skip>${esc(t('rider.continueNoAccount'))}</button>
                     <p class="welcome__note">Training works without one: everything stays on this device. Sign in later from the profile menu.</p>
                 </div>
             </div>`;

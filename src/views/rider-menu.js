@@ -14,6 +14,7 @@ import { syncNow, status as syncStatus } from '../account/sync.js';
 import { completeSignIn } from '../account/sign-in.js';
 import { syncCounts, garminCounts } from './training/format.js';
 import { fileHandler } from '../file.js';
+import { t, onLocaleChange } from '../i18n/index.js';
 import './sharing-panel.js';
 
 function esc(s) {
@@ -143,10 +144,10 @@ class RiderMenu extends HTMLElement {
                 <span class="rm--name sr-only"></span>
                 <span class="rm--dot" aria-hidden="true"></span>
             </button>
-            <dialog class="rm--dialog" aria-label="Profile and account">
+            <dialog class="rm--dialog" data-i18n-aria="rider.dialogAria" aria-label="${esc(t('rider.dialogAria'))}">
                 <div class="rm--head">
                     <nav class="rm--tabs tabs" role="tablist"></nav>
-                    <button type="button" class="rm--close" aria-label="Close">×</button>
+                    <button type="button" class="rm--close" data-i18n-aria="common.close" aria-label="${esc(t('common.close'))}">×</button>
                 </div>
                 <div class="rm--flash flash" role="status" hidden></div>
                 <div class="rm--body"></div>
@@ -216,6 +217,7 @@ class RiderMenu extends HTMLElement {
         });
         window.addEventListener('online', reprobe, signal);
         window.addEventListener('account:server-changed', reprobe, signal);
+        this._offLocale = onLocaleChange(() => { if(this.isOpen()) this.render(); });
         this.renderPill();
 
         if(connectReturn) {
@@ -278,16 +280,16 @@ class RiderMenu extends HTMLElement {
 
     tabs() {
         const r = riders.current();
-        const t = [['profile', 'Profile'], ['account', 'Account']];
-        if(r.account?.token && !isCoach()) t.push(['rides', 'Activity history']);
-        t.push(['users', 'Users']);
-        if(!t.some(([k]) => k === this.tab)) this.tab = 'profile';
-        return t;
+        const items = [['profile', t('rider.tabProfile')], ['account', t('rider.tabAccount')]];
+        if(r.account?.token && !isCoach()) items.push(['rides', t('rider.tabRides')]);
+        items.push(['users', t('rider.tabUsers')]);
+        if(!items.some(([k]) => k === this.tab)) this.tab = 'profile';
+        return items;
     }
 
     render() {
         this.$tabs.innerHTML = this.tabs().map(([k, label]) =>
-            `<button type="button" class="tabs__tab" role="tab" data-tab="${k}" aria-selected="${k === this.tab}">${label}</button>`).join('');
+            `<button type="button" class="tabs__tab" role="tab" data-tab="${k}" aria-selected="${k === this.tab}">${esc(label)}</button>`).join('');
         this.$flash.hidden = !this.flash;
         this[`render_${this.tab}`]();
     }
@@ -295,7 +297,7 @@ class RiderMenu extends HTMLElement {
     markMetricsSaved() {
         this._metricsSaved = true;
         const st = this.$body.querySelector('.rm--metrics-status');
-        if(st) st.textContent = 'Saved';
+        if(st) st.textContent = t('rider.saved');
         clearTimeout(this._metricsSavedTimer);
         this._metricsSavedTimer = setTimeout(() => {
             this._metricsSaved = false;
@@ -314,34 +316,34 @@ class RiderMenu extends HTMLElement {
 
         this.$body.innerHTML = `
             <div class="rm--card">
-                <button type="button" class="rm--avatar rm--big rm--avatar-btn" data-act="pick-avatar" data-id="${esc(cur.id)}" title="Change photo" aria-label="Change photo">${avatarMarkup(cur)}</button>
+                <button type="button" class="rm--avatar rm--big rm--avatar-btn" data-act="pick-avatar" data-id="${esc(cur.id)}" title="${esc(t('rider.changePhoto'))}" aria-label="${esc(t('rider.changePhoto'))}">${avatarMarkup(cur)}</button>
                 <span class="rm--who">
                     <b>${esc(cur.name)}</b>
-                    <small>${cur.account ? `@${esc(cur.account.username)}${cur.account.token ? '' : ', signed out'}` : 'This device only'}</small>
+                    <small>${cur.account ? `@${esc(cur.account.username)}${cur.account.token ? '' : ', signed out'}` : esc(t('rider.thisDeviceOnly'))}</small>
                     <span class="rm--avatar-actions">
-                        <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="pick-avatar" data-id="${esc(cur.id)}">Photo</button>
-                        ${isValidAvatar(cur.avatar) ? `<button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="remove-avatar" data-id="${esc(cur.id)}">Remove photo</button>` : ''}
+                        <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="pick-avatar" data-id="${esc(cur.id)}">${esc(t('rider.photo'))}</button>
+                        ${isValidAvatar(cur.avatar) ? `<button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="remove-avatar" data-id="${esc(cur.id)}">${esc(t('rider.removePhoto'))}</button>` : ''}
                     </span>
                 </span>
                 ${cur.account ? `<span class="rm--sync" data-sync="${esc(s.state)}">${esc(syncText)}</span>` : ''}
             </div>
             ${isCoach() ? `<p class="rm--note">A coach account follows its athletes: their activities, plans and progress are on the Feed, Plan and Progress pages.</p>` : `
-            <h3 class="rm--h">Athlete metrics</h3>
+            <h3 class="rm--h">${esc(t('rider.athleteMetrics'))}</h3>
             <form class="rm--metrics stack stack--tight" data-form="metrics">
                 <div class="rm--metrics-grid grid-2">
                     <label class="field"><span class="field__label">FTP <span class="rm--unit">(W)</span></span>
                         <input class="input" name="ftp" type="number" min="0" max="500" step="1" inputmode="numeric" value="${esc(this._ftp)}" required>
                     </label>
-                    <label class="field"><span class="field__label">Weight <span class="rm--unit">(${weightUnit})</span></span>
+                    <label class="field"><span class="field__label">${esc(t('rider.weight'))} <span class="rm--unit">(${weightUnit})</span></span>
                         <input class="input" name="weight" type="number" min="1" max="1100" step="1" inputmode="numeric" value="${esc(weightDisplay)}" required>
                     </label>
                 </div>
                 <div class="rm--metrics-foot">
-                    <button type="submit" class="btn btn--secondary rm--btn">Save metrics</button>
-                    <span class="rm--metrics-status" role="status" aria-live="polite">${this._metricsSaved ? 'Saved' : ''}</span>
+                    <button type="submit" class="btn btn--secondary rm--btn">${esc(t('rider.saveMetrics'))}</button>
+                    <span class="rm--metrics-status" role="status" aria-live="polite">${this._metricsSaved ? esc(t('rider.saved')) : ''}</span>
                 </div>
             </form>
-            <h3 class="rm--h">Heart rate &amp; running thresholds</h3>
+            <h3 class="rm--h">${esc(t('rider.hrRunThresholds'))}</h3>
             <hr-thresholds></hr-thresholds>`}`;
     }
 
@@ -351,13 +353,13 @@ class RiderMenu extends HTMLElement {
             const s = syncStatus();
             this.$body.innerHTML = r.account?.token ? `
                 <div class="rm--card">
-                    <button type="button" class="rm--avatar rm--big rm--avatar-btn" data-act="pick-avatar" data-id="${esc(r.id)}" title="Change photo" aria-label="Change photo">${avatarMarkup(r)}</button>
+                    <button type="button" class="rm--avatar rm--big rm--avatar-btn" data-act="pick-avatar" data-id="${esc(r.id)}" title="${esc(t('rider.changePhoto'))}" aria-label="${esc(t('rider.changePhoto'))}">${avatarMarkup(r)}</button>
                     <span class="rm--who">
                         <b>${esc(r.name)}</b>
                         <small>@${esc(r.account.username)}</small>
                         <span class="rm--avatar-actions">
-                            <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="pick-avatar" data-id="${esc(r.id)}">Photo</button>
-                            ${isValidAvatar(r.avatar) ? `<button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="remove-avatar" data-id="${esc(r.id)}">Remove photo</button>` : ''}
+                            <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="pick-avatar" data-id="${esc(r.id)}">${esc(t('rider.photo'))}</button>
+                            ${isValidAvatar(r.avatar) ? `<button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="remove-avatar" data-id="${esc(r.id)}">${esc(t('rider.removePhoto'))}</button>` : ''}
                         </span>
                     </span>
                     <span class="rm--sync" data-sync="offline">${esc(s.state === 'offline' && s.message ? s.message : SYNC_LABEL.offline)}</span>
@@ -378,42 +380,42 @@ class RiderMenu extends HTMLElement {
             const s = syncStatus();
             this.$body.innerHTML = `
                 <div class="rm--card">
-                    <button type="button" class="rm--avatar rm--big rm--avatar-btn" data-act="pick-avatar" data-id="${esc(r.id)}" title="Change photo" aria-label="Change photo">${avatarMarkup(r)}</button>
+                    <button type="button" class="rm--avatar rm--big rm--avatar-btn" data-act="pick-avatar" data-id="${esc(r.id)}" title="${esc(t('rider.changePhoto'))}" aria-label="${esc(t('rider.changePhoto'))}">${avatarMarkup(r)}</button>
                     <span class="rm--who">
                         <b>${esc(r.name)}</b>
                         <small>@${esc(r.account.username)}, ${ROLE_LABEL[r.account.role] ?? 'rider'}</small>
                         <span class="rm--avatar-actions">
-                            <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="pick-avatar" data-id="${esc(r.id)}">Photo</button>
-                            ${isValidAvatar(r.avatar) ? `<button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="remove-avatar" data-id="${esc(r.id)}">Remove photo</button>` : ''}
+                            <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="pick-avatar" data-id="${esc(r.id)}">${esc(t('rider.photo'))}</button>
+                            ${isValidAvatar(r.avatar) ? `<button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="remove-avatar" data-id="${esc(r.id)}">${esc(t('rider.removePhoto'))}</button>` : ''}
                         </span>
                     </span>
                     <span class="rm--sync" data-sync="${esc(s.state)}">${esc(s.message || (SYNC_LABEL[s.state] ?? s.state))}</span>
                 </div>
                 <p class="rm--note">${isCoach() ? 'Your athletes share their training with this account; accept their invites under Sharing.' : 'FTP, weight, thresholds, imported workouts and every saved activity sync to your account.'}</p>
                 <div class="rm--buttons">
-                    <button type="button" class="btn rm--btn rm--primary btn--primary" data-act="sync">Sync now</button>
-                    <button type="button" class="btn rm--btn" data-act="signout">Sign out</button>
+                    <button type="button" class="btn rm--btn rm--primary btn--primary" data-act="sync">${esc(t('rider.syncNow'))}</button>
+                    <button type="button" class="btn rm--btn" data-act="signout">${esc(t('rider.signOut'))}</button>
                 </div>
-                ${isCoach() ? '' : `<h3 class="rm--h">Connected services</h3>
-                <div class="rm--connections" data-k="connections"><p class="rm--empty">Loading…</p></div>
-                <h3 class="rm--h">AI access</h3>
-                <div class="rm--ai" data-k="ai-access"><p class="rm--empty">Loading…</p></div>`}
-                <h3 class="rm--h">Sharing</h3>
+                ${isCoach() ? '' : `<h3 class="rm--h">${esc(t('rider.connectedServices'))}</h3>
+                <div class="rm--connections" data-k="connections"><p class="rm--empty">${esc(t('common.loading'))}</p></div>
+                <h3 class="rm--h">${esc(t('rider.aiAccess'))}</h3>
+                <div class="rm--ai" data-k="ai-access"><p class="rm--empty">${esc(t('common.loading'))}</p></div>`}
+                <h3 class="rm--h">${esc(t('rider.sharing'))}</h3>
                 <sharing-panel class="rm--sharing"></sharing-panel>
-                <h3 class="rm--h">Display name</h3>
+                <h3 class="rm--h">${esc(t('rider.displayName'))}</h3>
                 <form class="rm--form stack rm--inline" data-form="display-name">
-                    <input class="input" name="displayName" maxlength="64" value="${esc(r.name)}" aria-label="Display name" required>
-                    <button type="submit" class="btn rm--btn">Save</button>
+                    <input class="input" name="displayName" maxlength="64" value="${esc(r.name)}" aria-label="${esc(t('rider.displayName'))}" required>
+                    <button type="submit" class="btn rm--btn">${esc(t('common.save'))}</button>
                 </form>
-                <h3 class="rm--h">Change password</h3>
+                <h3 class="rm--h">${esc(t('rider.changePassword'))}</h3>
                 <form class="rm--form stack" data-form="password">
-                    <label class="field">Current password <input class="input" name="currentPassword" type="password" autocomplete="current-password" required></label>
-                    <label class="field">New password <input class="input" name="newPassword" type="password" autocomplete="new-password" minlength="12" required></label>
+                    <label class="field">${esc(t('rider.currentPassword'))} <input class="input" name="currentPassword" type="password" autocomplete="current-password" required></label>
+                    <label class="field">${esc(t('rider.newPassword'))} <input class="input" name="newPassword" type="password" autocomplete="new-password" minlength="12" required></label>
                     <p class="rm--note">At least 12 characters. A few unrelated words make a strong one.</p>
-                    <button type="submit" class="btn rm--btn">Change password</button>
+                    <button type="submit" class="btn rm--btn">${esc(t('rider.changePassword'))}</button>
                 </form>
-                <h3 class="rm--h">Two-step sign-in</h3>
-                <div class="rm--two-factor" data-k="two-factor"><p class="rm--empty">Loading…</p></div>`;
+                <h3 class="rm--h">${esc(t('rider.twoStep'))}</h3>
+                <div class="rm--two-factor" data-k="two-factor"><p class="rm--empty">${esc(t('common.loading'))}</p></div>`;
             this.renderTwoFactor();
             if(!isCoach()) {
                 this.renderConnections();
@@ -426,26 +428,26 @@ class RiderMenu extends HTMLElement {
             ${this.server.needsSetup ? `
                 <p class="rm--lead">This server has no accounts yet. The first account becomes the admin, who then creates accounts for the other athletes.</p>
                 <form class="rm--form stack" data-form="register">
-                    <label class="field">Username <input class="input" name="username" autocomplete="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{1,31}"></label>
-                    <label class="field">Display name <input class="input" name="displayName" maxlength="64" value="${esc(r.name)}"></label>
-                    <label class="field">Password <input class="input" name="password" type="password" autocomplete="new-password" minlength="12" required></label>
+                    <label class="field">${esc(t('rider.username'))} <input class="input" name="username" autocomplete="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{1,31}"></label>
+                    <label class="field">${esc(t('rider.displayName'))} <input class="input" name="displayName" maxlength="64" value="${esc(r.name)}"></label>
+                    <label class="field">${esc(t('rider.password'))} <input class="input" name="password" type="password" autocomplete="new-password" minlength="12" required></label>
                     ${this.server.setupCode ? '<label class="field">Setup code <input class="input" name="setupCode" autocomplete="off" required><small>SETUP_CODE in the server\'s .env</small></label>' : ''}
-                    <button type="submit" class="btn rm--btn rm--primary btn--primary">Create admin account</button>
+                    <button type="submit" class="btn rm--btn rm--primary btn--primary">${esc(t('rider.createAdminAccount'))}</button>
                 </form>` : `
                 <p class="rm--lead">${relink ? `Sign in again as @${esc(r.account.username)} to resume syncing.` :
                     `Sign in to sync <b>${esc(r.name)}</b> across your devices.`}</p>
                 <form class="rm--form stack" data-form="login">
-                    <label class="field">Username <input class="input" name="username" autocomplete="username" required value="${relink ? esc(r.account.username) : ''}"></label>
-                    <label class="field">Password <input class="input" name="password" type="password" autocomplete="current-password" required></label>
-                    <button type="submit" class="btn rm--btn rm--primary btn--primary">Sign in</button>
+                    <label class="field">${esc(t('rider.username'))} <input class="input" name="username" autocomplete="username" required value="${relink ? esc(r.account.username) : ''}"></label>
+                    <label class="field">${esc(t('rider.password'))} <input class="input" name="password" type="password" autocomplete="current-password" required></label>
+                    <button type="submit" class="btn rm--btn rm--primary btn--primary">${esc(t('rider.signIn'))}</button>
                 </form>
                 ${this.server.signup ? `
-                <h3 class="rm--h">New here?</h3>
+                <h3 class="rm--h">${esc(t('rider.newHere'))}</h3>
                 <form class="rm--form stack" data-form="register">
-                    <label class="field">Username <input class="input" name="username" autocomplete="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{1,31}"></label>
-                    <label class="field">Display name <input class="input" name="displayName" maxlength="64" value="${esc(r.name)}"></label>
-                    <label class="field">Password <input class="input" name="password" type="password" autocomplete="new-password" minlength="12" required></label>
-                    <button type="submit" class="btn rm--btn">Create account</button>
+                    <label class="field">${esc(t('rider.username'))} <input class="input" name="username" autocomplete="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{1,31}"></label>
+                    <label class="field">${esc(t('rider.displayName'))} <input class="input" name="displayName" maxlength="64" value="${esc(r.name)}"></label>
+                    <label class="field">${esc(t('rider.password'))} <input class="input" name="password" type="password" autocomplete="new-password" minlength="12" required></label>
+                    <button type="submit" class="btn rm--btn">${esc(t('rider.createAccount'))}</button>
                 </form>` : '<p class="rm--note">No account yet? Ask the admin of this server to create one.</p>'}`}
             <p class="rm--note">Signing in links the account to the athlete profile you are on now (<b>${esc(r.name)}</b>). Their local data is kept and merged.</p>
             <p class="rm--note"><button type="button" class="btn btn--quiet rm--btn" data-act="welcome">Show the welcome screen</button></p>`;
@@ -680,30 +682,30 @@ class RiderMenu extends HTMLElement {
         const isAdmin = Boolean(cur.account?.token && cur.account.role === 'admin');
 
         this.$body.innerHTML = `
-            <h3 class="rm--h">Athletes on this device</h3>
+            <h3 class="rm--h">${esc(t('rider.athletesOnDevice'))}</h3>
             <ul class="rm--list list-reset">
                 ${list.map(r => `
                 <li class="rm--row list-row${r.current ? ' is-current' : ''}">
-                    <button type="button" class="rm--avatar rm--avatar-btn" data-act="pick-avatar" data-id="${esc(r.id)}" title="Change photo" aria-label="Change photo for ${esc(r.name)}">${avatarMarkup(r)}</button>
+                    <button type="button" class="rm--avatar rm--avatar-btn" data-act="pick-avatar" data-id="${esc(r.id)}" title="${esc(t('rider.changePhoto'))}" aria-label="${esc(t('rider.changePhoto'))} ${esc(r.name)}">${avatarMarkup(r)}</button>
                     <span class="rm--who">
                         <b>${esc(r.name)}</b>
-                        <small>${r.account ? `Account @${esc(r.account.username)}${r.account.token ? '' : ', signed out'}` : 'This device only'}</small>
+                        <small>${r.account ? `Account @${esc(r.account.username)}${r.account.token ? '' : ', signed out'}` : esc(t('rider.thisDeviceOnly'))}</small>
                     </span>
                     <span class="rm--actions">
-                        ${r.current ? '<span class="rm--tag badge">Active</span>' :
-                          `<button type="button" class="btn rm--btn" data-act="switch" data-id="${esc(r.id)}">Switch</button>`}
-                        <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="rename" data-id="${esc(r.id)}">Rename</button>
+                        ${r.current ? `<span class="rm--tag badge">${esc(t('rider.active'))}</span>` :
+                          `<button type="button" class="btn rm--btn" data-act="switch" data-id="${esc(r.id)}">${esc(t('rider.switch'))}</button>`}
+                        <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="rename" data-id="${esc(r.id)}">${esc(t('rider.rename'))}</button>
                         ${!r.current && r.id !== riders.DEFAULT_ID ?
-                          `<button type="button" class="btn rm--btn rm--quiet rm--danger btn--quiet btn--danger" data-act="remove" data-id="${esc(r.id)}">Remove</button>` : ''}
+                          `<button type="button" class="btn rm--btn rm--quiet rm--danger btn--quiet btn--danger" data-act="remove" data-id="${esc(r.id)}">${esc(t('dialog.remove'))}</button>` : ''}
                     </span>
                 </li>`).join('')}
             </ul>
             <form class="rm--form stack rm--inline" data-form="add-rider">
-                <label class="field">New athlete <input class="input" name="name" maxlength="40" placeholder="Name" required></label>
-                <button type="submit" class="btn rm--btn rm--primary btn--primary">Add athlete</button>
+                <label class="field">${esc(t('rider.newAthlete'))} <input class="input" name="name" maxlength="40" placeholder="${esc(t('workouts.name'))}" required></label>
+                <button type="submit" class="btn rm--btn rm--primary btn--primary">${esc(t('rider.addAthlete'))}</button>
             </form>
             <p class="rm--note">Switching reloads the app with that athlete's data. Removing an athlete deletes their data from this device only.</p>
-            ${isAdmin ? '<h3 class="rm--h">Server accounts</h3><div data-k="server-users"><p class="rm--empty">Loading accounts…</p></div>' : ''}`;
+            ${isAdmin ? `<h3 class="rm--h">${esc(t('rider.serverAccounts'))}</h3><div data-k="server-users"><p class="rm--empty">${esc(t('common.loading'))}</p></div>` : ''}`;
 
         if(!isAdmin) return;
         const box = this.$body.querySelector('[data-k="server-users"]');
@@ -721,26 +723,26 @@ class RiderMenu extends HTMLElement {
                         <tr data-user="${esc(u.id)}">
                             <td><b>${esc(u.displayName)}</b><br><small>@${esc(u.username)}${u.id === me ? ' (you)' : ''}</small></td>
                             <td><select class="input" data-change="role" data-id="${esc(u.id)}" aria-label="Role of ${esc(u.username)}">
-                                <option value="rider" ${u.role === 'rider' ? 'selected' : ''}>Athlete</option>
-                                <option value="coach" ${u.role === 'coach' ? 'selected' : ''}>Coach</option>
+                                <option value="rider" ${u.role === 'rider' ? 'selected' : ''}>${esc(t('analysis.roleAthlete'))}</option>
+                                <option value="coach" ${u.role === 'coach' ? 'selected' : ''}>${esc(t('analysis.roleCoach'))}</option>
                                 <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
                             </select></td>
-                            <td>${u.disabled ? '<span class="rm--tag badge rm--off">Disabled</span>' : '<span class="rm--tag badge">Active</span>'}${u.twoFactor ? ' <span class="rm--tag badge" title="Two-step sign-in is on">2-step</span>' : ''}</td>
+                            <td>${u.disabled ? `<span class="rm--tag badge rm--off">${esc(t('rider.disabled'))}</span>` : `<span class="rm--tag badge">${esc(t('rider.active'))}</span>`}${u.twoFactor ? ' <span class="rm--tag badge" title="Two-step sign-in is on">2-step</span>' : ''}</td>
                             <td class="rm--right">
                                 <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="reset" data-id="${esc(u.id)}">Reset password</button>
                                 ${u.twoFactor && u.id !== me ? `<button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="reset-2fa" data-id="${esc(u.id)}" title="For a lost phone: two-step sign-in off, to be set up again">Reset 2-step</button>` : ''}
                                 <button type="button" class="btn rm--btn rm--quiet btn--quiet" data-act="${u.disabled ? 'enable' : 'disable'}" data-id="${esc(u.id)}">${u.disabled ? 'Enable' : 'Disable'}</button>
-                                ${u.id === me ? '' : `<button type="button" class="btn rm--btn rm--quiet rm--danger btn--quiet btn--danger" data-act="delete-user" data-id="${esc(u.id)}">Delete</button>`}
+                                ${u.id === me ? '' : `<button type="button" class="btn rm--btn rm--quiet rm--danger btn--quiet btn--danger" data-act="delete-user" data-id="${esc(u.id)}">${esc(t('common.delete'))}</button>`}
                             </td>
                         </tr>`).join('')}</tbody>
                 </table></div>
-                <h3 class="rm--h">Add an account</h3>
+                <h3 class="rm--h">${esc(t('rider.addAccount'))}</h3>
                 <form class="rm--form stack rm--grid" data-form="add-user">
-                    <label class="field">Username <input class="input" name="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{1,31}"></label>
-                    <label class="field">Display name <input class="input" name="displayName" maxlength="64"></label>
+                    <label class="field">${esc(t('rider.username'))} <input class="input" name="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{1,31}"></label>
+                    <label class="field">${esc(t('rider.displayName'))} <input class="input" name="displayName" maxlength="64"></label>
                     <label class="field">Temporary password <input class="input" name="password" type="text" minlength="12" required autocomplete="off"></label>
-                    <label class="field">Role <select class="input" name="role"><option value="rider">Athlete</option><option value="coach">Coach</option><option value="admin">Admin</option></select></label>
-                    <button type="submit" class="btn rm--btn rm--primary btn--primary">Create account</button>
+                    <label class="field">Role <select class="input" name="role"><option value="rider">${esc(t('analysis.roleAthlete'))}</option><option value="coach">${esc(t('analysis.roleCoach'))}</option><option value="admin">Admin</option></select></label>
+                    <button type="submit" class="btn rm--btn rm--primary btn--primary">${esc(t('rider.createAccount'))}</button>
                 </form>
                 <p class="rm--note">Give them their username and temporary password; they can change it under Account. A coach account has no Ride page: it follows the athletes who share their training with it.</p>`;
         } catch(e) {
@@ -1084,6 +1086,8 @@ class RiderMenu extends HTMLElement {
 
     disconnectedCallback() {
         this.abort?.abort();
+        this._offLocale?.();
+        this._offLocale = null;
         clearTimeout(this.ridesTimer);
         clearTimeout(this._metricsSavedTimer);
         for(const id of this._timers ?? []) clearTimeout(id);
